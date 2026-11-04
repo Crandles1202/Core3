@@ -75,5 +75,5 @@ class LoginServer extends ManagedService implements Logger {
 	public native LoginEnumCluster getLoginEnumClusterMessage(Account account);
 
 	@local
-	public native LoginClusterStatus getLoginClusterStatusMessage(Account account);
+	public native LoginClusterStatus getLoginClusterStatusMessage(Account account, final string clientAddress);   // Final Boss: the client's address picks the galaxy address it is told
 }

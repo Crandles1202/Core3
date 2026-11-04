@@ -16,6 +16,8 @@
 #include "LoginHandler.h"
 
 #include "objects.h"
+#include <ifaddrs.h>
+#include <arpa/inet.h>
 
 LoginServerImplementation::LoginServerImplementation(ConfigManager* configMan) :
 		ManagedServiceImplementation(), Logger("LoginServer") {
@@ -181,16 +183,69 @@ LoginEnumCluster* LoginServerImplementation::getLoginEnumClusterMessage(Account*
 	return msg;
 }
 
-LoginClusterStatus* LoginServerImplementation::getLoginClusterStatusMessage(Account* account) {
+// Final Boss (Chuck, 2026-11-04): the galaxy row says 127.0.0.1 because Windows reaches WSL only there, but a laptop on the
+// network has to be told the host's own address. Core3.Login.LanAddress: "auto" (the first non-loopback IPv4 of the host),
+// an address, or "" (off). A client whose own address is loopback keeps the row's address.
+static String fbLanAddress() {
+	static String cached;
+	static bool resolved = false;
+
+	if (resolved)
+		return cached;
+
+	resolved = true;
+	String conf = ConfigManager::instance()->getString("Core3.Login.LanAddress", "auto");
+
+	if (conf != "auto") {
+		cached = conf;
+		return cached;
+	}
+
+	struct ifaddrs* list = nullptr;
+
+	if (getifaddrs(&list) != 0)
+		return cached;
+
+	for (struct ifaddrs* ifa = list; ifa != nullptr; ifa = ifa->ifa_next) {
+		if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET)
+			continue;
+
+		char buf[INET_ADDRSTRLEN];
+		auto sin = (struct sockaddr_in*) ifa->ifa_addr;
+		inet_ntop(AF_INET, &sin->sin_addr, buf, sizeof(buf));
+		String addr(buf);
+
+		if (addr.beginsWith("127."))
+			continue;
+
+		cached = addr;
+		break;
+	}
+
+	freeifaddrs(list);
+	return cached;
+}
+
+LoginClusterStatus* LoginServerImplementation::getLoginClusterStatusMessage(Account* account, const String& clientAddress) {
 	auto galaxies = GalaxyList(account->getAccountID());
 	uint32 galaxyCount = galaxies.size();
 
 	auto msg = new LoginClusterStatus(galaxyCount);
 
+	const bool remote = !(clientAddress.isEmpty() || clientAddress.beginsWith("127.") || clientAddress == "::1" || clientAddress == "null-session");
+	const String lan = remote ? fbLanAddress() : String("");
+
 	while (galaxies.next()) {
+		String address = galaxies.getAddress();
+
+		if (!lan.isEmpty() && (address == "127.0.0.1" || address == "localhost")) {
+			info(true) << "galaxy " << galaxies.getID() << " announced at " << lan << " to the client at " << clientAddress;
+			address = lan;
+		}
+
 		msg->addGalaxy(
 			galaxies.getID(),
-			galaxies.getAddress(),
+			address,
 			galaxies.getRandomPort(),
 			galaxies.getPingPort()
 		);
