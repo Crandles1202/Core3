@@ -63,6 +63,13 @@ public:
 		if (object == nullptr || groupManager == nullptr)
 			return GENERALERROR;
 
+		// Final Boss (Chuck, 2026-11-04): /invite on your own pet (droid, creature, hireling) groups it — the group manager has
+		// always seated an owner's pet (GroupManager::playerIsInvitingOwnPet), this command just never let a pet through
+		if (object->isCreatureObject() && object->asCreatureObject()->isPet() && groupManager->playerIsInvitingOwnPet(creature, object->asCreatureObject())) {
+			groupManager->inviteToGroup(creature, object->asCreatureObject());
+			return SUCCESS;
+		}
+
 		if (!object->isPlayerCreature() && !object->isShipObject()) {
 			return GENERALERROR;
 		}
