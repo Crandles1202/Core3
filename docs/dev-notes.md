@@ -1711,3 +1711,18 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
 - **A template food is a dud** (2.16, 2026-11-02): `Consumable` takes nutrition / duration / uses / filling from the crafting values' *percentages* within the schematic's bands (`updateCraftingValues`), and a loot item with a single-point band reads as 0 % (`LootValues::getValuePercentage`), so neither the bare template nor the loot manager can make a good food. `Consumable::fbSetValues` (IDL, inline) + `setConsumableValues` set the numbers directly; `tools/foods_gen.py` reads the bands (`nutritionMax`, `flavorMax` = duration, `quantityMax`, the smaller of `fillingMin/Max`) off the templates. Food names: `food_name` table, key = the file stem without its `dish_/dessert_/drink_` prefix; bartender drinks are keyed by their stem. **Edit scripts:** the `&&` chain must start on the heredoc's closing line, or the commit runs on a half-edited tree (bitten four times this week).
 - **The enclave's inner doors** (2026-11-03): a cell's walk-in rule is its own container component; `FrsManager::setupEnclaves` attaches the enclave component and the rank locks to every enclave cell at boot — with `frsEnabled = 0` it never ran, the locks (persisted in the ODB from an older boot) stayed and the component fell back to the default, so `checkContainerPermission(WALKIN)` denied everyone and the client drew the red barrier (`BuildingObject::sendTo`, `UpdateCellPermissionsMessage(false)`). The setup now runs regardless. The door at the building's edge was never the problem; selrahc stood in the entrance hall. Probe: `cellWalkIn` / lab `enclaveCells`.
 - **A Luna method's stack holds the object too** (2026-11-03): `lua_gettop` in `LuaCreatureObject::awardExperience` counted it, so the stock three-argument call was taken for the new four-argument one and read the object as the type (IllegalArgumentException). Every script award broke for two days; the lab had only ever called the four-argument form. Tell optional arguments apart by type, and test the stock form.
+
+## 2026-11-04 — the laptop logs in (feature/lanlogin)
+
+- **"Connecting to the Galaxy…" on a second machine** = the login server handed it the galaxy row's `127.0.0.1`. The login
+  step passing proves the network path; the galaxy address is what the client connects to next. The galaxy list is a MySQL
+  read on every login (`GalaxyList` in `getLoginClusterStatusMessage`), so a row change takes effect at the next login — and
+  setting the row to the LAN address locked the desktop out at once: Windows cannot reach WSL at the host's own LAN address
+  (same block as the planner's TCP loopback), only at 127.0.0.1. Hence the server-side swap by client address, not a row edit.
+- `auto` must not take the first non-loopback interface: WSL's `lo` carries `10.255.255.254/32` (mirrored networking's
+  placeholder) and it came first; the first gate handed that out. The address toward the default route (UDP connect to
+  8.8.8.8:53, `getsockname`, nothing is sent) is 192.168.4.35.
+- A scenario that logs the bot in through the LAN address proves nothing by zoning in alone (WSL reaches 127.0.0.1 too):
+  the proof is the `Galaxy[0]: … address:` line in the bot's own log (`$BOTLOG`), which is why `lan-login` reads that.
+- The bench's log is not `$REPO/MMOCoreORB/bin/screenlog.0` from a worktree scenario (the server runs from the bench
+  checkout); read bot-side evidence or go through `tools/swg logs`.
