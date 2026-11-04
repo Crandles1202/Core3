@@ -65,7 +65,7 @@ public:
 
 		// Final Boss (Chuck, 2026-11-04): /invite on your own pet (droid, creature, hireling) groups it — the group manager has
 		// always seated an owner's pet (GroupManager::playerIsInvitingOwnPet), this command just never let a pet through
-		if (object->isCreatureObject() && object->asCreatureObject()->isPet() && groupManager->playerIsInvitingOwnPet(creature, object->asCreatureObject())) {
+		if (object->isCreatureObject() && object->asCreatureObject()->isPet() && object->asCreatureObject()->getCreatureLinkID() != 0 && object->asCreatureObject()->getCreatureLinkID() == creature->getObjectID()) {
 			groupManager->inviteToGroup(creature, object->asCreatureObject());
 			return SUCCESS;
 		}
