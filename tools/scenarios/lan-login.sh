@@ -12,7 +12,7 @@ printf '   %s\n' "host address $LAN"
 SWG_LOGIN_HOST="$LAN" bot_bg --wait 20
 if wait_online 40; then ONLINE=1; else ONLINE=0; fi
 check "zoned_in_through_the_lan_address" "$ONLINE" "$CHAR online after a login at $LAN"
-ANN=$(grep -a "announced at $LAN" "$SWG_ROOT/MMOCoreORB/bin/screenlog.0" 2>/dev/null | tail -n1)
-check "login_server_announced_the_lan_address" "$( [ -n "$ANN" ] && echo 1 || echo 0 )" "${ANN:-no announce line in the console}"
 wait "$BOT_PID"
+TOLD=$(grep -a "Galaxy\[" "$BOTLOG" | grep -a "$LAN" | tail -n1)
+check "told_the_lan_address_for_the_galaxy" "$( [ -n "$TOLD" ] && echo 1 || echo 0 )" "${TOLD:-$(grep -a "Galaxy\[" "$BOTLOG" | tail -n1)}"
 finish
