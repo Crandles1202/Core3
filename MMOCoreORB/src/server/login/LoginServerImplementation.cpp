@@ -18,6 +18,10 @@
 #include "objects.h"
 #include <ifaddrs.h>
 #include <arpa/inet.h>
+#include <sys/socket.h>
+#include <net/if.h>
+#include <unistd.h>
+#include <cstring>
 
 LoginServerImplementation::LoginServerImplementation(ConfigManager* configMan) :
 		ManagedServiceImplementation(), Logger("LoginServer") {
@@ -201,24 +205,47 @@ static String fbLanAddress() {
 		return cached;
 	}
 
+	// the address the host would send from toward the outside: a UDP socket "connected" to a public address picks the
+	// default route's interface and nothing is sent (WSL also carries 10.255.255.254 on its loopback device, so the
+	// first non-loopback interface is not the answer)
+	int fd = socket(AF_INET, SOCK_DGRAM, 0);
+
+	if (fd >= 0) {
+		struct sockaddr_in target;
+		memset(&target, 0, sizeof(target));
+		target.sin_family = AF_INET;
+		target.sin_port = htons(53);
+		inet_pton(AF_INET, "8.8.8.8", &target.sin_addr);
+
+		struct sockaddr_in local;
+		socklen_t len = sizeof(local);
+
+		if (connect(fd, (struct sockaddr*) &target, sizeof(target)) == 0 && getsockname(fd, (struct sockaddr*) &local, &len) == 0) {
+			char buf[INET_ADDRSTRLEN];
+			inet_ntop(AF_INET, &local.sin_addr, buf, sizeof(buf));
+			cached = buf;
+		}
+
+		close(fd);
+	}
+
+	if (!cached.isEmpty() && !cached.beginsWith("127."))
+		return cached;
+
+	cached = "";
 	struct ifaddrs* list = nullptr;
 
 	if (getifaddrs(&list) != 0)
 		return cached;
 
 	for (struct ifaddrs* ifa = list; ifa != nullptr; ifa = ifa->ifa_next) {
-		if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET)
+		if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET || (ifa->ifa_flags & IFF_LOOPBACK))
 			continue;
 
 		char buf[INET_ADDRSTRLEN];
 		auto sin = (struct sockaddr_in*) ifa->ifa_addr;
 		inet_ntop(AF_INET, &sin->sin_addr, buf, sizeof(buf));
-		String addr(buf);
-
-		if (addr.beginsWith("127."))
-			continue;
-
-		cached = addr;
+		cached = buf;
 		break;
 	}
 
