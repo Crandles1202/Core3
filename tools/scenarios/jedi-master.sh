@@ -47,8 +47,17 @@ talk_twice
 check_eq "wrong_side_screen_arrives" "$(bot_action_count converse ok)" "2" "$(grep -a 'Converse' "$BOTLOG" | cut -c1-120 | tr '\n' ' ' | cut -c1-300)"
 W=$(lab "takeWaypoints:$CHAR:yavin4:5068:310" | head -n1); N=$(sed -n 's/.*count=\([0-9]*\).*/\1/p' <<<"$W")
 check_eq "wrong_side_waypoint_to_dark_enclave" "${N:-0}" "1" "$W"
-# the player's own marker on that entrance, set before the Master's: it stays, and hers is still only one
+# the player deletes the Master's marker (the take above did) and talks again: one new one
+talk_twice
+W=$(lab "takeWaypoints:$CHAR:yavin4:5068:310" | head -n1); N=$(sed -n 's/.*count=\([0-9]*\).*/\1/p' <<<"$W")
+check_eq "one_marker_again_after_player_deleted_it" "${N:-0}" "1" "$W"
+# the player's own marker on that entrance, set before the Master's: it stays, and hers is still only one, also after
+# the player has logged out and come back (the id of hers is remembered)
 lab "plantWaypoint:$CHAR:yavin4:5068:310:MyOwnMark" >/dev/null
+talk_twice
+OFF=0
+for i in $(seq 1 60); do lab "isOnline:$CHAR" 5 | grep -aq "^INFO offline" && { OFF=1; break; }; sleep 2; done
+check "logged_out_between" "$OFF"
 talk_twice
 W=$(lab "takeWaypoints:$CHAR:yavin4:5068:310" | head -n1); NAMES=$(sed -n 's/.*names=//p' <<<"$W")
 check_eq "own_marker_survives" "$(tr '|' '\n' <<<"$NAMES" | grep -cx 'MyOwnMark')" "1" "$W"
