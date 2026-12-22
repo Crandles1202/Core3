@@ -594,6 +594,7 @@ void DirectorManager::initializeLuaEngine(Lua* luaEngine) {
 	luaEngine->registerFunction("generateShipDeed", generateShipDeed);
 	luaEngine->registerFunction("sellSpaceLoot", sellSpaceLoot);
 	luaEngine->registerFunction("isJtlEnabled", isJtlEnabled);
+	luaEngine->registerFunction("isFullShopStockEnabled", isFullShopStockEnabled);
 	luaEngine->registerFunction("grantStarterShip", grantStarterShip);
 
 	//Navigation Mesh Management
@@ -6271,6 +6272,14 @@ int DirectorManager::isJtlEnabled(lua_State* L) {
 	bool result = ConfigManager::instance()->isJtlEnabled();
 
 	lua_pushboolean(L, result);
+
+	return 1;
+}
+
+// Final Boss: the test servers' vendors carry everything, production carries starter gear. Only a server that says so in its
+// own config gets the full list (tools/swg writes the line on the benches and writes false on production).
+int DirectorManager::isFullShopStockEnabled(lua_State* L) {
+	lua_pushboolean(L, ConfigManager::instance()->getBool("Core3.FullShopStock", false));
 
 	return 1;
 }

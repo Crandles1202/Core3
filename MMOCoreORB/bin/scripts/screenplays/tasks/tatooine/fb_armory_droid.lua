@@ -1,16 +1,8 @@
 -- fb_armory_droid.screenplay.lua  — FB-72 Armory Droid screenplay.
--- Full-inventory build: every player-usable weapon in the game, accessible
--- via the same two-level submenu UX as FB-44.
---
--- Phase 2.7 — inventory expansion. Later we'll split themed weapons out
--- (Imperial Armory might get e11/dh17 stormtrooper weapons, Rebel Quartermaster
--- might get dl44/dh17a, BH might get FWG5, etc.) — for now everything lives
--- here so we can verify which templates actually spawn.
---
--- Categories included (12): knife, sword 1H, axe, baton, unarmed, special melee,
--- polearm, 2h sword, pistol, carbine, rifle, heavy weapon.
--- Excluded: grenades (already on Sehrev), creature/mine/trap/droid/turret/vehicle
--- (not player-equippable).
+-- Two stock lists, chosen by the server's own config (Core3.FullShopStock, isFullShopStockEnabled()):
+--   test servers  every player-usable weapon (weaponCategories), with "buy one of each"
+--   otherwise     the starter rack (starterTemplates): the weapons every species can wield from creation, nothing else
+-- A server that says nothing sells the starter rack.
 --
 -- Install:  screenplays/tasks/tatooine/fb_armory_droid.lua
 -- Register: includeFile("tasks/tatooine/fb_armory_droid.lua")
@@ -186,6 +178,38 @@ FbArmoryDroid.weaponCategories = {
 	}},
 }
 
+-- The starter rack: the certificates every species has at creation (skills.iff species_*: stone and survival knife, wood staff,
+-- heavy duty axe, CDEF pistol / carbine / rifle; the frag grenade is not sold here). Prices come from the list above.
+FbArmoryDroid.starterTemplates = {
+	["object/weapon/melee/knife/knife_stone.iff"] = true,
+	["object/weapon/melee/knife/knife_survival.iff"] = true,
+	["object/weapon/melee/axe/axe_heavy_duty.iff"] = true,
+	["object/weapon/melee/polearm/lance_staff_wood_s1.iff"] = true,
+	["object/weapon/ranged/pistol/pistol_cdef.iff"] = true,
+	["object/weapon/ranged/carbine/carbine_cdef.iff"] = true,
+	["object/weapon/ranged/rifle/rifle_cdef.iff"] = true,
+}
+
+FbArmoryDroid.starterCategories = {}
+for _, cat in ipairs(FbArmoryDroid.weaponCategories) do
+	local items = {}
+	for _, item in ipairs(cat.items) do
+		if FbArmoryDroid.starterTemplates[item.template] then items[#items + 1] = item end
+	end
+	if #items > 0 then table.insert(FbArmoryDroid.starterCategories, { name = cat.name, items = items }) end
+end
+
+function FbArmoryDroid:fullStock()
+	return isFullShopStockEnabled ~= nil and isFullShopStockEnabled() == true
+end
+
+-- what is on the shelves; full = nil asks the server's config
+function FbArmoryDroid:categories(full)
+	if full == nil then full = self:fullStock() end
+	if full then return self.weaponCategories end
+	return self.starterCategories
+end
+
 registerScreenPlay("FbArmoryDroid", true)
 
 function FbArmoryDroid:start()
@@ -201,23 +225,27 @@ end
 -- ============================================================================
 -- Stateless per-category callbacks. Same pattern as FB-44.
 -- ============================================================================
-function FbArmoryDroid:_purchaseFromCategory(pPlayer, eventIndex, args, catIdx)
+function FbArmoryDroid:_purchaseFromCategory(pPlayer, eventIndex, args, catIdx, full)
 	if pPlayer == nil then return end
 	if eventIndex == 1 then return end
 
+	if full == nil then full = self:fullStock() end
+	local categories = self:categories(full)
 	local creature = CreatureObject(pPlayer)
-	if catIdx < 1 or catIdx > #FbArmoryDroid.weaponCategories then return end
+	if catIdx < 1 or catIdx > #categories then return end
 
 	local idx = tonumber(args)
 	if idx == nil then return end
 
-	-- args=0 -> "Buy one of each (testing)", args>=1 -> individual weapon
-	if idx == 0 then
+	-- full list: args=0 -> "Buy one of each (testing)", args>=1 -> individual weapon; starter list: args=0 is the first weapon
+	if not full then
+		idx = idx + 1
+	elseif idx == 0 then
 		FbArmoryDroid:_purchaseOneOfEach(pPlayer, catIdx)
 		return
 	end
 
-	local cat = FbArmoryDroid.weaponCategories[catIdx]
+	local cat = categories[catIdx]
 	if idx < 1 or idx > #cat.items then return end
 
 	local item = cat.items[idx]
@@ -256,7 +284,7 @@ end
 function FbArmoryDroid:_purchaseOneOfEach(pPlayer, catIdx)
 	if pPlayer == nil then return end
 	local creature = CreatureObject(pPlayer)
-	local cat = FbArmoryDroid.weaponCategories[catIdx]
+	local cat = FbArmoryDroid.weaponCategories[catIdx]   -- full list only
 
 	local total = 0
 	for i = 1, #cat.items do total = total + cat.items[i].price end
@@ -323,8 +351,7 @@ function FbArmoryDroid:showWeaponList(pPlayer, pNpc)
 	local pSui = SuiListBox.new("FbArmoryDroid", "onCategoryPicked")
 	pSui.setTitle("FB-72 — Weapons Catalogue")
 	pSui.setPrompt("Select a weapon type to browse available weapons:")
-	for i = 1, #FbArmoryDroid.weaponCategories do
-		local cat = FbArmoryDroid.weaponCategories[i]
+	for _, cat in ipairs(self:categories()) do
 		pSui.add(cat.name .. "  (" .. #cat.items .. " weapons)", "")
 	end
 	pSui.sendTo(pPlayer)
@@ -339,17 +366,23 @@ function FbArmoryDroid:onCategoryPicked(pPlayer, pSui, eventIndex, args)
 	local catIdx = tonumber(args)
 	if catIdx == nil then return end
 	catIdx = catIdx + 1
-	if catIdx < 1 or catIdx > #FbArmoryDroid.weaponCategories then return end
+	local full = self:fullStock()
+	local categories = self:categories(full)
+	if catIdx < 1 or catIdx > #categories then return end
 
-	local cat = FbArmoryDroid.weaponCategories[catIdx]
+	local cat = categories[catIdx]
 	local pInner = SuiListBox.new("FbArmoryDroid", "onWeaponPickedCat" .. catIdx)
 	pInner.setTitle(cat.name)
-	pInner.setPrompt("Pick a weapon to purchase, or buy one of each (testing):")
+	if full then
+		pInner.setPrompt("Pick a weapon to purchase, or buy one of each (testing):")
 
-	-- "Buy one of each" entry at index 0
-	local total = 0
-	for i = 1, #cat.items do total = total + cat.items[i].price end
-	pInner.add("[" .. total .. " cr]  *** Buy one of each (" .. #cat.items .. " weapons, testing) ***", "")
+		-- "Buy one of each" entry at index 0
+		local total = 0
+		for i = 1, #cat.items do total = total + cat.items[i].price end
+		pInner.add("[" .. total .. " cr]  *** Buy one of each (" .. #cat.items .. " weapons, testing) ***", "")
+	else
+		pInner.setPrompt("Pick a weapon to purchase:")
+	end
 
 	for i = 1, #cat.items do
 		local it = cat.items[i]

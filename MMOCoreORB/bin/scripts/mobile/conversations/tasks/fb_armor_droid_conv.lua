@@ -11,7 +11,7 @@ fbArmorDroidConvoTemplate = ConvoTemplate:new {
 
 intro = ConvoScreen:new {
 	id = "intro",
-	customDialogText = "Greetings. I am FB-44, armor fitting unit. The FB network stocks factory-standard padded armor pieces — adequate protection against low-level threats. Licensed armorsmiths produce superior equipment for serious combat.",
+	customDialogText = "Greetings. I am FB-44, armor fitting unit. The FB network stocks factory-standard padded and bone armor, adequate protection against low-level threats. Licensed armorsmiths produce superior equipment for serious combat.",
 	stopConversation = "false",
 	options = {
 		{"Show me your armor catalogue.",  "do_buy"},
@@ -31,7 +31,7 @@ fbArmorDroidConvoTemplate:addScreen(do_buy)
 
 do_price_list = ConvoScreen:new {
 	id = "do_price_list",
-	customDialogText = "I carry pieces from 20 armor lines — civilian and faction. Bone, Bounty Hunter, Chitin, Composite, Ithorian (3 lines), Kashyyykian (3 lines), Mandalorian, Marauder (3 series), Marine, Padded, RIS, Singing Mountain, Stormtrooper, Tantel, Ubese, Zam Wesell, plus a Nightsister fragment. Each armor line has multiple pieces. Select 'Show me your armor catalogue' to browse.",
+	customDialogText = "Padded armor and bone armor, piece by piece or as a set. Padded turns a little of everything; bone turns energy and electricity. Select 'Show me your armor catalogue' to browse.",
 	stopConversation = "false",
 	options = {
 		{"Show me the catalogue.",  "do_buy"},

@@ -917,7 +917,6 @@ includeFile("quest/tatooine/fb_component_depot.lua")   -- Final Boss 2.15
 includeFile("quest/tatooine/fb_food_vendor.lua")   -- Final Boss 2.16
 includeFile("quest/tatooine/fb_property_agent.lua")
 includeFile("quest/tatooine/fb_speeder_dealer.lua")
-includeFile("quest/tatooine/fb_cantina_manager.lua")
 includeFile("quest/tatooine/fb_imperial_armorer.lua")
 includeFile("quest/tatooine/fb_cantina_dancer.lua")
 includeFile("quest/tatooine/fb_cantina_musician.lua")

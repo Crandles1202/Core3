@@ -40,7 +40,7 @@ fbArmoryDroidConvoTemplate:addScreen(do_buy)
 -- Plain-text price list for players who want to read before opening the buy UI.
 do_price_list = ConvoScreen:new {
 	id = "do_price_list",
-	customDialogText = "Current stock: Vibroblade (500cr), Vibroaxe (800cr), Vibrolance (1000cr), CDEF Pistol (600cr), CDEF Carbine (1200cr), CDEF Rifle (1500cr). All weapons are factory-standard. For combat-grade equipment, see a weaponsmith.",
+	customDialogText = "For new arrivals: CDEF pistol, carbine and rifle, stone and survival knives, a wooden staff and a heavy-duty axe. The catalogue has the prices. For combat-grade equipment, see a weaponsmith.",
 	stopConversation = "false",
 	options = {
 		{"I'd like to buy one.",          "do_buy"},

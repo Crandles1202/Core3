@@ -33,6 +33,7 @@ borrowing with a lock; this file carries the intent.
 | claude | `feature/petgroup` | /invite on your own pet groups it (group XP with a droid) | coding | — | 2026-11-04 |
 | chef | `feature/chef` | the chef sells good food (0.75), dead rows gone, ingredients labelled; waits for QA | ready for QA | — | 2026-12-21 |
 | dealer | `feature/dealer` | the resource dealer sells house stock (60% up each type's range); C++, needs a build; waits for QA | ready for QA | — | 2026-12-21 |
+| claude | `feature/shops` | FB-72 / FB-44 sell starter gear unless the server's config says full stock; Imperial Armorer on full-stock servers only; Klee removed (on `feature/startmoney`) | ready for QA | — | 2026-12-21 |
 | _(add a row with `swg agent new <name>`)_ | | | | | |
 
 Status words: `planning`, `coding`, `testing` (holds the bench), `gate` (running `swg test all`), `ready to merge`,

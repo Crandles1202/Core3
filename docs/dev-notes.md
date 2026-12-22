@@ -1747,3 +1747,13 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
 - A spawn made without spawn maps and with `despawned` in the past is safe: `loadResourceSpawns` only despawns it, `getPlanetCRC`/`getSpawnMapZone` handle an empty map, and `givePlayerResourceNamed` works on it.
 - Console lab arguments: type names carry underscores, so `buyResource` must try the raw key before turning underscores into spaces (the old lab turned every type key into an unknown one).
 - A C++ file can be syntax-checked from a worktree without building: take its line from the bench's `compile_commands.json`, put the worktree's `-I` paths first, add `-fsyntax-only` (reads only).
+
+## 2026-12-21: shop stock per server, Klee removed (feature/shops)
+
+- A value that must differ between production and the benches: a `Core3.*` key with the **safe** default in C++, written
+  by `tools/swg` on the benches. `live_config_local` copies the bench's `config-local.lua`, so it must write the
+  production value after the copy (last assignment wins), and `live deploy` checks it.
+- "Basic weapons" has a definition in the game data: the `cert_*` entries of the `species_*` skills
+  (`datatables/skill/skills.iff`): stone and survival knife, wood staff, heavy duty axe, CDEF pistol / carbine / rifle.
+- `tools/foods_gen.py` reads a commented-out `-- speciesRestriction = "pets"` as real, so Vercupti of Agazza Boleruuee is
+  missing from the chef's shelves (not fixed here).

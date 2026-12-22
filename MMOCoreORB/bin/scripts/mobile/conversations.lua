@@ -362,7 +362,6 @@ includeFile("conversations/tasks/fb_component_depot_conv.lua")   -- Final Boss 2
 includeFile("conversations/tasks/fb_food_vendor_conv.lua")   -- Final Boss 2.16
 includeFile("conversations/tasks/fb_property_agent_conv.lua")
 includeFile("conversations/tasks/fb_speeder_dealer_conv.lua")
-includeFile("conversations/tasks/fb_cantina_manager_conv.lua")
 includeFile("conversations/tasks/fb_imperial_armorer_conv.lua")
 includeFile("conversations/tasks/fb_cantina_dancer_conv.lua")
 includeFile("conversations/tasks/fb_cantina_musician_conv.lua")
