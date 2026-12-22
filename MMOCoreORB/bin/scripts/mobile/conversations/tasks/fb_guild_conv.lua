@@ -23,7 +23,7 @@ screen("not_yet", "Not yet. Learn the artisan's first lessons, then come back an
 screen("bye", "The book stays open.", {})
 
 local greetings = {
-	{ "Back again. Trade work goes to journeymen. Show us your hands first.", "a new hand" },
+	{ "Back again. Most trade work goes to journeymen. Show us your hands first.", "a new hand" },
 	{ "Journeyman. Your name has been coming up, and kindly.", "Journeyman" },
 	{ "Artisan. Some customers ask for your work by name now.", "Artisan" },
 	{ "Master. It is an honour to have your name in our book.", "Master" },
