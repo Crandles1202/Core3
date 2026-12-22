@@ -9,6 +9,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 STIMPACK="object/tangible/medicine/stimpack_sm_s1.iff"
 MIN_HEAL=50          # a 100-effectiveness stimpack heals ~100-150 per pool on a fresh character
 
+# wound_most <pool>: inflict 70% of the pool's current maximum (ham line: pool=current/max/base)
+wound_most() {
+	local max; max=$(lab "ham:$CHAR" 8 | sed -n "s/.* $1=[0-9-]*\/\([0-9]*\).*/\1/p" | head -n1)
+	lab "inflict:$CHAR:$1:$(( ${max:-600} * 7 / 10 ))" >/dev/null
+}
+
 # stage <label>: log in, make sure the stimpack is usable, full pools, then hurt the character.
 # inflict/heal need the character online, so this happens inside a bot session.
 stage() {
@@ -25,9 +31,9 @@ stage() {
 		HA=$(lab_kv "skillmod:$CHAR:healing_ability" healing_ability)
 	fi
 	for p in health action mind; do lab "heal:$CHAR:$p:100000" >/dev/null; done
-	lab "inflict:$CHAR:health:400" >/dev/null
-	lab "inflict:$CHAR:action:300" >/dev/null
-	lab "inflict:$CHAR:mind:300" >/dev/null
+	# take most of each pool, whatever it holds: a reused character may carry the medical droid's eight-hour buffs, and its
+	# regeneration then fills a small wound before the stimpack is used
+	for p in health action mind; do wound_most "$p"; done
 	H0=$(ham health); A0=$(ham action); M0=$(ham mind)
 	say "INFO $1 start: health=$H0 action=$A0 mind=$M0"
 	wait "$BOT_PID"
