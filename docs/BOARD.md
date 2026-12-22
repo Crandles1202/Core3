@@ -29,6 +29,7 @@ borrowing with a lock; this file carries the intent.
 | claude | `feature/jedixp` | Jedi experience x5 (own rate beside crafting) | coding | — | 2026-11-03 |
 | claude | `feature/buffs` | the medical droid's buffs refresh on a second visit and last eight hours | coding | — | 2026-11-03 |
 | claude | `feature/lanlogin` | a laptop on the network can play: the login server announces the host's LAN address to a remote client | coding | — | 2026-11-04 |
+| sysmap | `feature/sysmap` | docs/System-Map.md: how the systems connect (docs only) | ready to merge | — | 2026-12-21 |
 | _(add a row with `swg agent new <name>`)_ | | | | | |
 
 Status words: `planning`, `coding`, `testing` (holds the bench), `gate` (running `swg test all`), `ready to merge`,
