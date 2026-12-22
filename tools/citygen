@@ -31,7 +31,10 @@ PLAN = [
     dict(key="mos_entha", planet="tatooine", label="Mos Entha", order=5, lean=60, region="mos_entha", starport="Mos Entha Starport", stock="tatooine_mos_entha"),
     dict(key="wayfar", planet="tatooine", label="Wayfar", order=6, lean=45, region="wayfar", starport=None, stock="tatooine_wayfar", cantina=True),
 
-    dict(key="theed", planet="naboo", label="Theed", order=1, lean=70, region="theed", starport="Theed Spaceport", stock="naboo_theed", cantina=True),
+    dict(key="theed", planet="naboo", label="Theed", order=1, lean=70, region="theed", starport="Theed Spaceport", stock="naboo_theed", cantina=True,
+         chatter=["The hotel's got a man in the lobby selling padding and pistols. In the lobby. The staff pretend not to see.",
+                  "Ibbi Sarn keeps a counter at the medcenter now. Never asks how you hurt yourself.",
+                  "Somebody's hanging paintings in a tent by the salon. Theed work, not the Governor's taste."]),
     dict(key="keren", planet="naboo", label="Keren", order=2, lean=55, region="keren", starport="Keren Starport", stock="naboo_keren", cantina=True, invasion=True),
     dict(key="moenia", planet="naboo", label="Moenia", order=3, lean=35, region="moenia", starport="Moenia", stock="naboo_moenia", cantina=True),
     dict(key="kaadara", planet="naboo", label="Kaadara", order=4, lean=60, region="kaadara", starport="Kaadara Starport", stock="naboo_kaadara", cantina=True),
@@ -546,7 +549,7 @@ def build(plan, facts, existing_ambient=None, log=print):
         lines.append(f"\t\t\ttemplates = {lua_list(v['templates'])},")
         lines.append(f"\t\t\tmoods = {lua_list(v['moods'])},")
         lines.append("\t\t\tchatter = {")
-        for l in v["chatter"]: lines.append('\t\t\t\t"%s",' % l.replace("{city}", label).replace('"', "'"))
+        for l in v["chatter"] + plan.get("chatter", []): lines.append('\t\t\t\t"%s",' % l.replace("{city}", label).replace('"', "'"))
         lines.append("\t\t\t},")
         lines.append("\t\t\tnewcomer = {")
         for l in v["newcomer"]: lines.append('\t\t\t\t"%s",' % l.replace("{city}", label).replace('"', "'"))

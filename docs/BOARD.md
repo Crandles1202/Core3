@@ -30,6 +30,7 @@ borrowing with a lock; this file carries the intent.
 | claude | `feature/buffs` | the medical droid's buffs refresh on a second visit and last eight hours | coding | — | 2026-11-03 |
 | sysmap | `feature/sysmap` | docs/System-Map.md: how the systems connect (docs only) | ready to merge | — | 2026-12-21 |
 | chef | `feature/chef` | the chef sells good food (0.75), dead rows gone, ingredients labelled; waits for QA | ready for QA | — | 2026-12-21 |
+| cityshops | `feature/cityshops` (on `feature/chef`) | three small shops near arrival in Theed and in Coronet, cantina gossip; scenarios `shops-theed`, `shops-coronet` not yet run | ready for QA | — | 2026-12-21 |
 | _(add a row with `swg agent new <name>`)_ | | | | | |
 
 Status words: `planning`, `coding`, `testing` (holds the bench), `gate` (running `swg test all`), `ready to merge`,

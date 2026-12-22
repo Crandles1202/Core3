@@ -870,6 +870,7 @@ function FbLabTests:runAll(charName)
 		FbLabTests.checkCompanion()
 		FbLabTests.checkCrystals()
 		FbLabTests.checkKits()
+		FbLabTests.checkCityShops()
 		FbLabTests.checkScenes()
 		FbLabTests.checkCheckpoints()
 		FbLabTests.checkArrivals()
@@ -4246,6 +4247,87 @@ function FbLabTests:kitRoll(charName, level, humanoid, social, force)
 	local what = FbLootKits:roll(pInv, tonumber(level) or 0, humanoid == "1", social or "", force == "force")
 	print("INFO kitRoll level=" .. tostring(level) .. " humanoid=" .. tostring(humanoid) .. " social=" .. tostring(social or "") .. " " .. what .. " newKitItems=" .. (#kitItems(pInv, "fb_kits/") - before))
 	return "ok"
+end
+
+-- ---------------------------------------------------------------- Theed and Coronet shops
+-- cityShops → one INFO line per shop: rows, the cheapest price
+function FbLabTests:cityShops()
+	if FbCityShops == nil then print("ERROR FbCityShops not loaded"); return "none" end
+	for _, key in ipairs(FbCityShops.order) do
+		local items, low = FbCityShops:items(key), nil
+		for _, it in ipairs(items) do low = math.min(low or it.price, it.price) end
+		print(string.format("INFO cityShop shop=%s rows=%d cheapest=%d", key, #items, low or 0))
+	end
+	return tostring(#FbCityShops.order)
+end
+
+-- buyCity:<char>:<shop>:<row|name> → FbCityShops:purchase; food carries uses/wanted, gear carries its stats
+function FbLabTests:buyCity(charName, shop, what)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then return "offline" end
+	if FbCityShops == nil then print("ERROR FbCityShops not loaded"); return "none" end
+	what = tostring(what or ""):gsub("_", " ")
+	local item = FbCityShops:find(shop, what)
+	local result = FbCityShops:purchase(pPlayer, shop, what)
+	local extra = ""
+	if result == "ok" then
+		if item.nutrition ~= nil then
+			extra = string.format(" uses=%s wanted=%s", tostring(FbCityShops._lastUses), tostring(item.quantity))
+		elseif item.template:find("/wearables/armor/", 1, true) then
+			extra = " " .. getItemStats(FbCityShops._last)
+		end
+	end
+	print(string.format("INFO buyCity result=%s shop=%s name=%s price=%s template=%s%s", result, shop,
+		item and (item.name:gsub(" ", "_")) or "?", item and item.price or 0, item and item.template or "?", extra))
+	return result
+end
+
+-- the shelves obey their rules: real templates, armour at most 20 %, gallery pieces of its own, galley rows from the chef
+function FbLabTests.checkCityShops()
+	check("cityShops.loaded", FbCityShops ~= nil)
+	if FbCityShops == nil then return end
+	local merchant = {}
+	for _, it in ipairs(FbTravelingMerchant ~= nil and FbTravelingMerchant.pool or {}) do merchant[it.template] = true end
+	for _, key in ipairs(FbCityShops.order) do
+		local shop, items = FbCityShops.shops[key], FbCityShops:items(key)
+		local label = "cityShops." .. key .. "."
+		local bad = {}
+		for _, it in ipairs(items) do
+			if not templateExists(it.template) or (it.price or 0) <= 0 then bad[#bad + 1] = it.name end
+		end
+		check(label .. "rows_are_sellable", #items > 0 and #bad == 0, #items .. " rows; bad: " .. table.concat(bad, ", "))
+		if key:find("outfitter", 1, true) then
+			local over = {}
+			for _, it in ipairs(items) do
+				local armor = it.template:find("/wearables/armor/", 1, true)
+				local ok = armor ~= nil and (it.template:find("/armor/padded/", 1, true) or it.template:find("/armor/bone/", 1, true))
+				ok = ok or it.template:find("_cdef.iff", 1, true)
+				if armor then
+					local f = io.open("scripts/" .. it.template:gsub("%.iff$", ".lua"), "r")
+					local text = f and f:read("a") or ""
+					if f then f:close() end
+					for _, t in ipairs({ "kinetic", "energy", "electricity", "stun", "blast", "heat", "cold", "acid" }) do
+						local v = tonumber(text:match("\n%s*" .. t .. "%s*=%s*(%-?%d+)"))
+						if v == nil or v > 20 then ok = nil end
+					end
+				end
+				if not ok then over[#over + 1] = it.name end
+			end
+			check(label .. "shop_rung_only", #over == 0, table.concat(over, ", "))
+		elseif key == "theed_gallery" then
+			local same = {}
+			for _, it in ipairs(items) do if merchant[it.template] then same[#same + 1] = it.name end end
+			check(label .. "not_the_merchants_goods", next(merchant) ~= nil and #same == 0, table.concat(same, ", "))
+		elseif key == "coronet_speeders" then
+			local low
+			for _, it in ipairs(items) do low = math.min(low or it.price, it.price) end
+			check(label .. "rook_valdanes_deeds", FbVehicleDealer ~= nil and items == FbVehicleDealer.items and low == 6000, "cheapest " .. tostring(low))
+		elseif key == "coronet_galley" then
+			local empty = {}
+			for _, it in ipairs(items) do if (it.nutrition or 0) <= 0 then empty[#empty + 1] = it.name end end
+			check(label .. "every_row_is_the_chefs_and_fed", #items == #shop.chefRows and #empty == 0, #items .. "/" .. #shop.chefRows .. "; empty: " .. table.concat(empty, ", "))
+		end
+	end
 end
 
 function FbLabTests.checkKits()

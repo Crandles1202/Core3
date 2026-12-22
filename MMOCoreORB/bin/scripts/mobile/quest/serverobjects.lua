@@ -915,6 +915,12 @@ includeFile("quest/tatooine/fb_vehicle_dealer.lua")   -- Final Boss 2.13
 includeFile("quest/tatooine/fb_resource_dealer.lua")   -- Final Boss 2.14
 includeFile("quest/tatooine/fb_component_depot.lua")   -- Final Boss 2.15
 includeFile("quest/tatooine/fb_food_vendor.lua")   -- Final Boss 2.16
+includeFile("quest/tatooine/fb_theed_outfitter.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_theed_apothecary.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_theed_gallery.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_coronet_outfitter.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_coronet_speeders.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_coronet_galley.lua")   -- Final Boss: city shops
 includeFile("quest/tatooine/fb_property_agent.lua")
 includeFile("quest/tatooine/fb_speeder_dealer.lua")
 includeFile("quest/tatooine/fb_cantina_manager.lua")

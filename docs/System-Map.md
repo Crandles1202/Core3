@@ -44,9 +44,18 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 ### Where vendors stand today
 - Hall: weapons (FB-72), armour, stims, chef, pet medicine, parts, schematics, odds and ends, combat supply, pets, property, droids, vehicles, raw resources, components.
 - Outside the hall, from their own `spawns` lists (all Mos Eisley): FB-72 again (2 weapon shops), droid dispenser again, cantina manager, imperial armorer, speeder dealer (also sells vehicles, apart from Rook Valdane), cantina entertainers.
+- Outside Mos Eisley: the six city shops in Theed and Coronet (below).
 - Traveling merchant: 9 stops, its own event (`FbMerchantMove`); chatter and HoloNet name where it is.
 - **A second copy of a template** is not free: lab `npc:<template>` and `findNpc` return the first match, and scenarios take it (`head -1`), so they may talk to the far one. SUI and quest-status keys are per screenplay and player, so two copies share them.
-- **City data has no shop field.** A shop in another city is a new site file or a new `spawns` entry; check lot, no-build zone, furniture and placement. Theed and Coronet exist in `tasks/cities/` (starport, plaza, cantina cell) for positions.
+- **City data has no shop field.** A shop in another city is a new site file, a `spawns` entry or a row in `fb_city_shops.lua`; check lot, no-build zone, furniture and placement. Theed and Coronet exist in `tasks/cities/` (starport, plaza, cantina cell) for positions.
+
+### City shops (Theed, Coronet)
+- `tasks/tatooine/fb_city_shops.lua` (one table: spot, cell, rows) + one handler; six keepers, each with its own mobile and conversation file. Theed: hotel lobby (outfitter, stock cell 1697377), medcenter west ward (apothecary, 1697364), tent by the salon (gallery, outdoors). Coronet: starport foyer (outfitter, 1855675), outside the garage (speeder yard), cantina (galley, 8105496). Stock cell ids: a world edit that moves or removes those buildings strands the keepers.
+- **Borrows lists:** the speeder yard sells `FbVehicleDealer.items`; the galley names rows of the chef's catalogue (renaming a dish drops it from the galley; `checkCityShops` catches that).
+- **Rules the check enforces:** outfitter armour is padded/bone (at most 20), CDEF guns only; gallery pieces are not in the merchant's pool.
+- **Saved data:** `object/tangible/medicine/fb_stimpack_field.iff` (medicineUse 0; keep the path). The other stims still need healing_ability 5.
+- **Also mentions them:** three cantina lines each in `tasks/cities/naboo_theed.lua` (and `tools/citygen`, which writes that file) and `corellia_coronet.lua`. Move or rename a shop and change those.
+- **Test:** `shops-theed`, `shops-coronet` (shared steps in `tools/scenarios/lib/city-shops.sh`), lab `cityShops`, `buyCity`.
 
 ### Raw resource dealer
 - `fb_resource_dealer.lua`: for each of ~400 types, the **highest mean-quality** spawn ever known (`getResourceSpawnsAll`; ties go to in-shift), else `spawnResourceOfType` makes one (random stats, enters the world, harvestable). The stack is that real spawn (`givePlayerResourceNamed`), so its stats cannot be edited per sale. 1 cr a unit; catalogue cached 5 min.
