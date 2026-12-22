@@ -113,6 +113,7 @@ end
 
 function FbCrystals:harvest(pPlayer, pNode, forced)
 	if pPlayer == nil or pNode == nil then return false end
+	if FbCalling ~= nil and FbCalling:isCallingNode(pNode) then return FbCalling:take(pPlayer, pNode) end   -- a calling formation
 	local cave = self:caveOf(pNode)
 	if cave == nil then return false end
 	if not self:isReady(pNode) then

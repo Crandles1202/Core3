@@ -358,11 +358,17 @@ includeFile("conversations/tasks/fb_droid_dispenser_conv.lua")
 includeFile("conversations/tasks/fb_pet_dealer_conv.lua")
 includeFile("conversations/tasks/fb_vehicle_dealer_conv.lua")   -- Final Boss 2.13
 includeFile("conversations/tasks/fb_resource_dealer_conv.lua")   -- Final Boss 2.14
+includeFile("conversations/tasks/fb_guild_conv.lua")   -- Final Boss 2.18
 includeFile("conversations/tasks/fb_component_depot_conv.lua")   -- Final Boss 2.15
 includeFile("conversations/tasks/fb_food_vendor_conv.lua")   -- Final Boss 2.16
+includeFile("conversations/tasks/fb_theed_outfitter_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_theed_apothecary_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_theed_gallery_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_coronet_outfitter_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_coronet_speeders_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_coronet_galley_conv.lua")   -- Final Boss: city shops
 includeFile("conversations/tasks/fb_property_agent_conv.lua")
 includeFile("conversations/tasks/fb_speeder_dealer_conv.lua")
-includeFile("conversations/tasks/fb_cantina_manager_conv.lua")
 includeFile("conversations/tasks/fb_imperial_armorer_conv.lua")
 includeFile("conversations/tasks/fb_cantina_dancer_conv.lua")
 includeFile("conversations/tasks/fb_cantina_musician_conv.lua")

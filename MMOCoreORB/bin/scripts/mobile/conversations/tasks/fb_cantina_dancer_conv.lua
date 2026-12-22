@@ -9,10 +9,10 @@ fbCantinaDancerConvoTemplate = ConvoTemplate:new {
 
 intro = ConvoScreen:new {
 	id = "intro",
-	customDialogText = "Hey there, traveler. Looking to unwind? Watch me dance for a bit and I'll clear that battle fatigue right out of you. The full enhancement package is on the house — Klee's tipping me fine.",
+	customDialogText = "Hey there, traveler. Looking to unwind? A word and I'll dance that battle fatigue right out of you, no charge. Stay for the full show and you'll walk out sharper than you came in. That one's 500 credits.",
 	stopConversation = "false",
 	options = {
-		{"Watch the show. (Get Entertainer + Doctor buffs, clear Battle Fatigue)",  "do_watch"},
+		{"Watch the show. (500 credits)",  "do_watch"},
 		{"Just clear my Battle Fatigue.",                                            "do_clear_bf"},
 		{"Maybe later.",                                                             "do_decline"},
 	}
@@ -26,6 +26,14 @@ do_watch = ConvoScreen:new {
 	options = {}
 }
 fbCantinaDancerConvoTemplate:addScreen(do_watch)
+
+do_watch_no_credits = ConvoScreen:new {
+	id = "do_watch_no_credits",
+	customDialogText = "*slows to a stop* The show is 500 credits, sweetheart, and your pockets are light. A bank terminal can sort that out. That fatigue I danced off for free.",
+	stopConversation = "true",
+	options = {}
+}
+fbCantinaDancerConvoTemplate:addScreen(do_watch_no_credits)
 
 do_clear_bf = ConvoScreen:new {
 	id = "do_clear_bf",

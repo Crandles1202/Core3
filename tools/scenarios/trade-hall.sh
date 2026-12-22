@@ -38,8 +38,10 @@ bot_bg --wait 25
 wait_online || die "$CHAR never came back online"
 TAMSIN=$(lab "gotoNpc:$CHAR:Tamsin" | sed -n 's/.*oid=\([0-9]*\).*/\1/p' | head -n1)
 check "goto_tenant_inside" "$(lab "where:$CHAR" | grep -q 'cell=[1-9]' && echo 1 || echo 0)" "$(lab "where:$CHAR")"
+lab "cashSet:$CHAR:100000" >/dev/null    # an earlier scenario leaves the shared character its change (stim-dealer: 950)
 CASH0=$(lab_kv "cash:$CHAR" cash)
-check "buy_inside_the_hall" "$(lab "buyPart:$CHAR:1:1" | grep -aq '^INFO' && echo 1 || echo 0)"   # while the bot is still online
+BUY=$(lab "buyPart:$CHAR:1:1")
+check "buy_inside_the_hall" "$(grep -aq 'result=ok' <<<"$BUY" && echo 1 || echo 0)" "$BUY"   # while the bot is still online
 CASH1=$(lab_kv "cash:$CHAR" cash)
 check "paid_for_it" "$( [ "${CASH1:-0}" -lt "${CASH0:-0}" ] && echo 1 || echo 0 )" "cash $CASH0 -> $CASH1"
 wait "$BOT_PID"

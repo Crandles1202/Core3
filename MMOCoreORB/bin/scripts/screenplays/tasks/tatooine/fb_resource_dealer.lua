@@ -1,53 +1,35 @@
--- fb_resource_dealer.lua — Final Boss 2.14 / 2.14b: raw resource dealer (Mehra Tulk, Mos Eisley Trade Hall, foyer).
+-- fb_resource_dealer.lua — Final Boss 2.14 / 2.14c: raw resource dealer (Mehra Tulk, Mos Eisley Trade Hall, foyer).
 --
 -- Sells every leaf type of the resource tree (titanium aluminum, duralloy steel, … ~ every class the game knows), grouped
--- by family. A type's stack is the best spawn of that type the server has ever known (quality = the mean of the spawn's
--- attributes; a despawned spawn keeps its object, so it can still be sold), and a type nobody has seen yet gets a fresh
--- spawn made on the spot (spawnResourceOfType: it enters the world like any shift spawn, and can be harvested too). The
--- stack is the spawn's real resource container (givePlayerResourceNamed), so it crafts like a hopper's.
--- The catalogue is read from the server (getResourceTypes, getResourceSpawnsAll) and cached five minutes per Lua state;
--- a window keeps its choices in quest status (SUI callbacks run on whichever thread handles them).
--- purchase(pPlayer, typeOrSpawn, units) is public for the lab.
+-- by family, as "Tulk house stock": one spawn of her own per type, each stat qualityPercent of the way from the type's
+-- lowest to its highest (createStockResourceSpawn: on no planet, never surveyed or harvested). It is made at the first
+-- purchase and its name kept in quest status, so later stacks are the same resource and stack together. The stack is a
+-- real resource container (givePlayerResourceNamed), so it crafts like a hopper's.
+-- A window keeps its choices in quest status (SUI callbacks run on whichever thread handles them).
+-- purchase(pPlayer, typeOrClass, units) is public for the lab.
 FbResourceDealer = ScreenPlay:new {
 	screenplayName = "FbResourceDealer",
 }
 
+FbResourceDealer.qualityPercent = 60       -- how good the house stock is: 0 the type's worst, 100 its best
 FbResourceDealer.amounts = { 1000, 5000, 20000, 100000 }
 FbResourceDealer.pricePerUnit = 1          -- credits a unit (a harvester gives a few hundred an hour for free; this is convenience)
-FbResourceDealer.cacheSeconds = 300
 
 function FbResourceDealer:start() end
 
-local function quality(attrs)
-	local sum, n = 0, 0
-	for _, v in pairs(attrs or {}) do sum = sum + v; n = n + 1 end
-	return n > 0 and math.floor(sum / n) or 0
-end
-
--- catalogue() -> { { name = family, items = { { type, class, family, classes, best = spawnName|nil, quality, inShift }, … } }, … }
+-- catalogue() -> { { name = family, items = { { type, class, family, classes, zone }, … } }, … }
 function FbResourceDealer:catalogue()
-	local now = os.time()
-	if self._cat ~= nil and now - (self._catAt or 0) < self.cacheSeconds then return self._cat end
-	local bestOf = {}
-	for _, s in ipairs(getResourceSpawnsAll() or {}) do
-		local q = quality(s.attributes)
-		local b = bestOf[s.type]
-		if b == nil or q > b.quality or (q == b.quality and s.inShift and not b.inShift) then
-			bestOf[s.type] = { name = s.name, quality = q, inShift = s.inShift }
-		end
-	end
+	if self._cat ~= nil then return self._cat end
 	local families, index = {}, {}
 	for _, t in ipairs(getResourceTypes() or {}) do
-		local b = bestOf[t.type]
-		local e = { type = t.type, class = t.finalClass, family = t.family, classes = t.classes, zone = t.zone,
-			best = b and b.name or nil, quality = b and b.quality or 0, inShift = b and b.inShift or false }
+		local e = { type = t.type, class = t.finalClass, family = t.family, classes = t.classes, zone = t.zone }
 		local f = index[e.family]
 		if f == nil then f = { name = e.family, items = {} }; index[e.family] = f; table.insert(families, f) end
 		table.insert(f.items, e)
 	end
 	table.sort(families, function(a, b) return a.name < b.name end)
 	for _, f in ipairs(families) do table.sort(f.items, function(a, b) return a.class < b.class end) end
-	self._cat, self._catAt = families, now
+	self._cat = families
 	return families
 end
 
@@ -56,17 +38,28 @@ function FbResourceDealer:family(name)
 	return nil
 end
 
--- entry(key) -> the catalogue row for a type name, a class name or a known spawn name
+-- entry(key) -> the catalogue row for a type name or a class name
 function FbResourceDealer:entry(key)
 	for _, f in ipairs(self:catalogue()) do
 		for _, e in ipairs(f.items) do
-			if e.type == key or e.class == key or e.best == key then return e end
+			if e.type == key or e.class == key then return e end
 		end
 	end
 	return nil
 end
 
--- purchase(pPlayer, key, units) -> "ok" | "no_credits" | "inventory_full" | "bad_item" | "failed"; key = type, class or spawn
+-- stockName(type) -> the house stock's spawn name, made if there is none yet (the percent is part of the key, so a
+-- changed qualityPercent makes new stock)
+function FbResourceDealer:stockName(type)
+	local k = "FbResourceDealer.stock." .. self.qualityPercent .. "." .. type
+	local name = getQuestStatus(k)
+	if name ~= nil and name ~= "" and getResourceSpawnInfo(name) ~= nil then return name end
+	name = createStockResourceSpawn(type, self.qualityPercent)
+	if name ~= nil then setQuestStatus(k, name) end
+	return name
+end
+
+-- purchase(pPlayer, key, units) -> "ok" | "no_credits" | "inventory_full" | "bad_item" | "failed"; key = type or class
 function FbResourceDealer:purchase(pPlayer, key, units)
 	if pPlayer == nil then return "failed" end
 	units = tonumber(units) or 0
@@ -83,19 +76,9 @@ function FbResourceDealer:purchase(pPlayer, key, units)
 		creature:sendSystemMessage("Your inventory is full.")
 		return "inventory_full"
 	end
-	local name = e.best
-	if name == nil then
-		name = spawnResourceOfType(e.type)   -- nobody has seen this one: a vein is found for it
-		if name == nil then
-			creature:sendSystemMessage("Mehra shakes her head: no " .. e.class .. " to be found anywhere this week.")
-			return "failed"
-		end
-		self._cat = nil   -- the new spawn joins the catalogue
-		creature:sendSystemMessage("Mehra puts the word out, and a vein of " .. e.class .. " is found: " .. name .. ".")
-	end
-	if not givePlayerResourceNamed(pPlayer, name, units) then
-		creature:sendSystemMessage("Mehra checks her ledger: " .. name .. " is gone for good. Ask again and a new one is found.")
-		self._cat = nil
+	local name = self:stockName(e.type)
+	if name == nil or not givePlayerResourceNamed(pPlayer, name, units) then
+		creature:sendSystemMessage("Mehra checks her ledger and shakes her head: no " .. e.class .. " today.")
 		return "failed"
 	end
 	creature:subtractCashCredits(price)
@@ -107,17 +90,12 @@ end
 -- ---- windows: family -> type -> amount; the choices ride in quest status keyed by the player oid --------------
 local function key(pPlayer, what) return "FbResourceDealer." .. SceneObject(pPlayer):getObjectID() .. "." .. what end
 
-local function rowText(e)
-	if e.best == nil then return e.class .. " — none found yet (ask and a vein is found)" end
-	return e.class .. " — " .. e.best .. ", q" .. e.quality .. (e.inShift and " (in shift)" or " (last known)")
-end
-
 function FbResourceDealer:showList(pPlayer, pNpc)
 	if pPlayer == nil then return end
 	local families = self:catalogue()
 	local pSui = SuiListBox.new("FbResourceDealer", "onFamilyPicked")
 	pSui.setTitle("Resource Dealer")
-	pSui.setPrompt("Every resource there is, by family. The best spawn ever seen of each kind, or a fresh one found for you. " .. self.pricePerUnit .. " cr a unit, cash only.")
+	pSui.setPrompt("Tulk house stock, by family. " .. self.pricePerUnit .. " cr a unit, cash only.")
 	for _, f in ipairs(families) do
 		pSui.add(f.name .. "  (" .. #f.items .. " kinds)", "")
 	end
@@ -133,9 +111,9 @@ function FbResourceDealer:onFamilyPicked(pPlayer, pSui, eventIndex, args)
 	setQuestStatus(key(pPlayer, "family"), f.name)
 	local pInner = SuiListBox.new("FbResourceDealer", "onTypePicked")
 	pInner.setTitle(f.name)
-	pInner.setPrompt("Quality is the mean of the spawn's stats (0-1000). A kind nobody has seen yet is found when you buy it.")
+	pInner.setPrompt("Tulk house stock. Sound goods, crated and ready.")
 	for _, e in ipairs(f.items) do
-		pInner.add(rowText(e), "")
+		pInner.add(e.class, "")
 	end
 	pInner.sendTo(pPlayer)
 end
@@ -150,7 +128,7 @@ function FbResourceDealer:onTypePicked(pPlayer, pSui, eventIndex, args)
 	setQuestStatus(key(pPlayer, "type"), e.type)
 	local pAmt = SuiListBox.new("FbResourceDealer", "onAmountPicked")
 	pAmt.setTitle(e.class)
-	pAmt.setPrompt(rowText(e) .. ". How many units?")
+	pAmt.setPrompt(e.class .. ", Tulk house stock. How many units?")
 	for _, n in ipairs(self.amounts) do
 		pAmt.add("[" .. math.ceil(n * self.pricePerUnit) .. " cr] " .. n .. " units", "")
 	end

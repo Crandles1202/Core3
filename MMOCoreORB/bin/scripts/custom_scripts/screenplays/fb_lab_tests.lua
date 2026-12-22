@@ -194,7 +194,7 @@ FbLabTests.starterGear = {
 	"object/weapon/ranged/pistol/pistol_cdef.iff",
 	"object/tangible/wearables/shirt/shirt_s03.iff",
 	"object/tangible/wearables/pants/pants_s01.iff",
-	"object/tangible/medicine/stimpack_sm_s1.iff",
+	"object/tangible/medicine/fb_stimpack_field.iff",
 }
 
 -- Every Final Boss NPC follows one layout, so the list is discovered rather than maintained:
@@ -209,7 +209,7 @@ FbLabTests.screenplayDir = "scripts/screenplays/tasks/tatooine"
 -- Fallback when io.popen is unavailable: keep in sync with the files above.
 FbLabTests.knownNpcs = {
 	"fb_mos_eisley_medical_droid", "fb_armory_droid", "fb_stim_dealer",
-	"fb_armor_droid", "fb_cantina_dancer", "fb_cantina_manager", "fb_cantina_musician",
+	"fb_armor_droid", "fb_cantina_dancer", "fb_cantina_musician",
 	"fb_combat_quartermaster", "fb_droid_dispenser", "fb_imperial_armorer", "fb_pet_dealer",
 	"fb_pet_vet", "fb_property_agent", "fb_smuggler_goods", "fb_speeder_dealer",
 }
@@ -325,6 +325,9 @@ end
 -- NPCs that break the usual conventions on purpose: no conversation (a spirit that only speaks), or
 -- spawned on demand by an event instead of at boot (visitors, ambushes). The checks adapt.
 FbLabTests.eventNpcs = {
+	fb_guild_clerk_mos_eisley = { convoFile = "scripts/mobile/conversations/tasks/fb_guild_conv.lua" },   -- Phase 2.18 (one conversation for the three)
+	fb_guild_clerk_theed = { convoFile = "scripts/mobile/conversations/tasks/fb_guild_conv.lua" },   -- Phase 2.18 (one conversation for the three)
+	fb_guild_clerk_coronet = { convoFile = "scripts/mobile/conversations/tasks/fb_guild_conv.lua" },   -- Phase 2.18 (one conversation for the three)
 	fb_force_ghost = { conversation = false, spawnedAtBoot = false },   -- Phase 4a.1
 	fb_old_man = { spawnedAtBoot = false },                             -- Phase 4a.1
 	fb_prisoner = { spawnedAtBoot = false },                            -- Phase 4a.3
@@ -834,9 +837,177 @@ function FbLabTests.checkLabRemote()
 	end
 end
 
+local function onlinePlayer(charName)
+	local pPlayer = charName and getPlayerByName(charName) or nil
+	if pPlayer == nil then
+		print("ERROR no player named " .. tostring(charName))
+		return nil
+	end
+	local pGhost = CreatureObject(pPlayer):getPlayerObject()
+	if pGhost == nil or not PlayerObject(pGhost):isOnline() then
+		print("ERROR " .. charName .. " is not online")
+		return nil
+	end
+	return pPlayer
+end
+
+-- Phase 2.18: the Crafters' Guild is wired: the generated order list, the clerks at their desks, the shelf
+function FbLabTests.checkGuild()
+	if FbGuild == nil or FbGuildCatalogue == nil then check("guild.loaded", false); return end
+	local lines, bad = {}, {}
+	for _, l in ipairs(FbGuild.lines) do lines[l.key] = true end
+	for _, e in ipairs(FbGuildCatalogue) do
+		if not lines[e.line] or FbGuild.tiers[e.tier] == nil or e.box == "" or e.name == "" then bad[#bad + 1] = e.id end
+	end
+	check("guild.catalogue", #FbGuildCatalogue >= 90, #FbGuildCatalogue .. " orders")
+	check("guild.catalogue_rows", #bad == 0, table.concat(bad, ","))
+	for _, key in ipairs(FbGuild.deskOrder) do
+		check("guild.clerk." .. key, #FbLabTests.liveSpawns("fb_guild_clerk_" .. key) >= 1, "clerk not spawned")
+	end
+	local last, sorted = 1, true
+	for _, it in ipairs(FbGuild.shelf) do
+		if it.rank < last then sorted = false end
+		last = it.rank
+		if it.schematic ~= nil then
+			check("guild.schematic_not_dannik", not fileContains("scripts/screenplays/tasks/tatooine/fb_schematic_broker.lua", "bestine"), it.schematic)
+		end
+	end
+	-- a members' piece is not also on the travelling merchant's cart (nor is the finished painting of the rare one)
+	local theirs, twice = { ["object/tangible/painting/painting_bestine_krayt_skeleton.iff"] = true }, {}
+	for _, it in ipairs(FbGuild.shelf) do if it.template ~= nil then theirs[it.template] = true end end
+	for _, it in ipairs(FbTravelingMerchant ~= nil and FbTravelingMerchant.pool or {}) do
+		if theirs[it.template] then twice[#twice + 1] = it.name end
+	end
+	check("guild.shelf_not_on_the_cart", #twice == 0, table.concat(twice, ", "))
+	check("guild.shelf_sorted_by_rank", sorted, "the shelf window picks rows by position")
+	check("guild.conversation_included", fileContains("scripts/mobile/conversations.lua", "fb_guild_conv.lua"))
+end
+
+local function guildLine(charName, pPlayer, what, result)
+	local e, desk = FbGuild:order(pPlayer)
+	local held = {}
+	for _, x in ipairs({ "general", "weapons_general", "clothing_general" }) do
+		held[#held + 1] = string.format("held_%s=%d", x, FbGuild:held(pPlayer, "crafting_" .. x))
+	end
+	print(string.format("INFO guild char=%s what=%s result=%s member=%s standing=%d rank=%s order=%s dest=%s items=%d %s", charName, what, tostring(result),
+		tostring(FbGuild:isMember(pPlayer)), FbGuild:standing(pPlayer), FbGuild.ranks[FbGuild:rank(pPlayer)].name, e and e.id or "-", desk or "-",
+		e and FbGuild.tiers[e.tier].items or 0, table.concat(held, " ")))
+	return tostring(result)
+end
+
+local function guildCall(charName, what, fn)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then return "offline" end
+	if FbGuild == nil then print("ERROR FbGuild not loaded"); return "none" end
+	return guildLine(charName, pPlayer, what, fn(pPlayer))
+end
+
+-- guild:<char> → standing, rank, open order, held experience
+function FbLabTests:guild(charName) return guildCall(charName, "status", function() return "ok" end) end
+function FbLabTests:guildReset(charName)
+	return guildCall(charName, "reset", function(p)
+		for _, k in ipairs({ "member", "standing", "order", "last" }) do FbGuild:set(p, k, "") end
+		for _, e in ipairs(FbGuildCatalogue) do FbGuild:set(p, "held_" .. e.xpType, "") end
+		return "ok"
+	end)
+end
+function FbLabTests:guildJoin(charName) return guildCall(charName, "join", function(p) return FbGuild:join(p) end) end
+function FbLabTests:guildStanding(charName, n) return guildCall(charName, "standing", function(p) FbGuild:set(p, "standing", tonumber(n) or 0); return "ok" end) end
+-- guildOffer:<char>:<desk>:<line>[:<id>]
+function FbLabTests:guildOffer(charName, desk, line, id) return guildCall(charName, "offer", function(p) return FbGuild:offer(p, desk, line, id) end) end
+function FbLabTests:guildDeliver(charName, desk) return guildCall(charName, "deliver", function(p) return FbGuild:deliver(p, desk) end) end
+function FbLabTests:guildSettle(charName) return guildCall(charName, "settle", function(p) return tostring(FbGuild:settle(p)) end) end
+function FbLabTests:guildBuy(charName, key) return guildCall(charName, "buy", function(p) return FbGuild:buy(p, key) end) end
+-- guildMake:<char>:<n>[:shop] → n of the open order's item in the inventory, stamped as the character's own hand work
+-- (the bot cannot craft, so this stands in for the crafting session's stamp) or, with "shop", unstamped like shop goods
+function FbLabTests:guildMake(charName, n, how)
+	return guildCall(charName, "make", function(p)
+		local e = FbGuild:order(p)
+		if e == nil then return "no_order" end
+		local pInv = CreatureObject(p):getSlottedObject("inventory")
+		for i = 1, tonumber(n) or 1 do
+			local pItem = giveItem(pInv, e.template, -1)
+			if pItem == nil then return "failed" end
+			if how ~= "shop" then TangibleObject(pItem):setLuaStringData("fbHandMade", tostring(SceneObject(p):getObjectID())) end
+		end
+		return "ok"
+	end)
+end
+
 -- ---------------------------------------------------------------- entry points
 
 -- runLuaFunction passes the FbLabTests table as the first argument, then the ':'-separated args.
+-- ---------------------------------------------------------------- FB-72 / FB-44: starter stock unless the server says otherwise
+
+local function shopDroid(name)
+	if name == "armory" then return FbArmoryDroid end
+	if name == "armor" then return FbArmorDroid end
+	return nil
+end
+
+-- the highest protection value the server template of an item declares (0 when it declares none)
+local function templateProtection(template)
+	local f = io.open("scripts/" .. template:gsub("%.iff$", ".lua"), "r")
+	if f == nil then return nil end
+	local text = "\n" .. f:read("a")
+	f:close()
+	local best = 0
+	for _, key in ipairs({ "kinetic", "energy", "electricity", "stun", "blast", "heat", "cold", "acid", "lightSaber" }) do
+		best = math.max(best, tonumber(text:match("\n%s*" .. key .. "%s*=%s*(%d+)")) or 0)
+	end
+	return best
+end
+
+function FbLabTests.checkShopStock()
+	if FbArmoryDroid == nil or FbArmorDroid == nil then check("shops.loaded", false, "FbArmoryDroid / FbArmorDroid missing"); return end
+
+	-- runAll only runs on a test server, so this is also the check that tools/swg start switched the full list on
+	check("shops.test_server_sells_full_list", isFullShopStockEnabled ~= nil and isFullShopStockEnabled() == true,
+		"Core3.FullShopStock is off here: swg start adds it to conf/config-local.lua")
+
+	local expected, got, bad = 0, 0, {}
+	for _ in pairs(FbArmoryDroid.starterTemplates) do expected = expected + 1 end
+	for _, cat in ipairs(FbArmoryDroid:categories(false)) do
+		for _, item in ipairs(cat.items) do
+			got = got + 1
+			if item.template:find("lightsaber", 1, true) or item.template:find("/heavy/", 1, true) or not templateExists(item.template) then bad[#bad + 1] = item.template end
+		end
+	end
+	check("shops.starter_weapons", got == expected and expected == 7 and #bad == 0, "listed " .. got .. " of " .. expected .. ": " .. table.concat(bad, ", "))
+
+	got, bad = 0, {}
+	for _, cat in ipairs(FbArmorDroid:categories(false)) do
+		for _, item in ipairs(cat.items) do
+			got = got + 1
+			local protection = templateProtection(item.template)
+			local line = item.template:find("/armor/padded/", 1, true) or item.template:find("/armor/bone/", 1, true)
+			if not line or protection == nil or protection > 20 or not templateExists(item.template) then bad[#bad + 1] = item.template .. "=" .. tostring(protection) end
+		end
+	end
+	check("shops.starter_armor", got == 19 and #bad == 0, "listed " .. got .. ": " .. table.concat(bad, ", "))
+
+	check("shops.full_list_kept", #FbArmoryDroid:categories(true) > #FbArmoryDroid:categories(false) and #FbArmorDroid:categories(true) > #FbArmorDroid:categories(false), "the full list is not larger than the starter one")
+	check("shops.armorer_test_only", FbImperialArmorer ~= nil and #FbImperialArmorer:spawnList(false) == 0 and #FbImperialArmorer:spawnList(true) > 0,
+		"Major Tarkus must have no spawn without the full stock")
+	check("shops.klee_gone", FbCantinaManager == nil, "FbCantinaManager is still loaded")
+end
+
+-- shopStock:<armory|armor>:<starter|full> → INFO shopItem lines and INFO shopStock droid=… mode=… items=N server=<full|starter>
+function FbLabTests:shopStock(droidName, mode)
+	local droid = shopDroid(droidName)
+	if droid == nil then print("ERROR no shop droid '" .. tostring(droidName) .. "'"); return "bad_droid" end
+	local n = 0
+	for ci, cat in ipairs(droid:categories(mode == "full")) do
+		for ii, item in ipairs(cat.items) do
+			n = n + 1
+			print(string.format("INFO shopItem cat=%d item=%d price=%d template=%s", ci, ii, item.price, item.template))
+		end
+	end
+	print(string.format("INFO shopStock droid=%s mode=%s items=%d server=%s", droidName, mode == "full" and "full" or "starter", n, droid:fullStock() and "full" or "starter"))
+	return tostring(n)
+end
+
+
 function FbLabTests:runAll(charName)
 	results = {}
 	print("INFO FbLabTests start " .. getFormattedTime())
@@ -854,6 +1025,7 @@ function FbLabTests:runAll(charName)
 		FbLabTests.checkBazaar()
 		FbLabTests.checkSchematicBroker()
 		FbLabTests.checkPartsDealer()
+		FbLabTests.checkShopStock()
 		FbLabTests.checkTravelingMerchant()
 		FbLabTests.checkAmbientLife()
 		FbLabTests.checkGalaxyChatter()
@@ -878,11 +1050,14 @@ function FbLabTests:runAll(charName)
 		FbLabTests.checkKnight()
 		FbLabTests.checkCompanion()
 		FbLabTests.checkCrystals()
+		FbLabTests.checkCalling()
 		FbLabTests.checkKits()
+		FbLabTests.checkCityShops()
 		FbLabTests.checkScenes()
 		FbLabTests.checkCheckpoints()
 		FbLabTests.checkArrivals()
 		FbLabTests.checkBounty()
+		FbLabTests.checkGuild()
 	end)
 	if not ok then
 		report("FAIL", "runAll.crashed", err)
@@ -907,20 +1082,6 @@ FbLabTests.pools = { health = 0, strength = 1, constitution = 2, action = 3, qui
 local function poolIndex(name)
 	if FbLabTests.pools[name] ~= nil then return FbLabTests.pools[name] end
 	return tonumber(name)
-end
-
-local function onlinePlayer(charName)
-	local pPlayer = charName and getPlayerByName(charName) or nil
-	if pPlayer == nil then
-		print("ERROR no player named " .. tostring(charName))
-		return nil
-	end
-	local pGhost = CreatureObject(pPlayer):getPlayerObject()
-	if pGhost == nil or not PlayerObject(pGhost):isOnline() then
-		print("ERROR " .. charName .. " is not online")
-		return nil
-	end
-	return pPlayer
 end
 
 -- read-only helpers accept a loaded-but-offline player (link-dead right after a bot run)
@@ -1193,6 +1354,14 @@ function FbLabTests:wound(charName, pool, amount)
 	local pPlayer = onlinePlayer(charName)
 	if pPlayer == nil then return "offline" end
 	CreatureObject(pPlayer):setWounds(poolIndex(pool), tonumber(amount))
+	return hamLine(charName, pPlayer)
+end
+
+-- shock:<char>:<amount> → set battle fatigue (shock wounds), then print ham
+function FbLabTests:shock(charName, amount)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then return "offline" end
+	CreatureObject(pPlayer):setShockWounds(tonumber(amount))
 	return hamLine(charName, pPlayer)
 end
 
@@ -1542,6 +1711,68 @@ function FbLabTests:councilSet(charName, n)
 	return tostring(n)
 end
 
+-- petGive:<char>[:<mobile>] → a hireling pet control device in the datapad (the companion's device, a stock-looking mobile),
+-- called out beside the character; INFO petGive pet=<oid> device=<oid>
+function FbLabTests:petGive(charName, mobile)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "none" end
+	local pDatapad = SceneObject(pPlayer):getSlottedObject("datapad")
+	if pDatapad == nil then print("ERROR petGive: no datapad"); return "none" end
+	local pDevice = giveControlDevice(pDatapad, "object/intangible/pet/pet_control.iff", mobile or "fb_companion_light_1", -1, true)
+	if pDevice == nil then print("ERROR petGive: no device"); return "none" end
+	callControlDevice(pDevice, pPlayer)
+	local pPet = getControlledObject(pDevice)
+	local petOid = pPet and SceneObject(pPet):getObjectID() or 0
+	print(string.format("INFO petGive char=%s pet=%d device=%d", charName, petOid, SceneObject(pDevice):getObjectID()))
+	return tostring(petOid)
+end
+
+-- petStore:<char>:<device oid> → the pet stored and the device destroyed; INFO petStore done=true
+function FbLabTests:petStore(charName, deviceOid)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "none" end
+	local pDevice = getSceneObject(tonumber(deviceOid) or 0)
+	if pDevice == nil then print("ERROR petStore: no device " .. tostring(deviceOid)); return "none" end
+	storeControlDevice(pDevice, pPlayer)
+	SceneObject(pDevice):destroyObjectFromWorld()
+	SceneObject(pDevice):destroyObjectFromDatabase()
+	print("INFO petStore char=" .. charName .. " done=true")
+	return "true"
+end
+
+-- petFind:<char>:<text> → the datapad control device whose pet's template contains <text> (a droid made from its deed);
+-- INFO petFind device=<oid> pet=<oid>
+function FbLabTests:petFind(charName, text)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "none" end
+	local pDatapad = SceneObject(pPlayer):getSlottedObject("datapad")
+	if pDatapad == nil then return "none" end
+	for i = 0, SceneObject(pDatapad):getContainerObjectsSize() - 1 do
+		local pDevice = SceneObject(pDatapad):getContainerObject(i)
+		local deviceOid = pDevice and SceneObject(pDevice):getObjectID() or 0
+		if pDevice ~= nil and SceneObject(pDevice):getTemplateObjectPath():find("pet", 1, true) then
+			local pPet = getControlledObject(pDevice)
+			if pPet ~= nil and SceneObject(pPet):getTemplateObjectPath():find(text, 1, true) then
+				local petOid = SceneObject(pPet):getObjectID()
+				print(string.format("INFO petFind char=%s device=%d pet=%d", charName, deviceOid, petOid))
+				return tostring(petOid)
+			end
+		end
+	end
+	print("INFO petFind char=" .. charName .. " device=0 pet=0")
+	return "0"
+end
+
+-- group:<char> → INFO group grouped=<bool> size=N
+function FbLabTests:group(charName)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "none" end
+	local grouped = CreatureObject(pPlayer):isGrouped()
+	local size = grouped and CreatureObject(pPlayer):getGroupSize() or 0
+	print(string.format("INFO group char=%s grouped=%s size=%d", charName, tostring(grouped), size))
+	return tostring(size)
+end
+
 -- enclaveCells:<char>[:light|dark] → every cell of the enclave and whether it admits the character (the walk-in rule the
 -- server checks at the door and tells the client); INFO enclaveCell lines and INFO enclaveCells building=… cells=N open=K
 function FbLabTests:enclaveCells(charName, side)
@@ -1593,37 +1824,71 @@ function FbLabTests:buyVehicle(charName, key)
 	return result
 end
 
--- resourceDealer → the dealer's catalogue: INFO resourceDealer families=N types=M known=K unknown=U, one INFO resourceFamily line each
+-- resourceDealer → the dealer's catalogue: INFO resourceDealer families=N types=M quality=Q, one INFO resourceFamily line each
 function FbLabTests:resourceDealer()
 	if FbResourceDealer == nil then print("ERROR FbResourceDealer not loaded"); return "none" end
 	FbResourceDealer._cat = nil
 	local families = FbResourceDealer:catalogue()
-	local total, known, firstUnknown = 0, 0, nil
+	local total = 0
 	for _, f in ipairs(families) do
-		local k = 0
-		for _, e in ipairs(f.items) do if e.best ~= nil then k = k + 1 elseif firstUnknown == nil then firstUnknown = e.type end end
-		total = total + #f.items; known = known + k
-		local first = f.items[1]
-		print(string.format("INFO resourceFamily name=%s types=%d known=%d first=%s class=%s best=%s quality=%d", (f.name:gsub(" ", "_")), #f.items, k, first.type, (first.class:gsub(" ", "_")), first.best or "-", first.quality))
+		total = total + #f.items
+		print(string.format("INFO resourceFamily name=%s types=%d first=%s", (f.name:gsub(" ", "_")), #f.items, f.items[1].type))
 	end
-	print(string.format("INFO resourceDealer families=%d types=%d known=%d unknown=%d firstUnknown=%s", #families, total, known, total - known, firstUnknown or "-"))
+	print(string.format("INFO resourceDealer families=%d types=%d quality=%d", #families, total, FbResourceDealer.qualityPercent))
 	return tostring(total)
 end
 
--- buyResource:<char>:<family|type|class|spawn>:<units> → the family's first kind (or the named kind); INFO buyResource result=ok name=<spawn> type=…
+-- buyResource:<char>:<family|type|class>:<units> → the family's first kind (or the named kind); INFO buyResource result=ok name=<spawn> type=…
 function FbLabTests:buyResource(charName, what, units)
 	local pPlayer = onlinePlayer(charName)
 	if pPlayer == nil then return "offline" end
 	if FbResourceDealer == nil then print("ERROR FbResourceDealer not loaded"); return "none" end
-	what = tostring(what or ""):gsub("_", " ")   -- a console argument carries no spaces: the family lines print them as underscores
-	local f = FbResourceDealer:family(what)
-	local keyName = f and f.items[1] and f.items[1].type or what
+	what = tostring(what or "")
+	-- a console argument carries no spaces (family lines print them as underscores), but type names have their own underscores
+	local spaced = what:gsub("_", " ")
+	local f = FbResourceDealer:family(spaced)
+	local keyName = (f and f.items[1].type) or (FbResourceDealer:entry(what) and what) or spaced
+	FbResourceDealer._lastName = nil
 	local result = FbResourceDealer:purchase(pPlayer, keyName, units)
 	print(string.format("INFO buyResource result=%s name=%s type=%s units=%s", result, FbResourceDealer._lastName or "-", keyName, tostring(units)))
 	return result
 end
 
+-- resourceStock:<spawn> → INFO resourceStock name=… type=… inShift=0|1 planets=N stats=N wrong=N (stats that are not
+-- qualityPercent of the way up the type's range), with one stat=value/min-max word each
+function FbLabTests:resourceStock(name)
+	local info = FbResourceDealer ~= nil and getResourceSpawnInfo(tostring(name or "")) or nil
+	if info == nil then print("INFO resourceStock name=" .. tostring(name) .. " missing=1"); return "none" end
+	local stats, wrong, words = 0, 0, {}
+	for stat, a in pairs(info.attributes) do
+		stats = stats + 1
+		if a.value ~= a.min + math.floor((a.max - a.min) * FbResourceDealer.qualityPercent / 100) then wrong = wrong + 1 end
+		table.insert(words, stat .. "=" .. a.value .. "/" .. a.min .. "-" .. a.max)
+	end
+	table.sort(words)
+	print(string.format("INFO resourceStock name=%s type=%s inShift=%d planets=%d stats=%d wrong=%d %s", name, info.type, info.inShift and 1 or 0, info.planets, stats, wrong, table.concat(words, " ")))
+	return tostring(wrong)
+end
 
+
+-- armorerSpawns:<starter|full> → INFO armorerSpawns mode=… count=N (how many places Major Tarkus stands in that mode)
+function FbLabTests:armorerSpawns(mode)
+	if FbImperialArmorer == nil then print("ERROR FbImperialArmorer not loaded"); return "none" end
+	local n = #FbImperialArmorer:spawnList(mode == "full")
+	print("INFO armorerSpawns mode=" .. (mode == "full" and "full" or "starter") .. " count=" .. n)
+	return tostring(n)
+end
+
+-- buyDroid:<char>:<armory|armor>:<starter|full>:<category>:<row> → the SUI purchase path with the row the window would send
+function FbLabTests:buyDroid(charName, droidName, mode, catIdx, row)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then return "offline" end
+	local droid = shopDroid(droidName)
+	if droid == nil then print("ERROR no shop droid '" .. tostring(droidName) .. "'"); return "bad_droid" end
+	droid:_purchaseFromCategory(pPlayer, 0, row, tonumber(catIdx), mode == "full")
+	print("INFO buyDroid done droid=" .. droidName .. " cat=" .. tostring(catIdx) .. " row=" .. tostring(row))
+	return "ok"
+end
 
 function FbLabTests:buyPart(charName, catIdx, itemIdx)
 	local pPlayer = onlinePlayer(charName)
@@ -3243,6 +3508,19 @@ function FbLabTests:equip(charName, oid)
 	return tostring(ok)
 end
 
+-- stash:<char>:<itemOid>:<containerOid|bank> → move an item into a container the character has (the Field Stimpack
+-- check: a backpack works, the bank does not)
+function FbLabTests:stash(charName, oid, dest)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then print("ERROR stash: " .. tostring(charName) .. " is offline"); return "offline" end
+	local pItem = getSceneObject(tonumber(oid))
+	local pDest = dest == "bank" and SceneObject(pPlayer):getSlottedObject("bank") or getSceneObject(tonumber(dest))
+	if pItem == nil or pDest == nil then print("ERROR stash: no item or container"); return "none" end
+	local ok = SceneObject(pDest):transferObject(pItem, -1, true)
+	print(string.format("INFO stash oid=%s dest=%s moved=%s", tostring(oid), tostring(dest), tostring(ok)))
+	return tostring(ok)
+end
+
 -- unequip:<char> → the weapon in hand goes back to the inventory (bare hands: the default unarmed weapon). The level
 -- scenario awards a box bare-handed so the stored level is computed from the unarmed line.
 function FbLabTests:unequip(charName)
@@ -4257,6 +4535,102 @@ function FbLabTests:kitRoll(charName, level, humanoid, social, force)
 	return "ok"
 end
 
+-- ---------------------------------------------------------------- Theed and Coronet shops
+-- cityShops → one INFO line per shop: rows, the cheapest price
+function FbLabTests:cityShops()
+	if FbCityShops == nil then print("ERROR FbCityShops not loaded"); return "none" end
+	for _, key in ipairs(FbCityShops.order) do
+		local items, low = FbCityShops:items(key), nil
+		for _, it in ipairs(items) do low = math.min(low or it.price, it.price) end
+		print(string.format("INFO cityShop shop=%s rows=%d cheapest=%d", key, #items, low or 0))
+	end
+	return tostring(#FbCityShops.order)
+end
+
+-- buyCity:<char>:<shop>:<row|name> → FbCityShops:purchase; food carries uses/wanted, gear carries its stats
+function FbLabTests:buyCity(charName, shop, what)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then return "offline" end
+	if FbCityShops == nil then print("ERROR FbCityShops not loaded"); return "none" end
+	what = tostring(what or ""):gsub("_", " ")
+	local item = FbCityShops:find(shop, what)
+	local result = FbCityShops:purchase(pPlayer, shop, what)
+	local extra = ""
+	if result == "ok" then
+		if item.nutrition ~= nil then
+			extra = string.format(" uses=%s wanted=%s", tostring(FbCityShops._lastUses), tostring(item.quantity))
+		elseif item.template:find("/wearables/armor/", 1, true) then
+			extra = " " .. getItemStats(FbCityShops._last)
+		end
+	end
+	print(string.format("INFO buyCity result=%s shop=%s name=%s price=%s template=%s%s", result, shop,
+		item and (item.name:gsub(" ", "_")) or "?", item and item.price or 0, item and item.template or "?", extra))
+	return result
+end
+
+-- the shelves obey their rules: real templates, armour at most 20 %, gallery pieces of its own, galley rows from the chef
+function FbLabTests.checkCityShops()
+	-- Vex Renn (Mos Eisley) sells the Field Stimpack where the stock starter stimpack, which a non-medic cannot use, was
+	local field, starter = false, false
+	for _, cat in ipairs(FbStimDealer ~= nil and FbStimDealer.medCategories or {}) do
+		for _, it in ipairs(cat.items) do
+			field = field or (it.template == "object/tangible/medicine/fb_stimpack_field.iff" and it.price == 50)
+			starter = starter or it.template == "object/tangible/medicine/stimpack_sm_s1.iff"
+		end
+	end
+	check("cityShops.stim_dealer_sells_the_field_stimpack", field and not starter, "field=" .. tostring(field) .. " starter=" .. tostring(starter))
+	check("cityShops.loaded", FbCityShops ~= nil)
+	if FbCityShops == nil then return end
+	local merchant = {}
+	for _, it in ipairs(FbTravelingMerchant ~= nil and FbTravelingMerchant.pool or {}) do merchant[it.template] = true end
+	for _, key in ipairs(FbCityShops.order) do
+		local shop, items = FbCityShops.shops[key], FbCityShops:items(key)
+		local label = "cityShops." .. key .. "."
+		local bad = {}
+		for _, it in ipairs(items) do
+			if not templateExists(it.template) or (it.price or 0) <= 0 then bad[#bad + 1] = it.name end
+		end
+		check(label .. "rows_are_sellable", #items > 0 and #bad == 0, #items .. " rows; bad: " .. table.concat(bad, ", "))
+		if key:find("outfitter", 1, true) then
+			local over = {}
+			for _, it in ipairs(items) do
+				local armor = it.template:find("/wearables/armor/", 1, true)
+				local ok = armor ~= nil and (it.template:find("/armor/padded/", 1, true) or it.template:find("/armor/bone/", 1, true))
+				ok = ok or it.template:find("_cdef.iff", 1, true)
+				-- the ex-CorSec man also sells the basic stimpack
+				ok = ok or (key == "coronet_outfitter" and it.template == "object/tangible/medicine/fb_stimpack_field.iff")
+				if armor then
+					local f = io.open("scripts/" .. it.template:gsub("%.iff$", ".lua"), "r")
+					local text = f and f:read("a") or ""
+					if f then f:close() end
+					for _, t in ipairs({ "kinetic", "energy", "electricity", "stun", "blast", "heat", "cold", "acid" }) do
+						local v = tonumber(text:match("\n%s*" .. t .. "%s*=%s*(%-?%d+)"))
+						if v == nil or v > 20 then ok = nil end
+					end
+				end
+				if not ok then over[#over + 1] = it.name end
+			end
+			check(label .. "shop_rung_only", #over == 0, table.concat(over, ", "))
+			if key == "coronet_outfitter" then
+				local stim = FbCityShops:find(key, "Field Stimpack")
+				check(label .. "sells_the_basic_stim", stim ~= nil and stim.price == 50)
+			end
+		elseif key == "theed_gallery" then
+			local same = {}
+			for _, it in ipairs(items) do if merchant[it.template] then same[#same + 1] = it.name end end
+			check(label .. "not_the_merchants_goods", next(merchant) ~= nil and #same == 0, table.concat(same, ", "))
+		elseif key == "coronet_speeders" then
+			local low
+			for _, it in ipairs(items) do low = math.min(low or it.price, it.price) end
+			check(label .. "rook_valdanes_deeds", FbVehicleDealer ~= nil and items == FbVehicleDealer.items and low == 6000, "cheapest " .. tostring(low))
+		elseif key == "coronet_galley" then
+			local empty = {}
+			for _, it in ipairs(items) do if (it.nutrition or 0) <= 0 then empty[#empty + 1] = it.name end end
+			check(label .. "every_row_is_the_chefs_and_fed", #items == #shop.chefRows and #empty == 0, #items .. "/" .. #shop.chefRows .. "; empty: " .. table.concat(empty, ", "))
+		end
+	end
+end
+
 function FbLabTests.checkKits()
 	check("kits.loaded", FbLootKits ~= nil and FbLootKits.tiers ~= nil)
 	if FbLootKits == nil then return end
@@ -4285,6 +4659,61 @@ function FbLabTests.checkKits()
 end
 
 -- ---------------------------------------------------------------- Phase 4a.0: crystal formations
+
+-- calling:<char> → the calling crystal's state; callingSpots:<cave>:<from spot> → every spot of that cave, where to
+-- stand (cell, cell-local x z y) and its distance from spot <from>; callingReset:<char>
+function FbLabTests:calling(charName)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "offline" end
+	print("INFO calling " .. FbCalling:status(pPlayer))
+	return "ok"
+end
+function FbLabTests:callingSpots(caveKey, from)
+	for _, cave in ipairs(FbCrystals.caves) do
+		if cave.key == caveKey then
+			local f = FbCrystalCallingSpots[cave.key][tonumber(from) or 1]
+			for i, s in ipairs(FbCrystalCallingSpots[cave.key]) do
+				local pCell = BuildingObject(getSceneObject(cave.buildingOid)):getNamedCell(s.room)
+				print(string.format("INFO callingSpot i=%d zone=%s cell=%d lx=%.1f lz=%.1f ly=%.1f d=%d", i, cave.zone,
+					pCell ~= nil and SceneObject(pCell):getObjectID() or 0, s.x, s.z, s.y, math.floor(math.sqrt((s.x - f.x) ^ 2 + (s.y - f.y) ^ 2 + (s.z - f.z) ^ 2))))
+			end
+			return "ok"
+		end
+	end
+	print("ERROR no such cave")
+	return "none"
+end
+function FbLabTests:callingReset(charName)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "offline" end
+	FbCalling:reset(pPlayer)
+	print("INFO callingReset " .. FbCalling:status(pPlayer))
+	return "ok"
+end
+-- a kill of the calling's shadow <oid> through the alignment hook (lab killNpc does not reach the player's observers)
+function FbLabTests:callingKill(charName, oid)
+	local pPlayer = loadedPlayer(charName)
+	local pVictim = getSceneObject(tonumber(oid) or 0)
+	if pPlayer == nil or pVictim == nil then return "none" end
+	local before = FbAlignment:score(pPlayer)
+	FbAlignment:onKill(pPlayer, pVictim)
+	print(string.format("INFO callingKill oid=%s before=%d after=%d", tostring(oid), before, FbAlignment:score(pPlayer)))
+	return "ok"
+end
+
+function FbLabTests.checkCalling()
+	check("calling.loaded", FbCalling ~= nil and FbCrystalCallingSpots ~= nil)
+	if FbCalling == nil or FbCrystalCallingSpots == nil then return end
+	for _, cave in ipairs(FbCrystals.caves) do
+		local spots = FbCrystalCallingSpots[cave.key] or {}
+		local rooms, bad = 0, {}
+		local pBuilding = getSceneObject(cave.buildingOid)
+		for _, s in ipairs(spots) do
+			if pBuilding ~= nil and BuildingObject(pBuilding):getNamedCell(s.room) ~= nil and #s.shadows >= 4 then rooms = rooms + 1 else bad[#bad + 1] = s.room end
+		end
+		check("calling.spots_" .. cave.key, rooms >= 6 and #bad == 0, rooms .. " spots; bad: " .. table.concat(bad, ","))
+	end
+end
 
 -- crystals → every formation: cave, oid, ready/bare, seconds to regrow; and where each stands (world and cell-local)
 function FbLabTests:crystals()

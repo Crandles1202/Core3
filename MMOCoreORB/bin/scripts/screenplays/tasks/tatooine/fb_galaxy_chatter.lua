@@ -19,6 +19,7 @@ FbGalaxyChatter = {
 		"The Empire's hiring on Yavin. Don't ask what for.",
 		"Shuttle fares are up again. Blame the blockade, blame the Hutts, blame anyone.",
 		"My cousin on Rori swears she saw a Jedi. My cousin also drinks.",
+		"Crafters' Guild is taking names again. Theed, Coronet, the Trade Hall. Good hands eat.",
 	},
 }
 

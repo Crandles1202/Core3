@@ -2629,6 +2629,7 @@ int PlayerManagerImplementation::awardExperience(CreatureObject* player, const S
 		buffMultiplier += player->getSkillModFromBuffs("xp_increase") / 100.f;
 
 	int xp = 0;
+	int earned = amount;
 
 	trx.addState("applyModifiers", applyModifiers);
 
@@ -2643,9 +2644,19 @@ int PlayerManagerImplementation::awardExperience(CreatureObject* player, const S
 			rate = fbJediExpMultiplier;
 		trx.addState("globalExpMultiplier", rate);
 
-		xp = playerObject->addExperience(trx, xpType, (int) (amount * speciesModifier * buffMultiplier * localMultiplier * rate));
+		earned = (int) (amount * speciesModifier * buffMultiplier * localMultiplier * rate);
+		xp = playerObject->addExperience(trx, xpType, earned);
 	} else {
 		xp = playerObject->addExperience(trx, xpType, (int)amount);
+	}
+
+	// Final Boss: a lifetime count of the Jedi experience EARNED (the balance is spent on skills, loses on death and stops
+	// at its cap), screenplay data FbJediEarned/xp; the calling crystal is gated on it (fb_crystal_calling.lua)
+	if (xpType == "jedi_general" && earned > 0) {
+		Locker ghostLocker(playerObject);
+
+		int total = Integer::valueOf(playerObject->getScreenPlayData("FbJediEarned", "xp"));
+		playerObject->setScreenPlayData("FbJediEarned", "xp", String::valueOf(total + earned));
 	}
 
 	player->notifyObservers(ObserverEventType::XPAWARDED, player, xp);

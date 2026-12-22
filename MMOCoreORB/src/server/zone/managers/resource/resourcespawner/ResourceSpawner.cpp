@@ -570,6 +570,51 @@ ResourceSpawn* ResourceSpawner::createResourceSpawn(
 	return createResourceSpawn(type, excludes, zonerestriction);
 }
 
+ResourceSpawn* ResourceSpawner::createStockResourceSpawn(const String& type, int percent) {
+	auto resourceEntry = resourceTree->getEntry(type, Vector<String>(), "");
+
+	if (resourceEntry == nullptr)
+		return nullptr;
+
+	String name = makeResourceName(resourceEntry->getRandomNameClass());
+
+	ResourceSpawn* newSpawn = dynamic_cast<ResourceSpawn*>(objectManager->createObject(0xb2825c5a, 1, "resourcespawns"));
+
+	if (newSpawn == nullptr) {
+		error("createStockResourceSpawn is trying to create a resourcespawn with the wrong type");
+		return nullptr;
+	}
+
+	Locker locker(newSpawn);
+
+	newSpawn->setType(resourceEntry->getType());
+	newSpawn->setName(name);
+
+	for (int i = 0; i < resourceEntry->getClassCount(); ++i)
+		newSpawn->addClass(resourceEntry->getClass(i));
+
+	for (int i = 0; i < resourceEntry->getStfClassCount(); ++i)
+		newSpawn->addStfClass(resourceEntry->getStfClass(i));
+
+	for (int i = 0; i < resourceEntry->getAttributeCount(); ++i) {
+		auto attrib = resourceEntry->getAttribute(i);
+		int min = attrib->getMinimum();
+		newSpawn->addAttribute(attrib->getName(), min + (attrib->getMaximum() - min) * percent / 100);
+	}
+
+	newSpawn->setDespawned(time(0) - 1);
+	newSpawn->setZoneRestriction(resourceEntry->getZoneRestriction());
+	newSpawn->setSurveyToolType(resourceEntry->getSurveyToolType());
+	newSpawn->setContainerCRC(resourceEntry->getContainerCRC());
+
+	if (newSpawn->isType("energy") || newSpawn->isType("radioactive"))
+		newSpawn->setIsEnergy(true);
+
+	resourceMap->add(name, newSpawn);
+
+	return newSpawn;
+}
+
 void ResourceSpawner::despawn(ResourceSpawn* spawn) {
 	Locker locker(spawn);
 

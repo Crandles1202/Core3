@@ -519,8 +519,8 @@ void DirectorManager::initializeLuaEngine(Lua* luaEngine) {
 	luaEngine->registerFunction("cellWalkIn", cellWalkIn);
 	luaEngine->registerFunction("buffTimeLeft", buffTimeLeft);   // Final Boss: (pPlayer, buffCRC) -> seconds left, -1 without the buff   // Final Boss: (pPlayer, pCell) -> whether the cell admits the player (the walk-in rule)   // Final Boss (2.16): (pObj, nutrition, duration, quantity, filling) -> boolean
 	luaEngine->registerFunction("getResourceTypes", getResourceTypes);             // Final Boss (2.14b): every leaf type of the resource tree
-	luaEngine->registerFunction("getResourceSpawnsAll", getResourceSpawnsAll);     // Final Boss (2.14b): every spawn the server knows, in shift or not
-	luaEngine->registerFunction("spawnResourceOfType", spawnResourceOfType);       // Final Boss (2.14b): (type) -> the new spawn's name   // Final Boss (2.14): (pPlayer, spawnName, units) -> boolean
+	luaEngine->registerFunction("getResourceSpawnInfo", getResourceSpawnInfo);     // Final Boss (2.14c): (spawnName) -> its stats, their ranges, its planets
+	luaEngine->registerFunction("createStockResourceSpawn", createStockResourceSpawn);   // Final Boss (2.14c): (type, percent) -> the new spawn's name
 
 	luaEngine->registerFunction("getRegion", getRegion);
 	luaEngine->registerFunction("writeScreenPlayData", writeScreenPlayData);
@@ -594,6 +594,7 @@ void DirectorManager::initializeLuaEngine(Lua* luaEngine) {
 	luaEngine->registerFunction("generateShipDeed", generateShipDeed);
 	luaEngine->registerFunction("sellSpaceLoot", sellSpaceLoot);
 	luaEngine->registerFunction("isJtlEnabled", isJtlEnabled);
+	luaEngine->registerFunction("isFullShopStockEnabled", isFullShopStockEnabled);
 	luaEngine->registerFunction("grantStarterShip", grantStarterShip);
 
 	//Navigation Mesh Management
@@ -610,6 +611,7 @@ void DirectorManager::initializeLuaEngine(Lua* luaEngine) {
 	luaEngine->setGlobalInt("DEPLOYEDCAMP", ObserverEventType::DEPLOYEDCAMP);
 	luaEngine->setGlobalInt("CONVERSE", ObserverEventType::CONVERSE);
 	luaEngine->setGlobalInt("KILLEDCREATURE", ObserverEventType::KILLEDCREATURE);
+	luaEngine->setGlobalInt("POSTURECHANGED", ObserverEventType::POSTURECHANGED); // Final Boss: the calling crystal listens for a sit
 	luaEngine->setGlobalInt("QUESTKILL", ObserverEventType::QUESTKILL);
 	luaEngine->setGlobalInt("OBJECTREMOVEDFROMZONE", ObserverEventType::OBJECTREMOVEDFROMZONE);
 	luaEngine->setGlobalInt("ENTEREDAREA", ObserverEventType::ENTEREDAREA);
@@ -1310,71 +1312,63 @@ int DirectorManager::getResourceTypes(lua_State* L) {
 	return 1;
 }
 
-// Final Boss (2.14b): getResourceSpawnsAll() -> { {name, type, family, finalClass, inShift, attributes = {…}}, … } for every
-// spawn the server still knows — a despawned one keeps its object for the containers that hold it, so it can be sold again
-int DirectorManager::getResourceSpawnsAll(lua_State* L) {
-	ZoneServer* zoneServer = ServerCore::getZoneServer();
-	ResourceManager* resourceManager = zoneServer != nullptr ? zoneServer->getResourceManager() : nullptr;
-	if (resourceManager == nullptr) {
-		lua_pushnil(L);
-		return 1;
-	}
-	Vector<ManagedReference<ResourceSpawn*> > spawns;
-	{
-		ReadLocker locker(resourceManager);
-		ResourceSpawner* spawner = resourceManager->getResourceSpawner();
-		ResourceMap* resourceMap = spawner != nullptr ? spawner->getResourceMap() : nullptr;
-		if (resourceMap != nullptr) {
-			for (int i = 0; i < resourceMap->size(); ++i) {
-				ManagedReference<ResourceSpawn*> spawn = resourceMap->elementAt(i).getValue();
-				if (spawn != nullptr)
-					spawns.add(spawn);
-			}
-		}
-	}
-	lua_newtable(L);
-	for (int i = 0; i < spawns.size(); ++i) {
-		ResourceSpawn* spawn = spawns.get(i);
-		lua_newtable(L);
-		lua_pushstring(L, spawn->getName().toCharArray()); lua_setfield(L, -2, "name");
-		lua_pushstring(L, spawn->getType().toCharArray()); lua_setfield(L, -2, "type");
-		lua_pushstring(L, spawn->getFamilyName().toCharArray()); lua_setfield(L, -2, "family");
-		lua_pushstring(L, spawn->getFinalClass().toCharArray()); lua_setfield(L, -2, "finalClass");
-		lua_pushboolean(L, spawn->inShift()); lua_setfield(L, -2, "inShift");
-		lua_newtable(L);
-		for (int a = 0; ; ++a) {
-			String attribute;
-			int value = spawn->getAttributeAndValue(attribute, a);
-			if (attribute.isEmpty())
-				break;
-			lua_pushinteger(L, value);
-			lua_setfield(L, -2, attribute.toCharArray());
-		}
-		lua_setfield(L, -2, "attributes");
-		lua_rawseti(L, -2, i + 1);
-	}
-	return 1;
-}
-
-// Final Boss (2.14b): spawnResourceOfType(type) -> the name of a fresh spawn of that leaf type (it enters the world like any
-// shift spawn), or nil
-int DirectorManager::spawnResourceOfType(lua_State* L) {
+// Final Boss (2.14c): getResourceSpawnInfo(name) -> { type, inShift, planets = n, attributes = { res_x = {value, min, max} } }
+// for a spawn the server knows, or nil (the lab reads the resource dealer's stock with it)
+int DirectorManager::getResourceSpawnInfo(lua_State* L) {
 	if (checkArgumentCount(L, 1) == 1) {
-		String err = "incorrect number of arguments passed to DirectorManager::spawnResourceOfType";
+		String err = "incorrect number of arguments passed to DirectorManager::getResourceSpawnInfo";
 		printTraceError(L, err);
 		ERROR_CODE = INCORRECT_ARGUMENTS;
 		return 0;
 	}
-	String type = lua_tostring(L, -1);
+	String name = lua_tostring(L, -1);
 	ZoneServer* zoneServer = ServerCore::getZoneServer();
 	ResourceManager* resourceManager = zoneServer != nullptr ? zoneServer->getResourceManager() : nullptr;
 	ResourceSpawner* spawner = resourceManager != nullptr ? resourceManager->getResourceSpawner() : nullptr;
-	if (spawner == nullptr) {
+	ResourceTree* tree = spawner != nullptr ? spawner->getResourceTree() : nullptr;
+	ManagedReference<ResourceSpawn*> spawn = resourceManager != nullptr ? resourceManager->getResourceSpawn(name) : nullptr;
+	if (spawn == nullptr || tree == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	auto entry = tree->getEntry(spawn->getType(), Vector<String>(), "");
+	lua_newtable(L);
+	lua_pushstring(L, spawn->getType().toCharArray()); lua_setfield(L, -2, "type");
+	lua_pushboolean(L, spawn->inShift()); lua_setfield(L, -2, "inShift");
+	lua_pushinteger(L, spawn->getSpawnMapSize()); lua_setfield(L, -2, "planets");
+	lua_newtable(L);
+	for (int i = 0; entry != nullptr && i < entry->getAttributeCount(); ++i) {
+		auto attrib = entry->getAttribute(i);
+		lua_newtable(L);
+		lua_pushinteger(L, spawn->getValueOf(attrib->getName())); lua_setfield(L, -2, "value");
+		lua_pushinteger(L, attrib->getMinimum()); lua_setfield(L, -2, "min");
+		lua_pushinteger(L, attrib->getMaximum()); lua_setfield(L, -2, "max");
+		lua_setfield(L, -2, attrib->getName().toCharArray());
+	}
+	lua_setfield(L, -2, "attributes");
+	return 1;
+}
+
+// Final Boss (2.14c): createStockResourceSpawn(type, percent) -> the name of a new vendor stock of that leaf type
+// (ResourceSpawner::createStockResourceSpawn: fixed stats, on no planet), or nil
+int DirectorManager::createStockResourceSpawn(lua_State* L) {
+	if (checkArgumentCount(L, 2) == 1) {
+		String err = "incorrect number of arguments passed to DirectorManager::createStockResourceSpawn";
+		printTraceError(L, err);
+		ERROR_CODE = INCORRECT_ARGUMENTS;
+		return 0;
+	}
+	const int percent = lua_tointeger(L, -1);
+	String type = lua_tostring(L, -2);
+	ZoneServer* zoneServer = ServerCore::getZoneServer();
+	ResourceManager* resourceManager = zoneServer != nullptr ? zoneServer->getResourceManager() : nullptr;
+	ResourceSpawner* spawner = resourceManager != nullptr ? resourceManager->getResourceSpawner() : nullptr;
+	if (spawner == nullptr || percent < 0 || percent > 100) {
 		lua_pushnil(L);
 		return 1;
 	}
 	Locker locker(resourceManager);
-	ResourceSpawn* spawn = spawner->createResourceSpawn(type);
+	ResourceSpawn* spawn = spawner->createStockResourceSpawn(type, percent);
 	if (spawn == nullptr) {
 		lua_pushnil(L);
 		return 1;
@@ -6279,6 +6273,14 @@ int DirectorManager::isJtlEnabled(lua_State* L) {
 	bool result = ConfigManager::instance()->isJtlEnabled();
 
 	lua_pushboolean(L, result);
+
+	return 1;
+}
+
+// Final Boss: the test servers' vendors carry everything, production carries starter gear. Only a server that says so in its
+// own config gets the full list (tools/swg writes the line on the benches and writes false on production).
+int DirectorManager::isFullShopStockEnabled(lua_State* L) {
+	lua_pushboolean(L, ConfigManager::instance()->getBool("Core3.FullShopStock", false));
 
 	return 1;
 }

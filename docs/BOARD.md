@@ -29,6 +29,16 @@ borrowing with a lock; this file carries the intent.
 | claude | `feature/jedixp` | Jedi experience x5 (own rate beside crafting) | coding | — | 2026-11-03 |
 | claude | `feature/buffs` | the medical droid's buffs refresh on a second visit and last eight hours | coding | — | 2026-11-03 |
 | claude | `feature/lanlogin` | a laptop on the network can play: the login server announces the host's LAN address to a remote client | coding | — | 2026-11-04 |
+| sysmap | `feature/sysmap` | docs/System-Map.md: how the systems connect (docs only) | ready to merge | — | 2026-12-21 |
+| claude | `feature/petgroup` | /invite on your own pet groups it (group XP with a droid) | coding | — | 2026-11-04 |
+| chef | `feature/chef` | the chef sells good food (0.75), dead rows gone, ingredients labelled; waits for QA | ready for QA | — | 2026-12-21 |
+| dealer | `feature/dealer` | the resource dealer sells house stock (60% up each type's range); C++, needs a build; waits for QA | ready for QA | — | 2026-12-21 |
+| claude | `feature/shops` | FB-72 / FB-44 sell starter gear unless the server's config says full stock; Imperial Armorer on full-stock servers only; Klee removed (on `feature/startmoney`) | ready for QA | — | 2026-12-21 |
+| claude | `feature/redcrystal` | the component depot sells no red saber crystal | ready for QA | — | 2026-12-21 |
+| claude | `feature/callcrystal` | the calling crystal (on `redcrystal` + `sysmap`) | committed, untested; for QA | — | 2026-12-21 |
+| guild | `feature/guild` (on `feature/sysmap`) | 2.18 the Crafters' Guild: work orders, standing, members' shelf | built, not run on a server | — | 2026-12-21 |
+| cityshops | `feature/cityshops` (on `feature/chef`) | three small shops near arrival in Theed and in Coronet, cantina gossip; scenarios `shops-theed`, `shops-coronet` not yet run | ready for QA | — | 2026-12-21 |
+| combined | `feature/combined` | sysmap, petgroup, chef, dealer, startmoney, droidfee, shops, redcrystal, callcrystal, guild, cityshops merged into one branch for one gate (C++; needs a build) | ready for QA | — | 2026-12-22 |
 | _(add a row with `swg agent new <name>`)_ | | | | | |
 
 Status words: `planning`, `coding`, `testing` (holds the bench), `gate` (running `swg test all`), `ready to merge`,

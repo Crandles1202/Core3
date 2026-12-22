@@ -1,0 +1,153 @@
+# System map: change one place, check the others
+
+One entry per system. **Needs** = what it depends on. **Used by** = what breaks or must change with it. **State** = what is
+saved and ties them. **Test** = the scenario (`tools/scenarios/`) or lab check (`fb_lab_tests.lua`) that protects it.
+Details are in CLAUDE.md. Paths are under `MMOCoreORB/bin/scripts/` unless they start with `tools/`, `src/`, `tre-src/`, `conf/`.
+Built from a read of the code on 2026-12-21; add the connection when you find one that is missing.
+
+## Before any change
+
+- **Which Lua state?** Screenplay edits reload, but `start()` does not re-run. Mobile, conversation, manager and object files need a restart.
+- **Text lives apart from behaviour.** A price or quality change also touches the conversation template, the window prompt, comments, and the scenario that greps them.
+- **Saved data outlives code.** Screenplay data (on the character), quest status (server-wide), skill boxes, items with server templates, datapad devices, bazaar listings. Renaming or removing any of these strands existing characters. Migrations go in `FBLogin.onLogin`.
+- **Three servers.** Live gets `bin/scripts`, `bin/conf` (not `config-local.lua`) and the binaries from the bench (`tools/swg live_sync_runtime`). A script value is the same everywhere; a per-server value must be a config key.
+- **Scenario coverage** comes from the `# covers:` line. No match means the quick gate does not test your file.
+- **Citizens are parked**, but `tools/citizens/pilot.py`, `tools/seat` and `seat-*` scenarios still use lab oracles, the clinic, travel, resources and the bazaar.
+
+## Money
+
+### Starting credits
+- `managers/player_creation_manager.lua`: `startingCash` and `startingBank`, 100000 each. Read once at boot by `src/.../player/creation/PlayerCreationManager.cpp` and applied at character creation only. Existing characters keep what they have.
+- **Test:** lab `starter_gear.starting_cash_100k` asserts both values exactly. `trade-hall`, `schematic-broker`, `parts-dealer` and `traveling-merchant` spend whatever cash the character has (others set it with lab `cashSet`).
+- **Per server:** `Core3.PlayerCreationManager.StartingCash` / `StartingBank` override the script. `tools/swg live_config_local` writes 10000 / 0 into live's `config-local.lua` (only `live init` and `live config` run it); `swg live deploy` refuses while the keys are missing. The boot log prints the values in force. The lab check reads the script only, not the override.
+- **A new production character has an empty bank.** Bank only (deposit at a bank terminal first): bazaar and player-vendor bids, buys and listing fees, vehicle repair, wired `/tip`, structure un-condemn and automatic weekly maintenance, city income tax. Cash or both: clone insurance, the clone location fee, travel tickets, trainers, image designers, in-person tips, FB vendors.
+
+### Who spends and pays
+- **Cash only** (bank is not looked at): every FB vendor, the fixer (price x 1.5, `fb_bounty.lua`), the trial *sacrifice* (10 000, `fb_trials.lua`), the companion betrayal loss (a quarter of the cash).
+- **Pays in:** convoy crate 750 (`fb_convoys.lua`), invasion win 1000 (`fb_invasions.lua`), stock missions, bazaar sales (bank).
+- **Price range:** vendors 50 to 200 000 (property agent); vehicle deeds 6 000 to 120 000; component depot up to 6 000.
+
+## Shops
+
+### FB vendor (the pattern; a new one touches all of these)
+- Mobile `mobile/quest/tatooine/fb_X.lua` (included in `mobile/quest/serverobjects.lua`; needs combat stats or unit tests fail)
+- Conversation `mobile/conversations/tasks/fb_X_conv.lua` (included in `mobile/conversations.lua`)
+- Screenplay + handler `screenplays/tasks/tatooine/fb_X*.lua` (included in `screenplays/screenplays.lua`)
+- Place: a tenant line in `screenplays/tasks/sites/*.lua`, or a `spawns` list in the screenplay
+- Lab: a `buyX` oracle in `fb_lab_tests.lua` (it discovers mobiles by file name and audits each spawn's placement) and a scenario
+- Cash, inventory-full check, `sendSystemMessage`; window choices in quest status keyed by player
+
+### What FB-72 and FB-44 sell (per server)
+- `Core3.FullShopStock` (bool, default **false**) read by the Lua global `isFullShopStockEnabled()` (`DirectorManager.cpp`). False: FB-72 sells the seven weapons every species can wield at creation (`FbArmoryDroid.starterTemplates`), FB-44 padded and bone only. True: the full test lists, FB-72 with "buy one of each".
+- **Who writes it:** `tools/swg start` appends `true` to a bench's / bench2's `config-local.lua` when it has no line (so a server started another way sells starter gear). `live_config_local` copies the bench's file and appends `false` after it; `swg live deploy` refuses if the last line is anything else.
+- **Also:** both droids' conversation text describes the starter rack; a new weapon or armour line is test-only until added to `starterTemplates` / `starterLines`.
+- **Also switched by it:** Major Tarkus (`fb_imperial_armorer.lua`: stormtrooper armour 30 %, Imperial rifles) only spawns when true (`spawnList`). Nothing else names him; keep it that way or gate the mention too.
+- **Not covered by it:** the component depot (lightsaber parts) sells the same everywhere.
+- **Test:** `starter-shops`, lab `checkShopStock`.
+
+### Sites (server-placed buildings)
+- **Needs:** `tasks/fb_sites.lua`, one data file per site, `custom_scripts/fb_world_data.lua` (rooms), `tools/lotsurvey`, `tools/siteplanner`, Lab Remote site builder.
+- **Used by:** Mos Eisley Trade Hall (16 tenants + doorman). `fb_trade_hall.lua` and its handler keep the old names; the doorman lists tenant `label`s; `fb_galaxy_chatter.lua` mentions the hall. Cells are found by room name each boot; never store cell ids.
+- **Test:** `trade-hall`, `site-builder`, `site-preview`, `npc-placement`.
+
+### Where vendors stand today
+- Hall: weapons (FB-72), armour, stims, chef (the only food seller), pet medicine, parts, schematics, odds and ends, combat supply, pets, property, droids, vehicles, raw resources, components.
+- Outside the hall, from their own `spawns` lists (all Mos Eisley): FB-72 again (2 weapon shops), droid dispenser again, imperial armorer (full stock only), speeder dealer (also sells vehicles, apart from Rook Valdane), cantina entertainers.
+- Outside Mos Eisley: the six city shops in Theed and Coronet (below).
+- Traveling merchant: 9 stops, its own event (`FbMerchantMove`); chatter and HoloNet name where it is.
+- **A second copy of a template** is not free: lab `npc:<template>` and `findNpc` return the first match, and scenarios take it (`head -1`), so they may talk to the far one. SUI and quest-status keys are per screenplay and player, so two copies share them.
+- **City data has no shop field.** A shop in another city is a new site file, a `spawns` entry or a row in `fb_city_shops.lua`; check lot, no-build zone, furniture and placement. Theed and Coronet exist in `tasks/cities/` (starport, plaza, cantina cell) for positions.
+
+### City shops (Theed, Coronet)
+- `tasks/tatooine/fb_city_shops.lua` (one table: spot, cell, rows) + one handler; six keepers, each with its own mobile and conversation file. Theed: hotel lobby (outfitter, stock cell 1697377), medcenter west ward (apothecary, 1697364), tent by the salon (gallery, outdoors). Coronet: starport foyer (outfitter, 1855675), outside the garage (speeder yard), cantina (galley, 8105496). Stock cell ids: a world edit that moves or removes those buildings strands the keepers.
+- **Borrows lists:** the speeder yard sells `FbVehicleDealer.items`; the galley names rows of the chef's catalogue (renaming a dish drops it from the galley; `checkCityShops` catches that).
+- **Rules the check enforces:** outfitter armour is padded/bone (at most 20), CDEF guns only (the Coronet one also sells the Field Stimpack); gallery pieces are not in the merchant's pool.
+- **Saved data:** `object/tangible/medicine/fb_stimpack_field.iff` (medicineUse 0; keep the path). Vex Renn (`fb_stim_dealer.lua`, Trade Hall) sells it too (test `stim-dealer`). A non-medic uses it by its radial Use only, on itself: `healdamage` is a medic ability, so `StimPack.idl` runs it server-side for this template (from a backpack too: `FbFieldStimPack.h`; all other medicine must lie directly in the inventory, as stock) and `ObjectControllerImplementation.cpp` (`fbUsesFieldStimPack`) lets exactly that past the ability check (renaming the template breaks both). It is also the new character's starter stim (`commonStartingItems`, given by C++ at creation; its name is on the template); existing characters keep their old pack. The other stims, including foraged stimpack loot, still need healing_ability 5. Lab `findItem:<char>:stimpack` matches both (`stimpack-heals` uses it).
+- **Also mentions them:** three cantina lines each in `tasks/cities/naboo_theed.lua` (and `tools/citygen`, which writes that file) and `corellia_coronet.lua`. Move or rename a shop and change those.
+- **Test:** `shops-theed`, `shops-coronet` (shared steps in `tools/scenarios/lib/city-shops.sh`), lab `cityShops`, `buyCity`.
+
+### Raw resource dealer
+- `fb_resource_dealer.lua`: ~400 types as "Tulk house stock": one spawn per type, each stat `qualityPercent` (60) of the way from the type's min to max. `createStockResourceSpawn` (`ResourceSpawner`) makes it on no planet and out of shift, so it is never surveyed or harvested. 1 cr a unit.
+- **State:** spawn objects in the `resourcespawns` ODB; names in quest status `FbResourceDealer.stock.<percent>.<type>`. They also show in resource-deed pickers (every spawn of a class). Stacks sold before 2.14c keep their old stats.
+- **Lines:** `fb_resource_dealer_conv.lua` and window prompts; the scenario greps "survey crews".
+- **Shared with:** harvesters, survey, crafting, factories; lab `resources`, `resourceStock`; citizens' pilot (`getResourceSpawns`). Bindings in `src/.../director/DirectorManager.cpp`.
+- **Test:** `trade-vendors`.
+
+### Chef
+- `tools/foods_gen.py` writes `fb_food_vendor_catalogue.lua`: nutrition, duration, uses and filling `QUALITY` (0.75) of the way from the template's worst to best. `duration` is seconds only for `effect` 1, 2, 4 (else charges, a percentage or nothing: `rowText` hides it). Change the generator, then regenerate (`--check` verifies the file and runs `rowText` on every row); it imports `tools/components_gen.py` and reads the game archives.
+- Applied by `setConsumableValues` (`Consumable.idl` `fbSetValues`). Cantina drinks are stock templates, untouched. Items already bought keep their values.
+- Empty templates (no numbers) are not sold. Four are recipe ingredients and are sold bare, labelled: Protato, Soypro, Alcohol, Sweet Cake Mix (`draft_schematic/food/*` asks for them by shared template).
+- **NPC lines:** `fb_food_vendor_conv.lua` and window prompts; the scenario greps "campfire". **Test:** `food-vendor` (also prices).
+
+### Component depot, schematic broker, parts dealer, loot kits
+- Depot: `tools/components_gen.py` writes its catalogue. Rolled parts and schematic/parts stock come from loot templates, so loot changes change shop goods.
+- Loot kits: `tools/lootkits_gen.py` writes `custom_scripts/{loot,object}` files and strings; drops run from `FbAttunement:onKill`; C++ `LootkitObject`. Quality ladder is set against shop and crafted gear. **Test:** `loot-kits`.
+
+### Vehicles, pets, droids
+- Deeds and devices; call time and vehicle/pet behaviour in `*ControlDeviceImplementation.cpp`. **Test:** `trade-vendors` (vehicle refusal for lack of cash).
+
+### Bazaar and player vendors
+- `AuctionManagerImplementation.cpp` (limits, `Core3.Auction.*`, 5% maintenance skim). Used by pilot `sell`, `seat-sell`, `bazaar-listings`.
+
+### Crafters' Guild (work orders, standing, members' shelf)
+- `screenplays/tasks/tatooine/fb_guild.lua` + handler, one conversation (`fb_guild_conv.lua`) for three clerk mobiles (`fb_guild_clerk_*`): Bessa Korrin (Trade Hall site file), Aldous Fenn (Theed commerce guild, cell 1692080), Sela Vantor (Coronet commerce guild, cell 1855513). Stock cell ids.
+- **Order list:** `tools/guild_gen.py` writes `fb_guild_catalogue.lua`. It reads draft schematics, the archives' skill and schematic-group tables, and the **component depot's catalogue** (every required component must be on that shelf). Renaming a draft, moving it to another skill box or thinning the depot changes what can be ordered; rerun it (`--check` in the scenario). Taking crystals off the depot is checked here too.
+- **Hand-made stamp:** `CraftingSessionImplementation::createPrototype` puts LuaStringData `fbHandMade` = crafter oid on an item made one at a time. Factory runs use `createManufactureSchematic`, so copies have none. Items crafted before the stamp existed never count.
+- **XP:** three-argument `awardExperience` (no multipliers), cut to the cap from `getExperienceCap`; the rest is held and paid on a later visit, and no new order of that XP type is given while anything is held.
+- **State:** screenplay data `FbGuild` (`member`, `standing`, `order` = `id|desk`, `last`, `held_<xpType>`). A renamed catalogue id drops an open order.
+- **Shelf:** stock items plus one taught schematic (`addRewardedSchematic`, Krayt skeleton painting; Dannik Vosa must not sell it, and the finished painting stays out of Ozlo's pool). Check the merchant pool, the city shops and loot before adding a shelf piece.
+- **Test:** `guild-orders`, lab `guild`, `guildOffer`, `guildMake` (stands in for crafting), `checkGuild`.
+
+## Care
+
+### FB-21 medical droid
+- Spawns: `fb_mos_eisley_medical_droid.lua` (22 spots, mostly medcenters; fixed cell ids). Menu: `..._conv.lua` + `..._conv_handler.lua`. One conversation offers **buffs, wound clear, both, and free travel** to any other droid; admins get extra options.
+- **Fee:** the full package costs 500 cash at the droid and at the Mos Eisley cantina dancer and musician (`tasks/tatooine/fb_buff_fee.lua`, `fbPayForBuffs`); the price is also written in the three conversation templates. Wounds, battle fatigue and travel are free. Anything else that calls `enhanceCharacter()` gives it away: blue frog (off), `buffTerminalMenuComponent` (event terminals), GM revive. **Test:** `buff-fee`.
+- Buffs: handler -> `enhanceCharacter()` -> `PlayerManagerImplementation::enhanceCharacter` (medical **and** performance buffs; replaces existing ones). Amounts and 8 h duration in `managers/player_manager.lua`. The same call serves the blue frog (off) and GM revive, so so the charge is in the Lua handlers, after the combat check.
+- The pilot's `clinic` tool comes here to clear wounds.
+- **Test:** `droid-buffs` (lab `enhance` skips the conversation, so it will not see a charge), `seat-clinic` (the pilot's `clinic` picks the wound option by its row, 1: do not reorder the droid's intro), lab `clinic`. Travel coordinates are duplicated in the handler.
+
+### Entertainers, stims, weather
+- No-grind entertainer XP (C++). Player stimpacks heal mind (`custom_scripts/object/.../fb_stimpack_mind.lua`). Sandstorms: `managers/weather_manager.lua` + `fb_weather_events.lua`; they also kill idle test characters.
+
+## Living world
+
+### City data
+- `tasks/fb_cities.lua` + `tasks/cities/*.lua` (33; most written by `tools/citygen`, which overwrites hand edits). Loaded before everything below.
+- **Used by:** territory, patrols, HoloNet, ambient cantinas, convoys, invasions, scenes, checkpoints, arrivals. **Test:** `rollout-<planet>`.
+
+### Territory and news
+- `FbTerritory` (quest status `FbTerritory.<city>`): shifted by invasions and convoys; read by patrols, checkpoints, HoloNet, chatter.
+- `FbGalaxyChatter.addNews` is the shared news pool: fed by territory, convoys, invasions, story ticker, weather; read by ambient patrons and HoloNet.
+- Arrivals walk the convoy routes. Scenes are files in `tasks/scenes/`. **Test:** one scenario per system.
+- Server events (saved): `FbInvasionTick`, `FbStoryTick`, `FbMerchantMove`.
+
+## Jedi and Sith
+
+- **Hub:** `fb_attunement.lua`. Its login hook and kill/incap/badge observers drive trials, visions, Masters, companion, bounty, alignment and loot kits. A new "on kill" or "on login" effect goes there.
+- **State:** screenplay data `FbAttunement` flags (`task`, `alignment`, `master`, `padawan`, `knight`, `formerMaster`, ...) read by all the others; also `FbCompanion`, `FbKnight`, `FbTrials`, `FbVisions`, the Masters'. Skill boxes `force_title_jedi_*`, `force_rank_*`; jedi state; FRS council and rank.
+- **C++:** `EnclaveContainerComponent` (doors need the Padawan box), `FrsManager` + `JediManager` load `custom_scripts/managers/jedi/fb_*_hooks.lua`; village/FRS behaviour is overridden there. `/checkForceStatus` is wrapped.
+- **Around it:** bounty (stock visibility; fixer), companion (datapad device pointing at `fb_companion_*` mobiles), crystals (four caves), Sith Shadow camps (the Masters' kill task needs them).
+- **Text:** `tre-src/string/en/fb_force.stf.txt`. **Test:** one scenario per step (`attunement` ... `companion`, `bounty`, `crystals`).
+
+### Calling crystal (the earned power crystal)
+- **Needs:** `fb_crystals.lua` (caves, node template, radial), `tools/calling_spots.py` -> `fb_crystal_calling_spots.lua` (spots from the cave floor meshes), `POSTURECHANGED` in `DirectorManager.cpp`, the earned count `FbJediEarned/xp` written by `PlayerManagerImplementation::awardExperience` (every `jedi_general` award, not the balance).
+- **Used by / touches:** attunement login and incapacitation hooks, `FbAlignment:onKill` (its shadows are skipped), both Master conversation handlers (the hint). Padawan and up (`force_title_jedi_rank_02`); crystal level by Knight title, else FRS rank.
+- **State:** screenplay data `FbCalling`; quest status `FbCalling.node.<oid>`, `FbCalling.shadow.<oid>`. Formations and shadows are not saved. **Test:** `calling-crystal`.
+
+## Character and world basics
+
+| What | Where | Also touches | Test |
+|---|---|---|---|
+| Starter items | `player_creation_manager.lua` | lab `checkStarterGear` | lab |
+| XP, group XP, buffs | `managers/player_manager.lua` | Jedi/crafting own rates; lab `checkQol` exact values | `crafting-xp` |
+| Level, inventory, lab remote | `fb_player_login.lua` (login hook) | existing characters | `level-login`, `inventory-100` |
+| Missions | `MissionManagerImplementation.cpp`, `MissionTerminalImplementation.cpp` | screenplay data `FbMissionDir`; `Core3.Mission.MaxActive` | `mission-hints`, `mission-direction` |
+| Server switches | `conf/config.lua` `Core3.*` | factory speed, practice XP, frogs off, helper droid; `ConfigManagerTest` asserts some | unit |
+| Travel | `managers/planet/planet_manager.lua` | lab `travelPoints`, checkpoints, arrivals, convoys, seats | lab `checkShuttles`, `seat-travel` |
+
+## Client files and tools
+
+- `tre-src/` -> `tools/tre` -> `finalboss.tre`: server **and** every player's client need it (`swg tre install`, live deploy copies the server's). Strings and world edits (`tre-src/world/` + `tools/worldedit` -> `custom_scripts/fb_world_edits.lua`); a moved stock building does not move NPCs or `spawns` cell ids.
+- Lab (`fb_lab_tests.lua`, `fb_lab_remote.lua`): every system's test oracle. A renamed public function (`purchase`, `tick`, ...) breaks lab, remote and scenarios together.
+- Bot client (`src/client/`) + `tools/seat`: what scenarios act with.

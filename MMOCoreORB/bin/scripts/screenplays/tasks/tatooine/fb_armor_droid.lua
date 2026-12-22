@@ -1,12 +1,9 @@
 -- fb_armor_droid.screenplay.lua  — FB-44 Armor Droid screenplay.
--- Full-inventory build: every armor type in the game, accessible via
--- a two-level submenu (category picker → piece picker).
---
--- Phase 2.6 — inventory expansion. Later we'll split themed armor out
--- to faction vendors (Imperial Armory will get stormtrooper, Rebel
--- Quartermaster will get marauder/ris, BH Outfitter will get bounty_hunter,
--- Mandalorian Specialist will get mandalorian/zam, etc.) by moving entries
--- from this table to those vendors' tables.
+-- Two stock lists, chosen by the server's own config (Core3.FullShopStock, isFullShopStockEnabled()):
+--   test servers  every armor line in the game (armorCategories)
+--   otherwise     the shop rung only (starterLines): padded (15%) and bone (20% energy, 10% electricity)
+-- A server that says nothing sells the starter lines. Loot kits and crafting are the way to anything better
+-- (docs/Loot-Kits-Design.md).
 --
 -- Install:  screenplays/tasks/tatooine/fb_armor_droid.lua
 -- Register: includeFile("tasks/tatooine/fb_armor_droid.lua")
@@ -246,6 +243,24 @@ FbArmorDroid.armorCategories = {
 	}},
 }
 
+FbArmorDroid.starterLines = { ["Bone Armor"] = true, ["Padded Armor"] = true }
+
+FbArmorDroid.starterCategories = {}
+for _, cat in ipairs(FbArmorDroid.armorCategories) do
+	if FbArmorDroid.starterLines[cat.name] then table.insert(FbArmorDroid.starterCategories, cat) end
+end
+
+function FbArmorDroid:fullStock()
+	return isFullShopStockEnabled ~= nil and isFullShopStockEnabled() == true
+end
+
+-- what is on the shelves; full = nil asks the server's config
+function FbArmorDroid:categories(full)
+	if full == nil then full = self:fullStock() end
+	if full then return self.armorCategories end
+	return self.starterCategories
+end
+
 registerScreenPlay("FbArmorDroid", true)
 
 function FbArmorDroid:start()
@@ -266,8 +281,7 @@ function FbArmorDroid:showCategoryList(pPlayer, pNpc)
 	local pSui = SuiListBox.new("FbArmorDroid", "onCategoryPicked")
 	pSui.setTitle("FB-44 — Armor Catalogue")
 	pSui.setPrompt("Select an armor type to view available pieces:")
-	for i = 1, #self.armorCategories do
-		local cat = self.armorCategories[i]
+	for _, cat in ipairs(self:categories()) do
 		pSui.add(cat.name .. "  (" .. #cat.items .. " pieces)", "")
 	end
 	pSui.sendTo(pPlayer)
@@ -280,13 +294,14 @@ end
 -- Earlier attempts to use FbArmorDroid.pendingCategory failed because the two
 -- SUI callbacks apparently run in contexts where the table state isn't shared.
 -- ============================================================================
-function FbArmorDroid:_purchaseFromCategory(pPlayer, eventIndex, args, catIdx)
+function FbArmorDroid:_purchaseFromCategory(pPlayer, eventIndex, args, catIdx, full)
 	if pPlayer == nil then return end
 	if eventIndex == 1 then return end  -- Cancel
 
 	local creature = CreatureObject(pPlayer)
+	local categories = self:categories(full)
 
-	if catIdx < 1 or catIdx > #FbArmorDroid.armorCategories then
+	if catIdx < 1 or catIdx > #categories then
 		creature:sendSystemMessage("FB-44 error: invalid category " .. tostring(catIdx))
 		return
 	end
@@ -298,11 +313,11 @@ function FbArmorDroid:_purchaseFromCategory(pPlayer, eventIndex, args, catIdx)
 	--   args=0 -> "Buy entire set"
 	--   args=1..N -> individual piece (items[args])
 	if idx == 0 then
-		FbArmorDroid:_purchaseEntireSet(pPlayer, catIdx)
+		FbArmorDroid:_purchaseEntireSet(pPlayer, catIdx, full)
 		return
 	end
 
-	local cat = FbArmorDroid.armorCategories[catIdx]
+	local cat = categories[catIdx]
 	if idx < 1 or idx > #cat.items then return end
 
 	local item = cat.items[idx]
@@ -339,10 +354,11 @@ end
 -- fail (e.g. one template is abstract), charges only for successful pieces
 -- and reports which pieces couldn't be delivered.
 -- ============================================================================
-function FbArmorDroid:_purchaseEntireSet(pPlayer, catIdx)
+function FbArmorDroid:_purchaseEntireSet(pPlayer, catIdx, full)
 	if pPlayer == nil then return end
 	local creature = CreatureObject(pPlayer)
-	local cat = FbArmorDroid.armorCategories[catIdx]
+	local cat = self:categories(full)[catIdx]
+	if cat == nil then return end
 
 	-- Sum total price
 	local total = 0
@@ -423,11 +439,12 @@ function FbArmorDroid:onCategoryPicked(pPlayer, pSui, eventIndex, args)
 	local catIdx = tonumber(args)
 	if catIdx == nil then return end
 	catIdx = catIdx + 1
-	if catIdx < 1 or catIdx > #FbArmorDroid.armorCategories then return end
+	local categories = self:categories()
+	if catIdx < 1 or catIdx > #categories then return end
 
 	-- Open the second SUI with a category-specific callback name.
 	-- The catIdx is baked into the callback name itself — no state passing.
-	local cat = FbArmorDroid.armorCategories[catIdx]
+	local cat = categories[catIdx]
 	local pInner = SuiListBox.new("FbArmorDroid", "onItemPickedCat" .. catIdx)
 	pInner.setTitle(cat.name)
 	pInner.setPrompt("Pick a single piece, or buy the entire set:")

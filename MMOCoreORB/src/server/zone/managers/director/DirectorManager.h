@@ -145,8 +145,8 @@ namespace server {
 		static int cellWalkIn(lua_State* L);           // Final Boss: (pPlayer, pCell) -> boolean
 		static int buffTimeLeft(lua_State* L);         // Final Boss: (pPlayer, crc) -> seconds
 		static int getResourceTypes(lua_State* L);       // Final Boss (2.14b)
-		static int getResourceSpawnsAll(lua_State* L);   // Final Boss (2.14b)
-		static int spawnResourceOfType(lua_State* L);    // Final Boss (2.14b)   // Final Boss (2.14): (pPlayer, spawnName, units) -> boolean
+		static int getResourceSpawnInfo(lua_State* L);   // Final Boss (2.14c)
+		static int createStockResourceSpawn(lua_State* L);   // Final Boss (2.14c)
 		static int getRandomNumber(lua_State* L);
 		static int getHashCode(lua_State* L);
 		static int spatialChat(lua_State* L);
@@ -260,6 +260,7 @@ namespace server {
 		static int generateShipDeed(lua_State* L);
 		static int sellSpaceLoot(lua_State* L);
 		static int isJtlEnabled(lua_State* L);
+		static int isFullShopStockEnabled(lua_State* L);
 		static int grantStarterShip(lua_State* L);
 
 	private:

@@ -78,6 +78,14 @@ class StimPack extends PharmaceuticalObject {
 	}
 
 	/**
+	 * Final Boss: the Field Stimpack, the one medicine a character with no medical training may use (on itself)
+	 */
+	@read
+	public boolean isFieldStimPack() {
+		return super.getServerObjectCRC() == 3906086377; // String("object/tangible/medicine/fb_stimpack_field.iff").hashCode()
+	}
+
+	/**
 	 * Handles the radial selection sent by the client, must be overriden by inherited objects
 	 * @pre { this object is locked, player is locked }
 	 * @post { this object is locked, player is locked }
@@ -99,6 +107,18 @@ class StimPack extends PharmaceuticalObject {
 			return 0;
 		} else if (isDroidRepairKit()) {
 			player.sendCommand("healdroiddamage", String.valueOf(super.getObjectID()), player.getTargetID());
+
+			return 0;
+		} else if (isFieldStimPack()) {
+			// Final Boss: run on the server. Asked to issue healdamage itself, a client without the medic ability will not.
+			// Without medical training it only ever heals the user.
+			unsigned long target = player.getObjectID();
+
+			if (player.getSkillMod("healing_ability") > 0)
+				target = player.getTargetID();
+
+			// 178192544 is String("healdamage").hashCode()
+			player.executeObjectControllerAction(178192544, target, String.valueOf(super.getObjectID()));
 
 			return 0;
 		} else if (player.getSkillMod("healing_ability") < super.medicineUseRequired) {

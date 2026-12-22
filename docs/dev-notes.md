@@ -1132,6 +1132,7 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   `setPvpStatusBitmask(0)`, AI off, `setOptionBit(CONVERSABLE)` — the conversation template is on the mobile from
   the start, the bit decides whether it talks. The stock Knight unlock (`JediTrials:unlockJediKnight`) sets the
   Jedi state 4/8 and the Knight title but also forces faction overt; ours leaves faction alone.
+
 ## 2026-10-22 (alice) — rebased on the Phase 4b merges, two pilot lessons
 
 - `origin/unstable` took three Phase 4b lanes (master, sith, ranks) while `feature/alice` waited for its gate; the merge
@@ -1726,3 +1727,50 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   the proof is the `Galaxy[0]: … address:` line in the bot's own log (`$BOTLOG`), which is why `lan-login` reads that.
 - The bench's log is not `$REPO/MMOCoreORB/bin/screenlog.0` from a worktree scenario (the server runs from the bench
   checkout); read bot-side evidence or go through `tools/swg logs`.
+
+## 2026-11-04 — /invite on a pet (feature/petgroup)
+
+- Grouping with a droid never worked from `/invite` although every piece existed: `InviteCommand` returns GENERALERROR for a
+  non-player target *before* `GroupManager::inviteToGroup`, which has a full own-pet path (and `PetGroupCommand`, the pet's
+  spoken "group" word, reaches it). The command now lets an owner's own pet through (the manager's helper is private, so the
+  ownership test — `isPet()` and `getCreatureLinkID() == inviter` — is inline). The group bonus needs nothing: `group != nullptr`.
+- **A logout stores the pets**, and a stored pet keeps its object but loses its owner link (`link=0`): the first scenario
+  called the pet in one bot session and invited in the next, and the invite refused an ownerless pet. Pet scenarios run on a
+  seat (one login). `/invite` sends no CommandQueueRemove the bot can read; the lab's `group:<char>` is the verdict.
+
+## 2026-12-21 — the chef's shelves
+
+- 33 crafted food templates upstream are empty (no numbers): bought from a template they do nothing. Three of them (Protato, Soypro, Alcohol) and the all-zero Sweet Cake Mix are recipe ingredients: a schematic takes the template itself, so they are sold bare. A recipe ingredient can look like dead food: grep `draft_schematic` before dropping one.
+
+## 2026-12-21 — the resource dealer's house stock
+
+- A spawn made without spawn maps and with `despawned` in the past is safe: `loadResourceSpawns` only despawns it, `getPlanetCRC`/`getSpawnMapZone` handle an empty map, and `givePlayerResourceNamed` works on it.
+- Console lab arguments: type names carry underscores, so `buyResource` must try the raw key before turning underscores into spaces (the old lab turned every type key into an unknown one).
+- A C++ file can be syntax-checked from a worktree without building: take its line from the bench's `compile_commands.json`, put the worktree's `-I` paths first, add `-fsyntax-only` (reads only).
+
+## 2026-12-21: shop stock per server, Klee removed (feature/shops)
+
+- A value that must differ between production and the benches: a `Core3.*` key with the **safe** default in C++, written
+  by `tools/swg` on the benches. `live_config_local` copies the bench's `config-local.lua`, so it must write the
+  production value after the copy (last assignment wins), and `live deploy` checks it.
+- "Basic weapons" has a definition in the game data: the `cert_*` entries of the `species_*` skills
+  (`datatables/skill/skills.iff`): stone and survival knife, wood staff, heavy duty axe, CDEF pistol / carbine / rifle.
+- `tools/foods_gen.py` reads a commented-out `-- speciesRestriction = "pets"` as real, so Vercupti of Agazza Boleruuee is
+  missing from the chef's shelves (not fixed here).
+
+## 2026-12-21: red saber crystals (feature/redcrystal)
+
+- 2026-12-21: every `lightsaber_module_*` / `lightsaber_lance_module_*` template is a `LIGHTSABERCRYSTAL` through its client base template, whatever its name says; given bare (no loot item) its colour is 0 = **red**. The stock `force_color_crystal` rolls 0–11 (uniform), and `color_crystals` is nested in most NPC loot groups, so stock loot still drops red off Dathomir.
+- 2026-12-21 (calling crystal): the Dathomir crystal cave (`4335462`) is `cave_02_damprock_mirror` (the Dantooine layout mirrored), not the rancor cave template in `fb_world_data.lua`; read a placed building's template from the snapshot. A Jedi Initiate cannot use a power crystal: Force pool about 90 against a tuning cost of 100 to 475 (current Force must be strictly greater), and the training saber's single socket holds the colour crystal; a bare Padawan (190) needs a discipline novice box (+200) for the higher levels. Experience *earned* is `FbJediEarned/xp`: the balance is spent on skills and stops at its cap.
+
+## 2026-12-21 — Crafters' Guild (feature/guild)
+
+- XP caps live on skill boxes (`XP_CAP` in `datatables/skill/skills.iff`) with defaults in `xp_limits.iff`: `crafting_general`
+  and `crafting_medicine_general` default to **1000**, weapons/armor/clothing/food/droid 56 000, structure 140 000.
+  `addExperience` silently drops what is over, so any large scripted award has to look at `getExperienceCap` first.
+- A schematic's skill box: `skills.iff` `SCHEMATICS_GRANTED` names groups; `datatables/crafting/schematic_group.iff` maps a
+  group to `shared_` draft paths (`tools/guild_gen.py` reads both).
+- "Made by hand" is not readable from an item: a factory copy has the same crafter id and serial as a hand-made one. The
+  stamp is set in `createPrototype` (the factory path is `createManufactureSchematic`).
+- Some chef recipes need other crafted food or a container base the component depot does not sell; the order list leaves
+  them out.

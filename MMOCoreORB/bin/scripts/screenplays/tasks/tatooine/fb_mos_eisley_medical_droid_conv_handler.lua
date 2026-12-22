@@ -213,12 +213,19 @@ function fbMosEisleyMedicalDroidConvoHandler:runScreenHandlers(pConvTemplate, pP
 
 	-- ==== Medical services ====
 	if screenID == "do_buff" then
+		if not fbPayForBuffs(pPlayer) then
+			return LuaConversationTemplate(pConvTemplate):getScreen("do_buff_no_credits")
+		end
 		self:applyBuffs(pPlayer)
 	elseif screenID == "do_clear_wounds" then
 		self:clearAllWounds(pPlayer)
 	elseif screenID == "do_both" then
-		self:applyBuffs(pPlayer)
+		-- the wounds are free, so they are treated even when the enhancements cannot be paid for
 		self:clearAllWounds(pPlayer)
+		if not fbPayForBuffs(pPlayer) then
+			return LuaConversationTemplate(pConvTemplate):getScreen("do_both_no_credits")
+		end
+		self:applyBuffs(pPlayer)
 	end
 	-- "do_decline", "do_in_combat", and travel_menu/travel_planet_* navigation screens have no side effects
 

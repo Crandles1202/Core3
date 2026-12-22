@@ -81,7 +81,7 @@ FbComponentDepotCatalogue = {
 		{ name = "Portion of Heavy Duty Leather", loot = "heavy_duty_leather", level = 50, price = 2000, template = "object/tangible/component/clothing/leather_heavy_duty.iff" },
 	} },
 	{ name = "Lightsaber parts", items = {
-		{ name = "Force Color Crystal", loot = "force_color_crystal", level = 50, price = 5000, template = "object/tangible/component/weapon/lightsaber/lightsaber_module_force_crystal.iff" },
+		{ name = "Force Color Crystal", loot = "fb_depot_color_crystal", level = 50, price = 5000, template = "object/tangible/component/weapon/lightsaber/lightsaber_module_force_crystal.iff" },
 		{ name = "Force Power Crystal", loot = "force_power_crystal", level = 50, price = 5000, template = "object/tangible/component/weapon/lightsaber/lightsaber_module_force_crystal.iff" },
 		{ name = "Krayt Dragon Pearl", loot = "krayt_dragon_pearl", level = 50, price = 5000, template = "object/tangible/component/weapon/lightsaber/lightsaber_module_krayt_dragon_pearl.iff" },
 	} },
@@ -330,12 +330,6 @@ FbComponentDepotCatalogue = {
 		{ name = "Dual Wave Synthesizer", template = "object/tangible/component/instrument/dual_wave_synthesizer.iff", price = 500 },
 	} },
 	{ name = "Lightsaber parts (raw)", items = {
-		{ name = "Lightsaber Lance Module Force Crystal", template = "object/tangible/component/weapon/lightsaber/lightsaber_lance_module_force_crystal.iff", price = 500 },
-		{ name = "Lightsaber Module Attackspeed", template = "object/tangible/component/weapon/lightsaber/lightsaber_module_attackspeed.iff", price = 500 },
-		{ name = "Force Crystal: Color", template = "object/tangible/component/weapon/lightsaber/lightsaber_module_color.iff", price = 500 },
-		{ name = "Force Crystal: Damage", template = "object/tangible/component/weapon/lightsaber/lightsaber_module_damage.iff", price = 500 },
-		{ name = "Force Crystal: Force Cost", template = "object/tangible/component/weapon/lightsaber/lightsaber_module_forcecost.iff", price = 500 },
-		{ name = "Force Crystal: Wounding Chance", template = "object/tangible/component/weapon/lightsaber/lightsaber_module_woundchance.iff", price = 500 },
 		{ name = "Lightsaber Refined Crystal Pack", template = "object/tangible/component/weapon/lightsaber/lightsaber_refined_crystal_pack.iff", price = 500 },
 	} },
 	{ name = "Munitions (raw)", items = {

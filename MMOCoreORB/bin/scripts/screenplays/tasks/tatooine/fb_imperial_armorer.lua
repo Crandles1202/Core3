@@ -1,5 +1,7 @@
 -- fb_imperial_armorer.screenplay.lua — Major Tarkus, Imperial-themed faction vendor.
 -- Wave 5: faction-themed split. Stormtrooper armor + Imperial blasters.
+-- Test servers only: he stands there when the server's config says Core3.FullShopStock (the same switch as FB-72 / FB-44).
+-- A server that says nothing does not spawn him. His goods are well above the shop rung.
 
 FbImperialArmorer = ScreenPlay:new {
 	screenplayName = "FbImperialArmorer",
@@ -49,8 +51,15 @@ FbImperialArmorer.imperialCategories = {
 
 registerScreenPlay("FbImperialArmorer", true)
 
+-- where he stands; full = nil asks the server's config, a server without the full stock has nowhere
+function FbImperialArmorer:spawnList(full)
+	if full == nil then full = isFullShopStockEnabled ~= nil and isFullShopStockEnabled() == true end
+	if full then return self.spawns end
+	return {}
+end
+
 function FbImperialArmorer:start()
-	for _, spawn in ipairs(self.spawns) do
+	for _, spawn in ipairs(self:spawnList()) do
 		if isZoneEnabled(spawn.planet) then
 			spawnMobile(spawn.planet, "fb_imperial_armorer", 0, spawn.x, spawn.z, spawn.y, spawn.dir, spawn.cellID or 0)
 		end
