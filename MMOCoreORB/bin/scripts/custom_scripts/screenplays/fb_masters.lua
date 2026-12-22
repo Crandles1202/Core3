@@ -26,17 +26,15 @@
 
 local SITTING = 8   -- CreaturePosture::SITTING (see fb_attunement)
 
--- the same spot under the same name is replaced, not stacked: a Master marks the other door at every talk. A
--- waypoint of another name there is the player's own and stays.
+-- a Master marks the other door at every talk: the id of the waypoint given is kept per player and label, and that one
+-- is removed before the next. By id, so the player's own waypoints on the same spot are never touched.
 local function waypointTo(pPlayer, planet, x, y, label)
 	local pGhost = CreatureObject(pPlayer):getPlayerObject()
 	if pGhost == nil then return end
-	for _ = 1, 50 do
-		local pOld = PlayerObject(pGhost):getWaypointAt(x, y, planet)
-		if pOld == nil or SceneObject(pOld):getCustomObjectName() ~= label then break end
-		PlayerObject(pGhost):removeWaypoint(SceneObject(pOld):getObjectID(), true)
-	end
-	PlayerObject(pGhost):addWaypoint(planet, label, "", x, getTerrainHeightAt(planet, x, y), y, 1, true, true, 0)
+	local old = tonumber(readScreenPlayData(pPlayer, "FbMasters", "waypoint:" .. label))
+	if old ~= nil then PlayerObject(pGhost):removeWaypoint(old, true) end   -- nothing happens if the player deleted it
+	local id = PlayerObject(pGhost):addWaypoint(planet, label, "", x, getTerrainHeightAt(planet, x, y), y, 1, true, true, 0)
+	writeScreenPlayData(pPlayer, "FbMasters", "waypoint:" .. label, tostring(id))
 end
 
 FbMasterBase = {}
