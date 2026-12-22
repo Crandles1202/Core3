@@ -325,6 +325,9 @@ end
 -- NPCs that break the usual conventions on purpose: no conversation (a spirit that only speaks), or
 -- spawned on demand by an event instead of at boot (visitors, ambushes). The checks adapt.
 FbLabTests.eventNpcs = {
+	fb_guild_clerk_mos_eisley = { convoFile = "scripts/mobile/conversations/tasks/fb_guild_conv.lua" },   -- Phase 2.18 (one conversation for the three)
+	fb_guild_clerk_theed = { convoFile = "scripts/mobile/conversations/tasks/fb_guild_conv.lua" },   -- Phase 2.18 (one conversation for the three)
+	fb_guild_clerk_coronet = { convoFile = "scripts/mobile/conversations/tasks/fb_guild_conv.lua" },   -- Phase 2.18 (one conversation for the three)
 	fb_force_ghost = { conversation = false, spawnedAtBoot = false },   -- Phase 4a.1
 	fb_old_man = { spawnedAtBoot = false },                             -- Phase 4a.1
 	fb_prisoner = { spawnedAtBoot = false },                            -- Phase 4a.3
@@ -834,6 +837,103 @@ function FbLabTests.checkLabRemote()
 	end
 end
 
+local function onlinePlayer(charName)
+	local pPlayer = charName and getPlayerByName(charName) or nil
+	if pPlayer == nil then
+		print("ERROR no player named " .. tostring(charName))
+		return nil
+	end
+	local pGhost = CreatureObject(pPlayer):getPlayerObject()
+	if pGhost == nil or not PlayerObject(pGhost):isOnline() then
+		print("ERROR " .. charName .. " is not online")
+		return nil
+	end
+	return pPlayer
+end
+
+-- Phase 2.18: the Crafters' Guild is wired: the generated order list, the clerks at their desks, the shelf
+function FbLabTests.checkGuild()
+	if FbGuild == nil or FbGuildCatalogue == nil then check("guild.loaded", false); return end
+	local lines, bad = {}, {}
+	for _, l in ipairs(FbGuild.lines) do lines[l.key] = true end
+	for _, e in ipairs(FbGuildCatalogue) do
+		if not lines[e.line] or FbGuild.tiers[e.tier] == nil or e.box == "" or e.name == "" then bad[#bad + 1] = e.id end
+	end
+	check("guild.catalogue", #FbGuildCatalogue >= 90, #FbGuildCatalogue .. " orders")
+	check("guild.catalogue_rows", #bad == 0, table.concat(bad, ","))
+	for _, key in ipairs(FbGuild.deskOrder) do
+		check("guild.clerk." .. key, #FbLabTests.liveSpawns("fb_guild_clerk_" .. key) >= 1, "clerk not spawned")
+	end
+	local last, sorted = 1, true
+	for _, it in ipairs(FbGuild.shelf) do
+		if it.rank < last then sorted = false end
+		last = it.rank
+		if it.schematic ~= nil then
+			check("guild.schematic_not_dannik", not fileContains("scripts/screenplays/tasks/tatooine/fb_schematic_broker.lua", "bestine"), it.schematic)
+		end
+	end
+	-- a members' piece is not also on the travelling merchant's cart (nor is the finished painting of the rare one)
+	local theirs, twice = { ["object/tangible/painting/painting_bestine_krayt_skeleton.iff"] = true }, {}
+	for _, it in ipairs(FbGuild.shelf) do if it.template ~= nil then theirs[it.template] = true end end
+	for _, it in ipairs(FbTravelingMerchant ~= nil and FbTravelingMerchant.pool or {}) do
+		if theirs[it.template] then twice[#twice + 1] = it.name end
+	end
+	check("guild.shelf_not_on_the_cart", #twice == 0, table.concat(twice, ", "))
+	check("guild.shelf_sorted_by_rank", sorted, "the shelf window picks rows by position")
+	check("guild.conversation_included", fileContains("scripts/mobile/conversations.lua", "fb_guild_conv.lua"))
+end
+
+local function guildLine(charName, pPlayer, what, result)
+	local e, desk = FbGuild:order(pPlayer)
+	local held = {}
+	for _, x in ipairs({ "general", "weapons_general", "clothing_general" }) do
+		held[#held + 1] = string.format("held_%s=%d", x, FbGuild:held(pPlayer, "crafting_" .. x))
+	end
+	print(string.format("INFO guild char=%s what=%s result=%s member=%s standing=%d rank=%s order=%s dest=%s items=%d %s", charName, what, tostring(result),
+		tostring(FbGuild:isMember(pPlayer)), FbGuild:standing(pPlayer), FbGuild.ranks[FbGuild:rank(pPlayer)].name, e and e.id or "-", desk or "-",
+		e and FbGuild.tiers[e.tier].items or 0, table.concat(held, " ")))
+	return tostring(result)
+end
+
+local function guildCall(charName, what, fn)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then return "offline" end
+	if FbGuild == nil then print("ERROR FbGuild not loaded"); return "none" end
+	return guildLine(charName, pPlayer, what, fn(pPlayer))
+end
+
+-- guild:<char> → standing, rank, open order, held experience
+function FbLabTests:guild(charName) return guildCall(charName, "status", function() return "ok" end) end
+function FbLabTests:guildReset(charName)
+	return guildCall(charName, "reset", function(p)
+		for _, k in ipairs({ "member", "standing", "order", "last" }) do FbGuild:set(p, k, "") end
+		for _, e in ipairs(FbGuildCatalogue) do FbGuild:set(p, "held_" .. e.xpType, "") end
+		return "ok"
+	end)
+end
+function FbLabTests:guildJoin(charName) return guildCall(charName, "join", function(p) return FbGuild:join(p) end) end
+function FbLabTests:guildStanding(charName, n) return guildCall(charName, "standing", function(p) FbGuild:set(p, "standing", tonumber(n) or 0); return "ok" end) end
+-- guildOffer:<char>:<desk>:<line>[:<id>]
+function FbLabTests:guildOffer(charName, desk, line, id) return guildCall(charName, "offer", function(p) return FbGuild:offer(p, desk, line, id) end) end
+function FbLabTests:guildDeliver(charName, desk) return guildCall(charName, "deliver", function(p) return FbGuild:deliver(p, desk) end) end
+function FbLabTests:guildSettle(charName) return guildCall(charName, "settle", function(p) return tostring(FbGuild:settle(p)) end) end
+function FbLabTests:guildBuy(charName, key) return guildCall(charName, "buy", function(p) return FbGuild:buy(p, key) end) end
+-- guildMake:<char>:<n>[:shop] → n of the open order's item in the inventory, stamped as the character's own hand work
+-- (the bot cannot craft, so this stands in for the crafting session's stamp) or, with "shop", unstamped like shop goods
+function FbLabTests:guildMake(charName, n, how)
+	return guildCall(charName, "make", function(p)
+		local e = FbGuild:order(p)
+		if e == nil then return "no_order" end
+		local pInv = CreatureObject(p):getSlottedObject("inventory")
+		for i = 1, tonumber(n) or 1 do
+			local pItem = giveItem(pInv, e.template, -1)
+			if pItem == nil then return "failed" end
+			if how ~= "shop" then TangibleObject(pItem):setLuaStringData("fbHandMade", tostring(SceneObject(p):getObjectID())) end
+		end
+		return "ok"
+	end)
+end
+
 -- ---------------------------------------------------------------- entry points
 
 -- runLuaFunction passes the FbLabTests table as the first argument, then the ':'-separated args.
@@ -956,6 +1056,7 @@ function FbLabTests:runAll(charName)
 		FbLabTests.checkCheckpoints()
 		FbLabTests.checkArrivals()
 		FbLabTests.checkBounty()
+		FbLabTests.checkGuild()
 	end)
 	if not ok then
 		report("FAIL", "runAll.crashed", err)
@@ -980,20 +1081,6 @@ FbLabTests.pools = { health = 0, strength = 1, constitution = 2, action = 3, qui
 local function poolIndex(name)
 	if FbLabTests.pools[name] ~= nil then return FbLabTests.pools[name] end
 	return tonumber(name)
-end
-
-local function onlinePlayer(charName)
-	local pPlayer = charName and getPlayerByName(charName) or nil
-	if pPlayer == nil then
-		print("ERROR no player named " .. tostring(charName))
-		return nil
-	end
-	local pGhost = CreatureObject(pPlayer):getPlayerObject()
-	if pGhost == nil or not PlayerObject(pGhost):isOnline() then
-		print("ERROR " .. charName .. " is not online")
-		return nil
-	end
-	return pPlayer
 end
 
 -- read-only helpers accept a loaded-but-offline player (link-dead right after a bot run)

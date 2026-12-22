@@ -47,7 +47,7 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 
 ### Sites (server-placed buildings)
 - **Needs:** `tasks/fb_sites.lua`, one data file per site, `custom_scripts/fb_world_data.lua` (rooms), `tools/lotsurvey`, `tools/siteplanner`, Lab Remote site builder.
-- **Used by:** Mos Eisley Trade Hall (15 tenants + doorman). `fb_trade_hall.lua` and its handler keep the old names; the doorman lists tenant `label`s; `fb_galaxy_chatter.lua` mentions the hall. Cells are found by room name each boot; never store cell ids.
+- **Used by:** Mos Eisley Trade Hall (16 tenants + doorman). `fb_trade_hall.lua` and its handler keep the old names; the doorman lists tenant `label`s; `fb_galaxy_chatter.lua` mentions the hall. Cells are found by room name each boot; never store cell ids.
 - **Test:** `trade-hall`, `site-builder`, `site-preview`, `npc-placement`.
 
 ### Where vendors stand today
@@ -79,6 +79,15 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 
 ### Bazaar and player vendors
 - `AuctionManagerImplementation.cpp` (limits, `Core3.Auction.*`, 5% maintenance skim). Used by pilot `sell`, `seat-sell`, `bazaar-listings`.
+
+### Crafters' Guild (work orders, standing, members' shelf)
+- `screenplays/tasks/tatooine/fb_guild.lua` + handler, one conversation (`fb_guild_conv.lua`) for three clerk mobiles (`fb_guild_clerk_*`): Bessa Korrin (Trade Hall site file), Aldous Fenn (Theed commerce guild, cell 1692080), Sela Vantor (Coronet commerce guild, cell 1855513). Stock cell ids.
+- **Order list:** `tools/guild_gen.py` writes `fb_guild_catalogue.lua`. It reads draft schematics, the archives' skill and schematic-group tables, and the **component depot's catalogue** (every required component must be on that shelf). Renaming a draft, moving it to another skill box or thinning the depot changes what can be ordered; rerun it (`--check` in the scenario). Taking crystals off the depot is checked here too.
+- **Hand-made stamp:** `CraftingSessionImplementation::createPrototype` puts LuaStringData `fbHandMade` = crafter oid on an item made one at a time. Factory runs use `createManufactureSchematic`, so copies have none. Items crafted before the stamp existed never count.
+- **XP:** three-argument `awardExperience` (no multipliers), cut to the cap from `getExperienceCap`; the rest is held and paid on a later visit, and no new order of that XP type is given while anything is held.
+- **State:** screenplay data `FbGuild` (`member`, `standing`, `order` = `id|desk`, `last`, `held_<xpType>`). A renamed catalogue id drops an open order.
+- **Shelf:** stock items plus one taught schematic (`addRewardedSchematic`, Krayt skeleton painting; Dannik Vosa must not sell it, and the finished painting stays out of Ozlo's pool). Check the merchant pool, the city shops and loot before adding a shelf piece.
+- **Test:** `guild-orders`, lab `guild`, `guildOffer`, `guildMake` (stands in for crafting), `checkGuild`.
 
 ## Care
 

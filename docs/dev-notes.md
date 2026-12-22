@@ -1762,3 +1762,15 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
 
 - 2026-12-21: every `lightsaber_module_*` / `lightsaber_lance_module_*` template is a `LIGHTSABERCRYSTAL` through its client base template, whatever its name says; given bare (no loot item) its colour is 0 = **red**. The stock `force_color_crystal` rolls 0–11 (uniform), and `color_crystals` is nested in most NPC loot groups, so stock loot still drops red off Dathomir.
 - 2026-12-21 (calling crystal): the Dathomir crystal cave (`4335462`) is `cave_02_damprock_mirror` (the Dantooine layout mirrored), not the rancor cave template in `fb_world_data.lua`; read a placed building's template from the snapshot. A Jedi Initiate cannot use a power crystal: Force pool about 90 against a tuning cost of 100 to 475 (current Force must be strictly greater), and the training saber's single socket holds the colour crystal; a bare Padawan (190) needs a discipline novice box (+200) for the higher levels. Experience *earned* is `FbJediEarned/xp`: the balance is spent on skills and stops at its cap.
+
+## 2026-12-21 — Crafters' Guild (feature/guild)
+
+- XP caps live on skill boxes (`XP_CAP` in `datatables/skill/skills.iff`) with defaults in `xp_limits.iff`: `crafting_general`
+  and `crafting_medicine_general` default to **1000**, weapons/armor/clothing/food/droid 56 000, structure 140 000.
+  `addExperience` silently drops what is over, so any large scripted award has to look at `getExperienceCap` first.
+- A schematic's skill box: `skills.iff` `SCHEMATICS_GRANTED` names groups; `datatables/crafting/schematic_group.iff` maps a
+  group to `shared_` draft paths (`tools/guild_gen.py` reads both).
+- "Made by hand" is not readable from an item: a factory copy has the same crafter id and serial as a hand-made one. The
+  stamp is set in `createPrototype` (the factory path is `createManufactureSchematic`).
+- Some chef recipes need other crafted food or a container base the component depot does not sell; the order list leaves
+  them out.
