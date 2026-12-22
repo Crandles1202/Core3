@@ -9,6 +9,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 LAN=$(hostname -I 2>/dev/null | awk '{print $1}')
 [ -n "$LAN" ] || die "no LAN address on this host"
 printf '   %s\n' "host address $LAN"
+# the other half: a client on the host itself (loopback) must still be told the row's 127.0.0.1 (the desktop client can
+# reach WSL only there, so handing it the LAN address would lock it out)
+bot --wait 5
+HOME_TOLD=$(grep -a "Galaxy\[" "$BOTLOG" | tail -n1)
+check "loopback_client_keeps_127" "$( grep -aq 'address: 127\.0\.0\.1,' <<<"$HOME_TOLD" && echo 1 || echo 0 )" "$HOME_TOLD"
+sleep 8
 SWG_LOGIN_HOST="$LAN" bot_bg --wait 20
 if wait_online 40; then ONLINE=1; else ONLINE=0; fi
 check "zoned_in_through_the_lan_address" "$ONLINE" "$CHAR online after a login at $LAN"
