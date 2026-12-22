@@ -32,7 +32,7 @@ PLAN = [
     dict(key="wayfar", planet="tatooine", label="Wayfar", order=6, lean=45, region="wayfar", starport=None, stock="tatooine_wayfar", cantina=True),
 
     dict(key="theed", planet="naboo", label="Theed", order=1, lean=70, region="theed", starport="Theed Spaceport", stock="naboo_theed", cantina=True,
-         chatter=["The hotel's got a man in the lobby selling padding and pistols. In the lobby. The staff pretend not to see.",
+         chatter=["The hotel's got a man in the lobby selling padding, pistols, even rifles. In the lobby. The staff pretend not to see.",
                   "Ibbi Sarn keeps a counter at the medcenter now. Never asks how you hurt yourself.",
                   "Somebody's hanging paintings in a tent by the salon. Theed work, not the Governor's taste."]),
     dict(key="keren", planet="naboo", label="Keren", order=2, lean=55, region="keren", starport="Keren Starport", stock="naboo_keren", cantina=True, invasion=True),

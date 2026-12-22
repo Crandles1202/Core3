@@ -41,7 +41,7 @@ buy() {
 	BOUGHT=$out
 }
 
-# window <shop> <oid> <window title word> <row text> <price> : buy through the real conversation and server window
+# window <shop> <oid> <window title word> <row text> <price> <purchase line word> : buy through the real conversation and server window
 window() {
 	local c0 c1
 	bot_bg --wait 15
@@ -51,6 +51,7 @@ window() {
 	wait "$BOT_PID"
 	bot --wait 10 --converse "$2" --options 0 --wait 1 --sui "$4" --sui-match "$3" --wait 2
 	check_eq "$1_window_answered" "$(bot_action_count sui ok)" "1" "$(bot_action_count sui failed) sui actions failed"
+	check "$1_own_purchase_line" "$(grep -aq "$6" "$BOTLOG" && echo 1 || echo 0)"
 	c1=$(lab_kv "cash:$CHAR" cash)
 	check_eq "$1_window_charged" "$(( c0 - c1 ))" "$5" "cash $c0 -> $c1"
 }

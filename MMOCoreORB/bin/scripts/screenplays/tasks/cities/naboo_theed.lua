@@ -41,7 +41,7 @@ FbCities:add {
 				"Somebody saw a Rebel symbol chalked under the bridge. Gone by morning.",
 				"The wine's local. The prices aren't.",
 				"A noble's son joined the Imperial academy. His mother hasn't come out of the house since.",
-				"The hotel's got a man in the lobby selling padding and pistols. In the lobby. The staff pretend not to see.",
+				"The hotel's got a man in the lobby selling padding, pistols, even rifles. In the lobby. The staff pretend not to see.",
 				"Ibbi Sarn keeps a counter at the medcenter now. Never asks how you hurt yourself.",
 				"Somebody's hanging paintings in a tent by the salon. Theed work, not the Governor's taste.",
 			},

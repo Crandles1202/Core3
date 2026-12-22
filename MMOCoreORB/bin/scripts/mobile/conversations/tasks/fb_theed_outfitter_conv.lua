@@ -7,7 +7,7 @@ fb_theed_outfitterConvoTemplate = ConvoTemplate:new {
 }
 intro = ConvoScreen:new {
 	id = "intro",
-	customDialogText = "Tovan Merrik. The hotel lets me keep a corner of the lobby as long as nothing goes off in it. Padding and pistols, for people who mean to leave town.",
+	customDialogText = "Tovan Merrik. The hotel lets me keep a corner of the lobby as long as nothing goes off in it. Padding, pistols and a rifle or two, for people who mean to leave town.",
 	stopConversation = "false",
 	options = {
 		{"Let me see the kit.", "do_list"},
@@ -18,7 +18,7 @@ intro = ConvoScreen:new {
 fb_theed_outfitterConvoTemplate:addScreen(intro)
 do_list = ConvoScreen:new {
 	id = "do_list",
-	customDialogText = "Here you are.",
+	customDialogText = "Here's the rack. Try the fit before you try your luck.",
 	stopConversation = "true",
 	options = {}
 }

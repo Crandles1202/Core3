@@ -14,6 +14,8 @@ local P = "object/tangible/painting/painting_"
 local W = "object/tangible/wearables/"
 local PADDED = W .. "armor/padded/armor_padded_s01_"
 local BONE = W .. "armor/bone/armor_bone_s01_"
+-- the only stimpack sold: usable with no medical training (custom_scripts/.../fb_stimpack_field.lua)
+local FIELD_STIMPACK = { name = "Field Stimpack", template = "object/tangible/medicine/fb_stimpack_field.iff", price = 50, customName = "Field Stimpack" }
 local CDEF_PISTOL = { name = "CDEF Pistol", template = "object/weapon/ranged/pistol/pistol_cdef.iff", price = 600 }
 
 -- { name, template, price } rows; cell 0 = outdoors (height from the terrain)
@@ -21,7 +23,7 @@ FbCityShops.shops = {
 	-- Theed Hotel, the lobby (building 1697373, room r4)
 	theed_outfitter = {
 		planet = "naboo", x = 0.0, z = 1.0, y = 8.0, dir = 0, cell = 1697377,
-		title = "Tovan Merrik, Outfitter", prompt = "Padding and pistols. Cash only.",
+		title = "Tovan Merrik, Outfitter", prompt = "Padding, pistols and rifles. Cash only.",
 		items = {
 			{ name = "Padded Chest Plate", template = PADDED .. "chest_plate.iff", price = 750 },
 			{ name = "Padded Leggings", template = PADDED .. "leggings.iff", price = 600 },
@@ -41,8 +43,7 @@ FbCityShops.shops = {
 		planet = "naboo", x = -4.0, z = 0.25, y = -4.0, dir = 90, cell = 1697364,
 		title = "Ibbi Sarn, Apothecary", prompt = "Cash only.",
 		items = {
-			-- the only stimpack here: usable with no medical training (custom_scripts/.../fb_stimpack_field.lua)
-			{ name = "Field Stimpack", template = "object/tangible/medicine/fb_stimpack_field.iff", price = 50, customName = "Field Stimpack" },
+			FIELD_STIMPACK,
 			{ name = "Wound Pack: Health A (trained medics)", template = "object/tangible/medicine/crafted/medpack_wound_health_a.iff", price = 150 },
 			{ name = "Wound Pack: Action A (trained medics)", template = "object/tangible/medicine/crafted/medpack_wound_action_a.iff", price = 150 },
 		},
@@ -86,6 +87,7 @@ FbCityShops.shops = {
 			{ name = "Padded Chest Plate", template = PADDED .. "chest_plate.iff", price = 750 },
 			CDEF_PISTOL,
 			{ name = "CDEF Carbine", template = "object/weapon/ranged/carbine/carbine_cdef.iff", price = 1200 },
+			FIELD_STIMPACK,
 		},
 	},
 	-- outside the Coronet garage (building 1855498)

@@ -22,6 +22,8 @@ wait_online || die "$CHAR never came online"
 lab "cashSet:$CHAR:100000" >/dev/null
 buy coronet_outfitter Bone_Chest_Plate 750; ARMOR=$BOUGHT
 check_eq "outfitter_armour_is_shop_rung" "$(sed -n 's/.* energy=\([0-9]*\).*/\1/p' <<<"$ARMOR")" "20" "$ARMOR"
+buy coronet_outfitter Field_Stimpack 50
+check_ge "stimpack_in_inventory" "$(lab "inventory:$CHAR" | grep -c 'medicine/fb_stimpack_field')" 1
 buy coronet_speeders Speederbike 6000
 check_ge "speeder_deed_in_inventory" "$(lab "inventory:$CHAR" | grep -c 'vehicle_deed/speederbike_deed')" 1
 buy coronet_galley Synthsteak 500; MEAL=$BOUGHT
@@ -30,7 +32,7 @@ check_eq "meal_has_the_chefs_helpings" "${USES:-x}" "${WANT:-y}" "$MEAL"
 check_eq "not_in_the_galley" "$(lab_kv "buyCity:$CHAR:coronet_galley:Ahrisa" result)" "bad_item"
 wait "$BOT_PID"
 
-window coronet_galley "$GLY" "Bram Oste" "Caf" 300
+window coronet_galley "$GLY" "Bram Oste" "Caf" 300 "good pot"
 
 back_home
 finish

@@ -18,7 +18,7 @@ intro = ConvoScreen:new {
 fb_coronet_speedersConvoTemplate:addScreen(intro)
 do_list = ConvoScreen:new {
 	id = "do_list",
-	customDialogText = "Here you are.",
+	customDialogText = "Walk the line with me. Pick the one that winks at you.",
 	stopConversation = "true",
 	options = {}
 }

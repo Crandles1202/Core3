@@ -4302,6 +4302,8 @@ function FbLabTests.checkCityShops()
 				local armor = it.template:find("/wearables/armor/", 1, true)
 				local ok = armor ~= nil and (it.template:find("/armor/padded/", 1, true) or it.template:find("/armor/bone/", 1, true))
 				ok = ok or it.template:find("_cdef.iff", 1, true)
+				-- the ex-CorSec man also sells the basic stimpack
+				ok = ok or (key == "coronet_outfitter" and it.template == "object/tangible/medicine/fb_stimpack_field.iff")
 				if armor then
 					local f = io.open("scripts/" .. it.template:gsub("%.iff$", ".lua"), "r")
 					local text = f and f:read("a") or ""
@@ -4314,6 +4316,10 @@ function FbLabTests.checkCityShops()
 				if not ok then over[#over + 1] = it.name end
 			end
 			check(label .. "shop_rung_only", #over == 0, table.concat(over, ", "))
+			if key == "coronet_outfitter" then
+				local stim = FbCityShops:find(key, "Field Stimpack")
+				check(label .. "sells_the_basic_stim", stim ~= nil and stim.price == 50)
+			end
 		elseif key == "theed_gallery" then
 			local same = {}
 			for _, it in ipairs(items) do if merchant[it.template] then same[#same + 1] = it.name end end

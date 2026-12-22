@@ -32,7 +32,7 @@ check_eq "refused_without_cash" "$(lab_kv "buyCity:$CHAR:theed_gallery:Necklace"
 lab "cashSet:$CHAR:100000" >/dev/null
 wait "$BOT_PID"
 
-window theed_outfitter "$OUT" "Tovan Merrik" "CDEF Pistol" 600
+window theed_outfitter "$OUT" "Tovan Merrik" "CDEF Pistol" 600 "try your luck"
 
 # --- a non-medic uses the Field Stimpack ----------------------------------------------------------
 bot_bg --wait 20

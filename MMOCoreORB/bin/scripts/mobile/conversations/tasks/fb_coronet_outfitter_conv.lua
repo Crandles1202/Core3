@@ -7,7 +7,7 @@ fb_coronet_outfitterConvoTemplate = ConvoTemplate:new {
 }
 intro = ConvoScreen:new {
 	id = "intro",
-	customDialogText = "Harrol. Fourteen years CorSec, now I sell to the people I used to stop. Armour and sidearms, nothing that needs a permit I'd have to check.",
+	customDialogText = "Harrol. Fourteen years CorSec, now I sell to the people I used to stop. Armour, pistols, carbines and a stimpack for afterwards, nothing that needs a permit I'd have to check.",
 	stopConversation = "false",
 	options = {
 		{"Show me what you've got.", "do_list"},
@@ -18,7 +18,7 @@ intro = ConvoScreen:new {
 fb_coronet_outfitterConvoTemplate:addScreen(intro)
 do_list = ConvoScreen:new {
 	id = "do_list",
-	customDialogText = "Here you are.",
+	customDialogText = "On the crates. Point, pay, and I never saw you.",
 	stopConversation = "true",
 	options = {}
 }

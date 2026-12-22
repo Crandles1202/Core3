@@ -18,7 +18,7 @@ intro = ConvoScreen:new {
 fb_theed_galleryConvoTemplate:addScreen(intro)
 do_list = ConvoScreen:new {
 	id = "do_list",
-	customDialogText = "Here you are.",
+	customDialogText = "Take your time with them. They were not painted in a hurry.",
 	stopConversation = "true",
 	options = {}
 }

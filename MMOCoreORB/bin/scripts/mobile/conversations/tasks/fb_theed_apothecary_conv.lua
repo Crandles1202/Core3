@@ -18,7 +18,7 @@ intro = ConvoScreen:new {
 fb_theed_apothecaryConvoTemplate:addScreen(intro)
 do_list = ConvoScreen:new {
 	id = "do_list",
-	customDialogText = "Here you are.",
+	customDialogText = "Look along the case. Take what you hope you won't need.",
 	stopConversation = "true",
 	options = {}
 }

@@ -18,7 +18,7 @@ intro = ConvoScreen:new {
 fb_coronet_galleyConvoTemplate:addScreen(intro)
 do_list = ConvoScreen:new {
 	id = "do_list",
-	customDialogText = "Here you are.",
+	customDialogText = "Board's up. Order before the good pot runs out.",
 	stopConversation = "true",
 	options = {}
 }
