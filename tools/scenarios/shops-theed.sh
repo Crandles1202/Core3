@@ -40,12 +40,16 @@ wait_online || die "$CHAR never came online"
 lab "skillDrop:$CHAR:science_medic_novice" >/dev/null
 check_eq "no_medical_training" "$(lab_kv "skillmod:$CHAR:healing_ability" healing_ability)" "0"
 for p in health action mind; do lab "heal:$CHAR:$p:100000" >/dev/null; done
-lab "inflict:$CHAR:health:400" >/dev/null
-H0=$(ham health)
+# take most of the pool, whatever it holds: a reused character may carry the medical droid's eight-hour buffs, and its
+# regeneration then fills a small wound before the pack is used
+MAX=$(lab "ham:$CHAR" 8 | sed -n 's/.* health=[0-9-]*\/\([0-9]*\).*/\1/p' | head -n1)
+lab "inflict:$CHAR:health:$(( ${MAX:-600} * 7 / 10 ))" >/dev/null
 wait "$BOT_PID"
 bot --wait 2 --radial "$(lab_kv "findItem:$CHAR:fb_stimpack_field" oid)" 20 --wait 2
 check "heal_message" "$(grep -aq 'You heal' "$BOTLOG" && echo 1 || echo 0)"
-check_ge "health_healed" "$(( $(ham health) - H0 ))" 80 "health $H0 -> $(ham health)"
+# the amount the server says the pack healed: a rise in the pool alone could be regeneration
+HEALED=$(sed -n 's/.*You heal [^.]* for \([0-9]*\) health.*/\1/p' "$BOTLOG" | tail -n1)
+check_ge "health_healed" "${HEALED:-0}" 80 "heal message says ${HEALED:-nothing}"
 
 back_home
 finish
