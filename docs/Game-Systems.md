@@ -160,7 +160,7 @@ gone. `tools/seat travel` strings it together; `FbLabTests:travelPoints:<planet>
 - Mail and `/tell` carry requests; the citizens' `directory.json` says who makes what.
 
 **For a citizen.** The economy loop is: gatherers list resources → crafters buy, craft, list goods → fighters buy
-goods and sell loot. Credits start at 100k on this server, so the loop can run from day one.
+goods and sell loot. Credits start at 100k cash + 100k bank on the test servers and 10k cash, no bank, on production, so the loop can run from day one.
 
 ## 6a. Combat on the wire (read 2026-10-21, `CombatQueueCommand`, `AttackCommand`, `LootCommand`)
 

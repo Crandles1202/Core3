@@ -19,7 +19,8 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 ### Starting credits
 - `managers/player_creation_manager.lua`: `startingCash` and `startingBank`, 100000 each. Read once at boot by `src/.../player/creation/PlayerCreationManager.cpp` and applied at character creation only. Existing characters keep what they have.
 - **Test:** lab `starter_gear.starting_cash_100k` asserts both values exactly. `trade-hall`, `schematic-broker`, `parts-dealer` and `traveling-merchant` spend whatever cash the character has (others set it with lab `cashSet`).
-- **Per server:** no setting exists today. It needs a `Core3.*` key read in C++, set in live's `config-local.lua` **and** appended by `tools/swg live_config_local`, which rewrites that file from the bench's (`live init`, `live config`).
+- **Per server:** `Core3.PlayerCreationManager.StartingCash` / `StartingBank` override the script. `tools/swg live_config_local` writes 10000 / 0 into live's `config-local.lua` (only `live init` and `live config` run it); `swg live deploy` refuses while the keys are missing. The boot log prints the values in force. The lab check reads the script only, not the override.
+- **A new production character has an empty bank.** Bank only (deposit at a bank terminal first): bazaar and player-vendor bids, buys and listing fees, vehicle repair, wired `/tip`, structure un-condemn and automatic weekly maintenance, city income tax. Cash or both: clone insurance, the clone location fee, travel tickets, trainers, image designers, in-person tips, FB vendors.
 
 ### Who spends and pays
 - **Cash only** (bank is not looked at): every FB vendor, the fixer (price x 1.5, `fb_bounty.lua`), the trial *sacrifice* (10 000, `fb_trials.lua`), the companion betrayal loss (a quarter of the cash).

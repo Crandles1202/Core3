@@ -264,8 +264,10 @@ void PlayerCreationManager::loadLuaConfig() {
 
 	lua->runFile("scripts/managers/player_creation_manager.lua");
 
-	startingCash = lua->getGlobalInt("startingCash");
-	startingBank = lua->getGlobalInt("startingBank");
+	// Final Boss: the script values are the default; a server's own config may override them (production: 10000 cash, no bank)
+	startingCash = ConfigManager::instance()->getInt("Core3.PlayerCreationManager.StartingCash", lua->getGlobalInt("startingCash"));
+	startingBank = ConfigManager::instance()->getInt("Core3.PlayerCreationManager.StartingBank", lua->getGlobalInt("startingBank"));
+	info("Starting credits for new characters: cash " + String::valueOf(startingCash) + ", bank " + String::valueOf(startingBank), true);
 	skillPoints = lua->getGlobalInt("skillPoints");
 	freeGodMode = lua->getGlobalByte("freeGodMode");
 
