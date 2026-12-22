@@ -7,6 +7,7 @@
 
 #include "server/zone/objects/scene/SceneObject.h"
 #include "server/zone/objects/tangible/pharmaceutical/StimPack.h"
+#include "server/zone/objects/tangible/pharmaceutical/FbFieldStimPack.h"
 #include "server/zone/objects/tangible/pharmaceutical/RangedStimPack.h"
 #include "server/zone/ZoneServer.h"
 #include "server/zone/managers/player/PlayerManager.h"
@@ -421,6 +422,10 @@ public:
 			if (inventory != nullptr) {
 				stimPack = inventory->getContainerObject(pharmaceuticalObjectID).castTo<StimPack*>();
 			}
+
+			// Final Boss: the Field Stimpack also works from a backpack
+			if (stimPack == nullptr)
+				stimPack = fbCarriedFieldStimPack(creature, pharmaceuticalObjectID).get();
 		}
 
 		if (stimPack == nullptr)

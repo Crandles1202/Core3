@@ -11,17 +11,15 @@
 #include "server/zone/managers/skill/SkillModManager.h"
 #include "server/zone/objects/creature/CreatureObject.h"
 #include "server/zone/objects/player/PlayerObject.h"
-#include "server/zone/objects/tangible/pharmaceutical/StimPack.h"
+#include "server/zone/objects/tangible/pharmaceutical/FbFieldStimPack.h"
 
-// Final Boss: healdamage is a medic ability. The one exception is a Field Stimpack out of the user's own inventory,
+// Final Boss: healdamage is a medic ability. The one exception is a Field Stimpack the user carries,
 // named in the arguments (the item's Use), on the user. Typed /healdamage and every other medicine stay medic-only.
 static bool fbUsesFieldStimPack(CreatureObject* creature, const QueueCommand* command, uint64 targetID, const UnicodeString& arguments) {
 	if (command->getQueueCommandName() != "healdamage" || (targetID != 0 && targetID != creature->getObjectID()))
 		return false;
 
-	SceneObject* inventory = creature->getSlottedObject("inventory");
-
-	if (inventory == nullptr || arguments.isEmpty())
+	if (arguments.isEmpty())
 		return false;
 
 	uint64 itemID = 0;
@@ -32,14 +30,7 @@ static bool fbUsesFieldStimPack(CreatureObject* creature, const QueueCommand* co
 		return false;
 	}
 
-	ManagedReference<SceneObject*> item = inventory->getContainerObject(itemID);
-
-	if (item == nullptr || !item->isPharmaceuticalObject())
-		return false;
-
-	PharmaceuticalObject* pharma = cast<PharmaceuticalObject*>(item.get());
-
-	return pharma->isStimPack() && cast<StimPack*>(pharma)->isFieldStimPack();
+	return fbCarriedFieldStimPack(creature, itemID) != nullptr;
 }
 
 void ObjectControllerImplementation::loadCommands() {
