@@ -828,6 +828,20 @@ function FbLabTests.checkLabRemote()
 	end
 end
 
+local function onlinePlayer(charName)
+	local pPlayer = charName and getPlayerByName(charName) or nil
+	if pPlayer == nil then
+		print("ERROR no player named " .. tostring(charName))
+		return nil
+	end
+	local pGhost = CreatureObject(pPlayer):getPlayerObject()
+	if pGhost == nil or not PlayerObject(pGhost):isOnline() then
+		print("ERROR " .. charName .. " is not online")
+		return nil
+	end
+	return pPlayer
+end
+
 -- Phase 2.18: the Crafters' Guild is wired: the generated order list, the clerks at their desks, the shelf
 function FbLabTests.checkGuild()
 	if FbGuild == nil or FbGuildCatalogue == nil then check("guild.loaded", false); return end
@@ -985,20 +999,6 @@ FbLabTests.pools = { health = 0, strength = 1, constitution = 2, action = 3, qui
 local function poolIndex(name)
 	if FbLabTests.pools[name] ~= nil then return FbLabTests.pools[name] end
 	return tonumber(name)
-end
-
-local function onlinePlayer(charName)
-	local pPlayer = charName and getPlayerByName(charName) or nil
-	if pPlayer == nil then
-		print("ERROR no player named " .. tostring(charName))
-		return nil
-	end
-	local pGhost = CreatureObject(pPlayer):getPlayerObject()
-	if pGhost == nil or not PlayerObject(pGhost):isOnline() then
-		print("ERROR " .. charName .. " is not online")
-		return nil
-	end
-	return pPlayer
 end
 
 -- read-only helpers accept a loaded-but-offline player (link-dead right after a bot run)
