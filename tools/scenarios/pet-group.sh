@@ -110,7 +110,6 @@ standing() { lab "revive:$CHAR" >/dev/null; lab "where:$CHAR" | grep -q 'incap=f
 check_eq "standing_for_the_first_kill" "$(standing)" "1"
 lab "killNpc:$CHAR:$H1" >/dev/null
 sleep 4
-check "told_why_it_did_not_count" "$("$SEAT" log "$NAME" 200 | grep -aq 'fb_force:trial_duel_grouped' && echo 1 || echo 0)" "trial_duel_grouped on the client"
 T=$(lab "trials:$CHAR")
 check "duel_with_the_droid_grouped_does_not_count" "$(grep -q 'count=7' <<<"$T" && grep -q 'current=duel' <<<"$T" && echo 1 || echo 0)" "$T"
 lab "petStore:$CHAR:$DEVICE" >/dev/null; DEVICE=""
@@ -128,4 +127,6 @@ T=$(lab "trials:$CHAR")
 check "duel_alone_counts" "$(grep -q 'count=8' <<<"$T" && echo 1 || echo 0)" "$T"
 lab "attunementReset:$CHAR" >/dev/null
 cleanup
+# the client writes its log in blocks: the first kill's words are on disk once the seat has stopped
+check "told_why_it_did_not_count" "$(grep -aq 'fb_force:trial_duel_grouped' "$LABDIR/seats/$NAME/client.log" && echo 1 || echo 0)" "trial_duel_grouped on the client"
 finish
