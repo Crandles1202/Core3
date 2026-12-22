@@ -40,7 +40,7 @@ CHAR=${SWG_BOT_CHAR:-$(mysql -N "$(db_name)" -e "SELECT c.firstname FROM charact
 _pass=0; _fail=0
 
 say()  { printf '%s\n' "$*"; }
-die()  { printf 'FAIL %s — %s\n' "$SCENARIO.aborted" "$*"; finish; }
+die()  { printf 'FAIL %s — %s\n' "$SCENARIO.aborted" "$*"; _fail=$((_fail + 1)); finish; }   # an abort is a failure, or a gate passes it
 
 # check <name> <0|1> [detail]
 check() {
