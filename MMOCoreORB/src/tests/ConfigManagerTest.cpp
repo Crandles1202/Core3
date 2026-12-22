@@ -48,6 +48,11 @@ TEST_F(ConfigManagerTest, FbCraftingPracticeExpMultiplier) {
 	ASSERT_FLOAT_EQ(tmp1, 5.0f);
 }
 
+// Final Boss: a second machine is told the host's network address (config.lua Core3.Login.LanAddress)
+TEST_F(ConfigManagerTest, FbLoginLanAddress) {
+	ASSERT_STREQ(configManager->getString("Core3.Login.LanAddress", "").toCharArray(), "auto");
+}
+
 // Final Boss: factories make an item a second (config.lua Core3.Factory)
 TEST_F(ConfigManagerTest, FbFactorySecondsPerItem) {
 	ASSERT_EQ(configManager->getInt("Core3.Factory.SecondsPerItem", 0), 1);

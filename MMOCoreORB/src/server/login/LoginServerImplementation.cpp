@@ -16,6 +16,12 @@
 #include "LoginHandler.h"
 
 #include "objects.h"
+#include <ifaddrs.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <net/if.h>
+#include <unistd.h>
+#include <cstring>
 
 LoginServerImplementation::LoginServerImplementation(ConfigManager* configMan) :
 		ManagedServiceImplementation(), Logger("LoginServer") {
@@ -181,16 +187,92 @@ LoginEnumCluster* LoginServerImplementation::getLoginEnumClusterMessage(Account*
 	return msg;
 }
 
-LoginClusterStatus* LoginServerImplementation::getLoginClusterStatusMessage(Account* account) {
+// Final Boss (Chuck, 2026-11-04): the galaxy row says 127.0.0.1 because Windows reaches WSL only there, but a laptop on the
+// network has to be told the host's own address. Core3.Login.LanAddress: "auto" (the first non-loopback IPv4 of the host),
+// an address, or "" (off). A client whose own address is loopback keeps the row's address.
+static String fbLanAddress() {
+	static String cached;
+	static bool resolved = false;
+
+	if (resolved)
+		return cached;
+
+	resolved = true;
+	String conf = ConfigManager::instance()->getString("Core3.Login.LanAddress", "auto");
+
+	if (conf != "auto") {
+		cached = conf;
+		return cached;
+	}
+
+	// the address the host would send from toward the outside: a UDP socket "connected" to a public address picks the
+	// default route's interface and nothing is sent (WSL also carries 10.255.255.254 on its loopback device, so the
+	// first non-loopback interface is not the answer)
+	int fd = socket(AF_INET, SOCK_DGRAM, 0);
+
+	if (fd >= 0) {
+		struct sockaddr_in target;
+		memset(&target, 0, sizeof(target));
+		target.sin_family = AF_INET;
+		target.sin_port = htons(53);
+		inet_pton(AF_INET, "8.8.8.8", &target.sin_addr);
+
+		struct sockaddr_in local;
+		socklen_t len = sizeof(local);
+
+		if (connect(fd, (struct sockaddr*) &target, sizeof(target)) == 0 && getsockname(fd, (struct sockaddr*) &local, &len) == 0) {
+			char buf[INET_ADDRSTRLEN];
+			inet_ntop(AF_INET, &local.sin_addr, buf, sizeof(buf));
+			cached = buf;
+		}
+
+		close(fd);
+	}
+
+	if (!cached.isEmpty() && !cached.beginsWith("127."))
+		return cached;
+
+	cached = "";
+	struct ifaddrs* list = nullptr;
+
+	if (getifaddrs(&list) != 0)
+		return cached;
+
+	for (struct ifaddrs* ifa = list; ifa != nullptr; ifa = ifa->ifa_next) {
+		if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET || (ifa->ifa_flags & IFF_LOOPBACK))
+			continue;
+
+		char buf[INET_ADDRSTRLEN];
+		auto sin = (struct sockaddr_in*) ifa->ifa_addr;
+		inet_ntop(AF_INET, &sin->sin_addr, buf, sizeof(buf));
+		cached = buf;
+		break;
+	}
+
+	freeifaddrs(list);
+	return cached;
+}
+
+LoginClusterStatus* LoginServerImplementation::getLoginClusterStatusMessage(Account* account, const String& clientAddress) {
 	auto galaxies = GalaxyList(account->getAccountID());
 	uint32 galaxyCount = galaxies.size();
 
 	auto msg = new LoginClusterStatus(galaxyCount);
 
+	const bool remote = !(clientAddress.isEmpty() || clientAddress.beginsWith("127.") || clientAddress == "::1" || clientAddress == "null-session");
+	const String lan = remote ? fbLanAddress() : String("");
+
 	while (galaxies.next()) {
+		String address = galaxies.getAddress();
+
+		if (!lan.isEmpty() && (address == "127.0.0.1" || address == "localhost")) {
+			info(true) << "galaxy " << galaxies.getID() << " announced at " << lan << " to the client at " << clientAddress;
+			address = lan;
+		}
+
 		msg->addGalaxy(
 			galaxies.getID(),
-			galaxies.getAddress(),
+			address,
 			galaxies.getRandomPort(),
 			galaxies.getPingPort()
 		);

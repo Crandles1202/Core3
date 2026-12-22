@@ -68,6 +68,9 @@ Core3 = {
 	LoginProcessingThreads = 1,
 	LoginAllowedConnections = 3000,
 	LoginRequiredVersion = "20050408-18:00",
+	-- Final Boss: the address a client on another machine is told to find the galaxy at when the galaxy row says 127.0.0.1
+	-- ("auto" = the host's first non-loopback IPv4, or an address, or "" = off); a client on the host itself keeps 127.0.0.1
+	Login = { LanAddress = "auto" },
 
 	------Mantis Database Config------
 	MantisHost = "127.0.0.1",
