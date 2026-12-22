@@ -371,6 +371,7 @@ function FbAttunement:onIncap(pPlayer, pAttacker)
 	if pPlayer == nil then return 0 end
 	self:setFlag(pPlayer, "incapAt", os.time())
 	if FbBounty ~= nil then FbBounty:onPlayerDown(pPlayer) end   -- 4c: the hunters leave
+	if FbCalling ~= nil then FbCalling:onIncap(pPlayer) end
 	if FbCompanion ~= nil then FbCompanion:onIncap(pPlayer, pAttacker) end   -- 4b.5: the companion's word, or the turned apprentice's win
 	return 0
 end
@@ -556,6 +557,7 @@ function FbAttunement:onLogin(pPlayer)
 	if FbVisions ~= nil then FbVisions:onLogin(pPlayer) end   -- 4a.4: a logout inside a vision ends it at home
 	if FbMasters ~= nil then FbMasters.onLogin(pPlayer) end   -- 4b.1/4b.2: re-arm the sit polls
 	if FbBounty ~= nil then FbBounty:onLogin(pPlayer) end   -- 4c: the five-minute tick
+	if FbCalling ~= nil then FbCalling:onLogin(pPlayer) end   -- the calling crystal listens for a sit
 	dropObserver(KILLEDCREATURE, "FbAttunement", "onKill", pPlayer); createObserver(KILLEDCREATURE, "FbAttunement", "onKill", pPlayer)
 	dropObserver(OBJECTDESTRUCTION, "FbAttunement", "onIncap", pPlayer); createObserver(OBJECTDESTRUCTION, "FbAttunement", "onIncap", pPlayer)
 	dropObserver(BADGEAWARDED, "FbAttunement", "onBadge", pPlayer); createObserver(BADGEAWARDED, "FbAttunement", "onBadge", pPlayer)

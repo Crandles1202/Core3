@@ -869,6 +869,7 @@ function FbLabTests:runAll(charName)
 		FbLabTests.checkKnight()
 		FbLabTests.checkCompanion()
 		FbLabTests.checkCrystals()
+		FbLabTests.checkCalling()
 		FbLabTests.checkKits()
 		FbLabTests.checkScenes()
 		FbLabTests.checkCheckpoints()
@@ -4276,6 +4277,61 @@ function FbLabTests.checkKits()
 end
 
 -- ---------------------------------------------------------------- Phase 4a.0: crystal formations
+
+-- calling:<char> → the calling crystal's state; callingSpots:<cave>:<from spot> → every spot of that cave, where to
+-- stand (cell, cell-local x z y) and its distance from spot <from>; callingReset:<char>
+function FbLabTests:calling(charName)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "offline" end
+	print("INFO calling " .. FbCalling:status(pPlayer))
+	return "ok"
+end
+function FbLabTests:callingSpots(caveKey, from)
+	for _, cave in ipairs(FbCrystals.caves) do
+		if cave.key == caveKey then
+			local f = FbCrystalCallingSpots[cave.key][tonumber(from) or 1]
+			for i, s in ipairs(FbCrystalCallingSpots[cave.key]) do
+				local pCell = BuildingObject(getSceneObject(cave.buildingOid)):getNamedCell(s.room)
+				print(string.format("INFO callingSpot i=%d zone=%s cell=%d lx=%.1f lz=%.1f ly=%.1f d=%d", i, cave.zone,
+					pCell ~= nil and SceneObject(pCell):getObjectID() or 0, s.x, s.z, s.y, math.floor(math.sqrt((s.x - f.x) ^ 2 + (s.y - f.y) ^ 2 + (s.z - f.z) ^ 2))))
+			end
+			return "ok"
+		end
+	end
+	print("ERROR no such cave")
+	return "none"
+end
+function FbLabTests:callingReset(charName)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "offline" end
+	FbCalling:reset(pPlayer)
+	print("INFO callingReset " .. FbCalling:status(pPlayer))
+	return "ok"
+end
+-- a kill of the calling's shadow <oid> through the alignment hook (lab killNpc does not reach the player's observers)
+function FbLabTests:callingKill(charName, oid)
+	local pPlayer = loadedPlayer(charName)
+	local pVictim = getSceneObject(tonumber(oid) or 0)
+	if pPlayer == nil or pVictim == nil then return "none" end
+	local before = FbAlignment:score(pPlayer)
+	FbAlignment:onKill(pPlayer, pVictim)
+	print(string.format("INFO callingKill oid=%s before=%d after=%d", tostring(oid), before, FbAlignment:score(pPlayer)))
+	return "ok"
+end
+
+function FbLabTests.checkCalling()
+	check("calling.loaded", FbCalling ~= nil and FbCrystalCallingSpots ~= nil)
+	if FbCalling == nil or FbCrystalCallingSpots == nil then return end
+	for _, cave in ipairs(FbCrystals.caves) do
+		local spots = FbCrystalCallingSpots[cave.key] or {}
+		local rooms, bad = 0, {}
+		local pBuilding = getSceneObject(cave.buildingOid)
+		for _, s in ipairs(spots) do
+			if pBuilding ~= nil and BuildingObject(pBuilding):getNamedCell(s.room) ~= nil and #s.shadows >= 4 then rooms = rooms + 1 else bad[#bad + 1] = s.room end
+		end
+		check("calling.spots_" .. cave.key, rooms >= 6 and #bad == 0, rooms .. " spots; bad: " .. table.concat(bad, ","))
+	end
+end
 
 -- crystals → every formation: cave, oid, ready/bare, seconds to regrow; and where each stands (world and cell-local)
 function FbLabTests:crystals()

@@ -30,7 +30,7 @@ borrowing with a lock; this file carries the intent.
 | claude | `feature/buffs` | the medical droid's buffs refresh on a second visit and last eight hours | coding | — | 2026-11-03 |
 | sysmap | `feature/sysmap` | docs/System-Map.md: how the systems connect (docs only) | ready to merge | — | 2026-12-21 |
 | claude | `feature/redcrystal` | the component depot sells no red saber crystal | ready for QA | — | 2026-12-21 |
-| claude | `feature/callcrystal` | the calling crystal (on `redcrystal` + `sysmap`) | coding | — | 2026-12-21 |
+| claude | `feature/callcrystal` | the calling crystal (on `redcrystal` + `sysmap`) | committed, untested; for QA | — | 2026-12-21 |
 | _(add a row with `swg agent new <name>`)_ | | | | | |
 
 Status words: `planning`, `coding`, `testing` (holds the bench), `gate` (running `swg test all`), `ready to merge`,

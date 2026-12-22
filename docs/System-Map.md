@@ -101,6 +101,11 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 - **Around it:** bounty (stock visibility; fixer), companion (datapad device pointing at `fb_companion_*` mobiles), crystals (four caves), Sith Shadow camps (the Masters' kill task needs them).
 - **Text:** `tre-src/string/en/fb_force.stf.txt`. **Test:** one scenario per step (`attunement` ... `companion`, `bounty`, `crystals`).
 
+### Calling crystal (the earned power crystal)
+- **Needs:** `fb_crystals.lua` (caves, node template, radial), `tools/calling_spots.py` -> `fb_crystal_calling_spots.lua` (spots from the cave floor meshes), `POSTURECHANGED` in `DirectorManager.cpp`, the earned count `FbJediEarned/xp` written by `PlayerManagerImplementation::awardExperience` (every `jedi_general` award, not the balance).
+- **Used by / touches:** attunement login and incapacitation hooks, `FbAlignment:onKill` (its shadows are skipped), both Master conversation handlers (the hint). Padawan and up (`force_title_jedi_rank_02`); crystal level by Knight title, else FRS rank.
+- **State:** screenplay data `FbCalling`; quest status `FbCalling.node.<oid>`, `FbCalling.shadow.<oid>`. Formations and shadows are not saved. **Test:** `calling-crystal`.
+
 ## Character and world basics
 
 | What | Where | Also touches | Test |

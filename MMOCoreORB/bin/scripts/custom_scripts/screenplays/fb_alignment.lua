@@ -75,6 +75,7 @@ end
 -- a kill: by template, or murder
 function FbAlignment:onKill(pPlayer, pVictim)
 	if pPlayer == nil or pVictim == nil or FbAttunement == nil or FbAttunement:flag(pPlayer, "alignment") == nil then return end
+	if FbCalling ~= nil and FbCalling:isShadow(pVictim) then return end   -- a calling's shadows move nothing
 	local path = (SceneObject(pVictim):getTemplateObjectPath() .. " " .. tostring(SceneObject(pVictim):getObjectName())):lower()
 	for _, k in ipairs(self.killShifts) do
 		if path:find(k[1], 1, true) then self:shift(pPlayer, k[2], "kill:" .. k[1]); return end

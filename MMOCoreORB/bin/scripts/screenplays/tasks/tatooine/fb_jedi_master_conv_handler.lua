@@ -7,6 +7,7 @@ function fbJediMasterConvoHandler:getInitialScreen(pPlayer, pNpc, pConvTemplate)
 	local convoTemplate = LuaConversationTemplate(pConvTemplate)
 	if FbJediMaster == nil then return convoTemplate:getScreen("stranger") end
 	local id = FbJediMaster:screenFor(pPlayer)
+	if FbCalling ~= nil and id ~= "otherdoor" then FbCalling:hint(pPlayer, pNpc, "light") end   -- a vague word about the caves
 	if id == "otherdoor" then FbJediMaster:turnAway(pPlayer) end
 	return convoTemplate:getScreen(id)
 end
