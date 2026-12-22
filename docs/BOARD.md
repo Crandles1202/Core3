@@ -31,6 +31,7 @@ borrowing with a lock; this file carries the intent.
 | claude | `feature/lanlogin` | a laptop on the network can play: the login server announces the host's LAN address to a remote client | coding | — | 2026-11-04 |
 | sysmap | `feature/sysmap` | docs/System-Map.md: how the systems connect (docs only) | ready to merge | — | 2026-12-21 |
 | claude | `feature/petgroup` | /invite on your own pet groups it (group XP with a droid) | coding | — | 2026-11-04 |
+| chef | `feature/chef` | the chef sells good food (0.75), dead rows gone, ingredients labelled; waits for QA | ready for QA | — | 2026-12-21 |
 | _(add a row with `swg agent new <name>`)_ | | | | | |
 
 Status words: `planning`, `coding`, `testing` (holds the bench), `gate` (running `swg test all`), `ready to merge`,

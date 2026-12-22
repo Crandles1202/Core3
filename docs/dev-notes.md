@@ -1737,3 +1737,7 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
 - **A logout stores the pets**, and a stored pet keeps its object but loses its owner link (`link=0`): the first scenario
   called the pet in one bot session and invited in the next, and the invite refused an ownerless pet. Pet scenarios run on a
   seat (one login). `/invite` sends no CommandQueueRemove the bot can read; the lab's `group:<char>` is the verdict.
+
+## 2026-12-21 — the chef's shelves
+
+- 33 crafted food templates upstream are empty (no numbers): bought from a template they do nothing. Three of them (Protato, Soypro, Alcohol) and the all-zero Sweet Cake Mix are recipe ingredients: a schematic takes the template itself, so they are sold bare. A recipe ingredient can look like dead food: grep `draft_schematic` before dropping one.

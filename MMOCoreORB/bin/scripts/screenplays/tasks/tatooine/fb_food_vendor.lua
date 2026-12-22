@@ -1,8 +1,9 @@
 -- fb_food_vendor.lua — Final Boss 2.16: the chef (Oola Prenn, Mos Eisley Trade Hall, meeting room A).
 --
--- Sells every crafted dish, dessert and drink and the cantina's drinks; never spice. A crafted food is given from its
--- template and set to a master chef's numbers (tools/foods_gen.py reads them off the template's experimentation bands;
--- setConsumableValues writes nutrition, duration, uses and filling), so it is as good as the recipe allows.
+-- Sells the crafted dishes, desserts and drinks that do something, four ingredients and the cantina's drinks; never spice.
+-- A crafted food is given from its template and set to good numbers (tools/foods_gen.py: QUALITY of the way up the
+-- template's experimentation bands; setConsumableValues writes nutrition, duration, uses and filling), short of a
+-- player chef's best. A row without numbers is given as the game makes it.
 -- The NPC is a Trade Hall tenant; purchase(pPlayer, name | "shelf:idx") is public for the lab.
 FbFoodVendor = ScreenPlay:new {
 	screenplayName = "FbFoodVendor",
@@ -64,16 +65,22 @@ function FbFoodVendor:showList(pPlayer, pNpc)
 	if pPlayer == nil then return end
 	local pSui = SuiListBox.new("FbFoodVendor", "onShelfPicked")
 	pSui.setTitle("Oola Prenn, Chef")
-	pSui.setPrompt("Every dish, dessert and drink, done as a master does it, and the cantina's drinks. Cash only.")
+	pSui.setPrompt("Good honest food, and the cantina's drinks. Cash only.")
 	for _, shelf in ipairs(self:shelves()) do
 		pSui.add(shelf.name .. "  (" .. #shelf.items .. ")", "")
 	end
 	pSui.sendTo(pPlayer)
 end
 
-local function rowText(it)
+-- effectType (Consumable.idl) whose duration is a time in seconds: attribute, duration and skill buffs. The rest count
+-- charges there (delayed buffs), a strength or nothing (instant and healing foods), so their rows show only the uses.
+FbFoodVendor.timedEffects = { [1] = true, [2] = true, [4] = true }
+
+function FbFoodVendor:rowText(it)
 	if it.nutrition == nil then return "[" .. it.price .. " cr] " .. it.name end
-	return string.format("[%d cr] %s — %d uses, %d min", it.price, it.name, it.quantity, math.floor(it.duration / 60 + 0.5))
+	local text = string.format("[%d cr] %s — %d uses", it.price, it.name, it.quantity)
+	if not self.timedEffects[it.effect] then return text end
+	return text .. ", " .. math.floor(it.duration / 60 + 0.5) .. " min"
 end
 
 function FbFoodVendor:onShelfPicked(pPlayer, pSui, eventIndex, args)
@@ -85,9 +92,9 @@ function FbFoodVendor:onShelfPicked(pPlayer, pSui, eventIndex, args)
 	if shelf == nil then return end
 	local pInner = SuiListBox.new("FbFoodVendor", "onItemPickedShelf" .. idx)
 	pInner.setTitle(shelf.name)
-	pInner.setPrompt(shelf.items[1] and shelf.items[1].nutrition and "The full effect, the longest duration, the most helpings." or "As the bartender pours them.")
+	pInner.setPrompt(shelf.name == "Cantina drinks" and "As the bartender pours them." or "Cooked this morning. Cash only.")
 	for _, it in ipairs(shelf.items) do
-		pInner.add(rowText(it), "")
+		pInner.add(self:rowText(it), "")
 	end
 	pInner.sendTo(pPlayer)
 end
