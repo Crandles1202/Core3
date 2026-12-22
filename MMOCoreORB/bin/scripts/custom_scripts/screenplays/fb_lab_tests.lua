@@ -1187,6 +1187,14 @@ function FbLabTests:wound(charName, pool, amount)
 	return hamLine(charName, pPlayer)
 end
 
+-- shock:<char>:<amount> → set battle fatigue (shock wounds), then print ham
+function FbLabTests:shock(charName, amount)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then return "offline" end
+	CreatureObject(pPlayer):setShockWounds(tonumber(amount))
+	return hamLine(charName, pPlayer)
+end
+
 -- give:<char>:<templatePath> → put an item in the inventory
 function FbLabTests:give(charName, template)
 	local pPlayer = onlinePlayer(charName)

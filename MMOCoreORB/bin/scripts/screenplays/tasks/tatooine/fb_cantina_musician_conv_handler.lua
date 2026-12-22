@@ -31,7 +31,11 @@ function fbCantinaMusicianConvoHandler:runScreenHandlers(pConvTemplate, pPlayer,
 	end
 
 	if screenID == "do_listen" then
+		-- battle fatigue is free, so it is cleared even when the show cannot be paid for
 		self:clearBattleFatigue(pPlayer)
+		if not fbPayForBuffs(pPlayer) then
+			return LuaConversationTemplate(pConvTemplate):getScreen("do_listen_no_credits")
+		end
 		self:applyBuffs(pPlayer)
 		return pConvScreen
 	elseif screenID == "do_clear_bf" then

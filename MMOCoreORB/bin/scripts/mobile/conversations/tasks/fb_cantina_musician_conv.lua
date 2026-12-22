@@ -9,10 +9,10 @@ fbCantinaMusicianConvoTemplate = ConvoTemplate:new {
 
 intro = ConvoScreen:new {
 	id = "intro",
-	customDialogText = "*tuning a kloo horn* Got a request? Stick around for a set and I'll see what I can do for you — clear the battle fog, sharpen the focus, the works.",
+	customDialogText = "*tuning a kloo horn* Got a request? A full set runs 500 credits: clears the battle fog, sharpens the focus, the works. If it's only the fog, I'll play you something short for nothing.",
 	stopConversation = "false",
 	options = {
-		{"Listen to the set. (Get Entertainer + Doctor buffs, clear Battle Fatigue)", "do_listen"},
+		{"Listen to the set. (500 credits)", "do_listen"},
 		{"Just clear my Battle Fatigue.",                                              "do_clear_bf"},
 		{"Not right now.",                                                             "do_decline"},
 	}
@@ -21,11 +21,19 @@ fbCantinaMusicianConvoTemplate:addScreen(intro)
 
 do_listen = ConvoScreen:new {
 	id = "do_listen",
-	customDialogText = "*plays a slow, soothing tune* There. Mind clear, body humming. Drop a credit in the jar if you liked it.",
+	customDialogText = "*plays a slow, soothing tune* There. Mind clear, body humming. Come back when it wears thin.",
 	stopConversation = "true",
 	options = {}
 }
 fbCantinaMusicianConvoTemplate:addScreen(do_listen)
+
+do_listen_no_credits = ConvoScreen:new {
+	id = "do_listen_no_credits",
+	customDialogText = "*lowers the horn* A set is 500 credits, friend, and you aren't carrying it. A bank terminal will help with that. I've played the fog out of your head, no charge.",
+	stopConversation = "true",
+	options = {}
+}
+fbCantinaMusicianConvoTemplate:addScreen(do_listen_no_credits)
 
 do_clear_bf = ConvoScreen:new {
 	id = "do_clear_bf",
