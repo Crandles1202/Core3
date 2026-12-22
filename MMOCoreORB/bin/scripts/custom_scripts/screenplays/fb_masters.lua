@@ -26,9 +26,16 @@
 
 local SITTING = 8   -- CreaturePosture::SITTING (see fb_attunement)
 
+-- the same spot under the same name is replaced, not stacked: a Master marks the other door at every talk. A
+-- waypoint of another name there is the player's own and stays.
 local function waypointTo(pPlayer, planet, x, y, label)
 	local pGhost = CreatureObject(pPlayer):getPlayerObject()
 	if pGhost == nil then return end
+	for _ = 1, 50 do
+		local pOld = PlayerObject(pGhost):getWaypointAt(x, y, planet)
+		if pOld == nil or SceneObject(pOld):getCustomObjectName() ~= label then break end
+		PlayerObject(pGhost):removeWaypoint(SceneObject(pOld):getObjectID(), true)
+	end
 	PlayerObject(pGhost):addWaypoint(planet, label, "", x, getTerrainHeightAt(planet, x, y), y, 1, true, true, 0)
 end
 
