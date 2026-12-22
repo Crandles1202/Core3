@@ -16,6 +16,11 @@ OUT = os.path.join(ROOT, "screenplays", "tasks", "tatooine", "fb_component_depot
 COMPONENT = "object/tangible/component/"
 SKIP_FOLDERS = ("dna", "bio", "item/quest_item", "food/secrets", "base", "vehicle/base")
 LOOT_LEVEL, ADVANCED_LEVEL = 50, 70
+# red and dark red crystals come only from Dathomir: the stock colour-crystal item rolls all twelve colours, so the depot
+# sells our own item capped to 2..11 (custom_scripts/loot/items/fb_crystals.lua; the stock item and loot tables are untouched),
+# and no bare saber module: the client files make each one a crystal, and a bare one has colour 0, which is red
+DEPOT_SWAP = {"force_color_crystal": "fb_depot_color_crystal"}
+SKIP_RAW = (COMPONENT + "weapon/lightsaber/lightsaber_module_", COMPONENT + "weapon/lightsaber/lightsaber_lance_module_")
 PRICES = {"loot": 2000, "advanced": 6000, "chemistry": 1000, "lightsaber": 5000, "raw": 500}
 FOLDER_NAMES = {
     "weapon": "Weapon parts", "weapon/lightsaber": "Lightsaber parts", "armor": "Armor parts", "chemistry": "Chemistry parts",
@@ -153,9 +158,9 @@ def build():
         price = PRICES["advanced"] if adv else PRICES["lightsaber"] if "lightsaber" in folder else PRICES["chemistry"] if folder == "chemistry" else PRICES["loot"]
         base = game_name(path) or human(name[:-9] if adv else name)
         shown = base + " (advanced)" if adv and not base.lower().startswith("advanced") else base   # the game's name often says Advanced already
-        cats.setdefault(cat, []).append(dict(name=shown, loot=name, level=ADVANCED_LEVEL if adv else LOOT_LEVEL, price=price, template=path))
+        cats.setdefault(cat, []).append(dict(name=shown, loot=DEPOT_SWAP.get(name, name), level=ADVANCED_LEVEL if adv else LOOT_LEVEL, price=price, template=path))
     for folder, path in sorted(templates()):
-        if path in made:
+        if path in made or path.startswith(SKIP_RAW):
             continue
         cat = FOLDER_NAMES.get(folder, human(folder)) + " (raw)"
         cats.setdefault(cat, []).append(dict(name=game_name(path) or human(os.path.basename(path)[:-4]), template=path, price=PRICES["raw"]))

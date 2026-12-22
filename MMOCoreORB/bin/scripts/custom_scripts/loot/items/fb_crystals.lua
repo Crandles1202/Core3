@@ -158,3 +158,17 @@ fb_crystal_c11 = {
 	customizationValues = {}
 }
 addLootItemTemplate("fb_crystal_c11", fb_crystal_c11)
+
+-- the component depot's colour crystal (tools/components_gen.py): any colour but the two reds, which grow only on Dathomir
+fb_depot_color_crystal = {
+	minimumLevel = 0,
+	maximumLevel = -1,
+	customObjectName = "",
+	directObjectTemplate = "object/tangible/component/weapon/lightsaber/lightsaber_module_force_crystal.iff",
+	craftingValues = {
+		{"color",2,11,0},
+	},
+	customizationStringNames = {},
+	customizationValues = {}
+}
+addLootItemTemplate("fb_depot_color_crystal", fb_depot_color_crystal)
