@@ -1207,6 +1207,19 @@ then: swg live init
 EOT
 }
 
+LIVE_STARTING_CASH=10000
+LIVE_STARTING_BANK=0
+
+# a deploy never rewrites the live config-local.lua, so without this a server set up before the keys existed would open with
+# the script's test money and say nothing
+live_require_starting_money() {
+	local f="$LIVE_ROOT/bin/conf/config-local.lua" key
+	for key in StartingCash StartingBank; do
+		grep -qE "^[[:space:]]*Core3\.PlayerCreationManager\.$key[[:space:]]*=" "$f" 2>/dev/null \
+			|| die "$f has no Core3.PlayerCreationManager.$key, so new characters on production would get the test money: run 'swg live config' (rewrites that file from the bench's), then deploy again. Nothing was stopped or deployed"
+	done
+}
+
 live_config_local() {
 	# the bench's config-local.lua with the live instance's database, ports and archive folder; the secret and the rest stay
 	local src="$BENCH/MMOCoreORB/bin/conf/config-local.lua" dst="$LIVE_ROOT/bin/conf/config-local.lua"
@@ -1232,6 +1245,10 @@ Core3.ORBPort = $((base + 419))
 Core3.WebPorts = $((base + 460))
 Core3.MetricsPort = 0
 Core3.TrePath = "$LIVE_ROOT/tre"
+-- what a new character starts with on production (everywhere else: player_creation_manager.lua)
+Core3.PlayerCreationManager = Core3.PlayerCreationManager or {}
+Core3.PlayerCreationManager.StartingCash = $LIVE_STARTING_CASH
+Core3.PlayerCreationManager.StartingBank = $LIVE_STARTING_BANK
 EOT
 	chmod 600 "$dst"
 	luac -p "$dst" 2>/dev/null || die "$dst does not parse (luac -p); the server would boot with no config"
@@ -1344,6 +1361,7 @@ cmd_live() {
 			local restart=1 target="" yes=0 hooks=1
 			while [ $# -gt 0 ]; do case "$1" in --no-restart) restart=0 ;; --yes) yes=1 ;; --skip-hooks) hooks=0 ;; -*) die "usage: swg live deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks]   |   swg live deploy unstable --yes" ;; *) target=$1 ;; esac; shift; done
 			[ -d "$LIVE_ROOT/bin" ] || die "no live instance at $LIVE_ROOT (swg live init)"
+			live_require_starting_money
 			if [ -z "$target" ]; then target=$(live_newest_tag) || die "no chuck-stable-* tag yet: play the content on the bench, then 'swg live tag'"; fi
 			if [ "$target" = unstable ]; then
 				[ "$yes" = 1 ] || die "production takes stable tags (newest: $(live_newest_tag || echo none)); 'swg live deploy unstable --yes' deploys the branch tip anyway — emergencies only"
