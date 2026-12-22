@@ -25,7 +25,8 @@ FbStimDealer = ScreenPlay:new {
 
 FbStimDealer.medCategories = {
 	{ name = "Stimpacks (heal damage)", items = {
-		{ name="Newbie Stim Pack",       template="object/tangible/medicine/stimpack_sm_s1.iff",                          price=50  },
+		-- usable with no medical training (custom_scripts/.../fb_stimpack_field.lua); the other stimpacks need healing_ability
+		{ name="Field Stimpack",         template="object/tangible/medicine/fb_stimpack_field.iff",                       price=50, customName="Field Stimpack" },
 		{ name="Stimpack A",             template="object/tangible/medicine/crafted/crafted_stimpack_sm_s1_a.iff",         price=100 },
 		{ name="Stimpack B",             template="object/tangible/medicine/crafted/crafted_stimpack_sm_s1_b.iff",         price=200 },
 		{ name="Stimpack C",             template="object/tangible/medicine/crafted/crafted_stimpack_sm_s1_c.iff",         price=400 },
@@ -201,6 +202,7 @@ function FbStimDealer:_purchaseFromCategory(pPlayer, eventIndex, args, catIdx)
 		creature:sendSystemMessage("Transaction failed (template may not be spawnable): " .. item.template)
 		return
 	end
+	if item.customName ~= nil then SceneObject(pItem):setCustomObjectName(item.customName) end
 
 	creature:subtractCashCredits(item.price)
 	creature:sendSystemMessage("Purchased " .. item.name .. " (" .. cat.name .. ") for " .. item.price .. " credits.")
@@ -235,6 +237,7 @@ function FbStimDealer:_purchaseOneOfEach(pPlayer, catIdx)
 		else
 			local pItem = giveItem(pInventory, item.template, -1)
 			if pItem ~= nil then
+				if item.customName ~= nil then SceneObject(pItem):setCustomObjectName(item.customName) end
 				givenCount = givenCount + 1
 				totalSpent = totalSpent + item.price
 			else

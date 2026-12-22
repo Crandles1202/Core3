@@ -39,7 +39,7 @@ fbStimDealerConvoTemplate:addScreen(do_buy)
 
 do_price_list = ConvoScreen:new {
 	id = "do_price_list",
-	customDialogText = "Current stock: Basic Stim Pack (50cr), Basic Wound Pack (100cr), Disease Cure Pack (150cr), Poison Cure Pack (150cr), Revival Pack (500cr). All starter-grade — a real doctor's work is going to be miles better, but this'll keep you alive in a pinch.",
+	customDialogText = "Current stock: Field Stimpack (50cr), Basic Wound Pack (100cr), Disease Cure Pack (150cr), Poison Cure Pack (150cr), Revival Pack (500cr). All starter-grade — a real doctor's work is going to be miles better, but this'll keep you alive in a pinch.",
 	stopConversation = "false",
 	options = {
 		{"I'd like to buy something.",            "do_buy"},

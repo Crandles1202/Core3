@@ -4284,6 +4284,15 @@ end
 
 -- the shelves obey their rules: real templates, armour at most 20 %, gallery pieces of its own, galley rows from the chef
 function FbLabTests.checkCityShops()
+	-- Vex Renn (Mos Eisley) sells the Field Stimpack where the stock starter stimpack, which a non-medic cannot use, was
+	local field, starter = false, false
+	for _, cat in ipairs(FbStimDealer ~= nil and FbStimDealer.medCategories or {}) do
+		for _, it in ipairs(cat.items) do
+			field = field or (it.template == "object/tangible/medicine/fb_stimpack_field.iff" and it.price == 50)
+			starter = starter or it.template == "object/tangible/medicine/stimpack_sm_s1.iff"
+		end
+	end
+	check("cityShops.stim_dealer_sells_the_field_stimpack", field and not starter, "field=" .. tostring(field) .. " starter=" .. tostring(starter))
 	check("cityShops.loaded", FbCityShops ~= nil)
 	if FbCityShops == nil then return end
 	local merchant = {}
