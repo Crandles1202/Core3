@@ -9,7 +9,7 @@ fbCantinaDancerConvoTemplate = ConvoTemplate:new {
 
 intro = ConvoScreen:new {
 	id = "intro",
-	customDialogText = "Hey there, traveler. Looking to unwind? Watch me dance for a bit and I'll clear that battle fatigue right out of you. The full enhancement package is on the house — Klee's tipping me fine.",
+	customDialogText = "Hey there, traveler. Looking to unwind? Watch me dance for a bit and I'll clear that battle fatigue right out of you. The full enhancement package is on the house — the tips are fine tonight.",
 	stopConversation = "false",
 	options = {
 		{"Watch the show. (Get Entertainer + Doctor buffs, clear Battle Fatigue)",  "do_watch"},

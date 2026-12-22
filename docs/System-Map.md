@@ -37,14 +37,21 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 - Lab: a `buyX` oracle in `fb_lab_tests.lua` (it discovers mobiles by file name and audits each spawn's placement) and a scenario
 - Cash, inventory-full check, `sendSystemMessage`; window choices in quest status keyed by player
 
+### What FB-72 and FB-44 sell (per server)
+- `Core3.FullShopStock` (bool, default **false**) read by the Lua global `isFullShopStockEnabled()` (`DirectorManager.cpp`). False: FB-72 sells the seven weapons every species can wield at creation (`FbArmoryDroid.starterTemplates`), FB-44 padded and bone only. True: the full test lists, FB-72 with "buy one of each".
+- **Who writes it:** `tools/swg start` appends `true` to a bench's / bench2's `config-local.lua` when it has no line (so a server started another way sells starter gear). `live_config_local` copies the bench's file and appends `false` after it; `swg live deploy` refuses if the last line is anything else.
+- **Also:** both droids' conversation text describes the starter rack; a new weapon or armour line is test-only until added to `starterTemplates` / `starterLines`.
+- **Not covered by it:** `fb_imperial_armorer.lua` (stormtrooper armour 30 %, Imperial rifles, one of each) and the component depot (lightsaber parts) sell the same everywhere.
+- **Test:** `starter-shops`, lab `checkShopStock`.
+
 ### Sites (server-placed buildings)
 - **Needs:** `tasks/fb_sites.lua`, one data file per site, `custom_scripts/fb_world_data.lua` (rooms), `tools/lotsurvey`, `tools/siteplanner`, Lab Remote site builder.
 - **Used by:** Mos Eisley Trade Hall (15 tenants + doorman). `fb_trade_hall.lua` and its handler keep the old names; the doorman lists tenant `label`s; `fb_galaxy_chatter.lua` mentions the hall. Cells are found by room name each boot; never store cell ids.
 - **Test:** `trade-hall`, `site-builder`, `site-preview`, `npc-placement`.
 
 ### Where vendors stand today
-- Hall: weapons (FB-72), armour, stims, chef, pet medicine, parts, schematics, odds and ends, combat supply, pets, property, droids, vehicles, raw resources, components.
-- Outside the hall, from their own `spawns` lists (all Mos Eisley): FB-72 again (2 weapon shops), droid dispenser again, cantina manager, imperial armorer, speeder dealer (also sells vehicles, apart from Rook Valdane), cantina entertainers.
+- Hall: weapons (FB-72), armour, stims, chef (the only food seller), pet medicine, parts, schematics, odds and ends, combat supply, pets, property, droids, vehicles, raw resources, components.
+- Outside the hall, from their own `spawns` lists (all Mos Eisley): FB-72 again (2 weapon shops), droid dispenser again, imperial armorer, speeder dealer (also sells vehicles, apart from Rook Valdane), cantina entertainers.
 - Traveling merchant: 9 stops, its own event (`FbMerchantMove`); chatter and HoloNet name where it is.
 - **A second copy of a template** is not free: lab `npc:<template>` and `findNpc` return the first match, and scenarios take it (`head -1`), so they may talk to the far one. SUI and quest-status keys are per screenplay and player, so two copies share them.
 - **City data has no shop field.** A shop in another city is a new site file or a new `spawns` entry; check lot, no-build zone, furniture and placement. Theed and Coronet exist in `tasks/cities/` (starport, plaza, cantina cell) for positions.

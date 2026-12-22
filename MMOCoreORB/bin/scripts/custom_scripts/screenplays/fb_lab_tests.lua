@@ -209,7 +209,7 @@ FbLabTests.screenplayDir = "scripts/screenplays/tasks/tatooine"
 -- Fallback when io.popen is unavailable: keep in sync with the files above.
 FbLabTests.knownNpcs = {
 	"fb_mos_eisley_medical_droid", "fb_armory_droid", "fb_stim_dealer",
-	"fb_armor_droid", "fb_cantina_dancer", "fb_cantina_manager", "fb_cantina_musician",
+	"fb_armor_droid", "fb_cantina_dancer", "fb_cantina_musician",
 	"fb_combat_quartermaster", "fb_droid_dispenser", "fb_imperial_armorer", "fb_pet_dealer",
 	"fb_pet_vet", "fb_property_agent", "fb_smuggler_goods", "fb_speeder_dealer",
 }
@@ -828,6 +828,75 @@ end
 -- ---------------------------------------------------------------- entry points
 
 -- runLuaFunction passes the FbLabTests table as the first argument, then the ':'-separated args.
+-- ---------------------------------------------------------------- FB-72 / FB-44: starter stock unless the server says otherwise
+
+local function shopDroid(name)
+	if name == "armory" then return FbArmoryDroid end
+	if name == "armor" then return FbArmorDroid end
+	return nil
+end
+
+-- the highest protection value the server template of an item declares (0 when it declares none)
+local function templateProtection(template)
+	local f = io.open("scripts/" .. template:gsub("%.iff$", ".lua"), "r")
+	if f == nil then return nil end
+	local text = "\n" .. f:read("a")
+	f:close()
+	local best = 0
+	for _, key in ipairs({ "kinetic", "energy", "electricity", "stun", "blast", "heat", "cold", "acid", "lightSaber" }) do
+		best = math.max(best, tonumber(text:match("\n%s*" .. key .. "%s*=%s*(%d+)")) or 0)
+	end
+	return best
+end
+
+function FbLabTests.checkShopStock()
+	if FbArmoryDroid == nil or FbArmorDroid == nil then check("shops.loaded", false, "FbArmoryDroid / FbArmorDroid missing"); return end
+
+	-- runAll only runs on a test server, so this is also the check that tools/swg start switched the full list on
+	check("shops.test_server_sells_full_list", isFullShopStockEnabled ~= nil and isFullShopStockEnabled() == true,
+		"Core3.FullShopStock is off here: swg start adds it to conf/config-local.lua")
+
+	local expected, got, bad = 0, 0, {}
+	for _ in pairs(FbArmoryDroid.starterTemplates) do expected = expected + 1 end
+	for _, cat in ipairs(FbArmoryDroid:categories(false)) do
+		for _, item in ipairs(cat.items) do
+			got = got + 1
+			if item.template:find("lightsaber", 1, true) or item.template:find("/heavy/", 1, true) or not templateExists(item.template) then bad[#bad + 1] = item.template end
+		end
+	end
+	check("shops.starter_weapons", got == expected and expected == 7 and #bad == 0, "listed " .. got .. " of " .. expected .. ": " .. table.concat(bad, ", "))
+
+	got, bad = 0, {}
+	for _, cat in ipairs(FbArmorDroid:categories(false)) do
+		for _, item in ipairs(cat.items) do
+			got = got + 1
+			local protection = templateProtection(item.template)
+			local line = item.template:find("/armor/padded/", 1, true) or item.template:find("/armor/bone/", 1, true)
+			if not line or protection == nil or protection > 20 or not templateExists(item.template) then bad[#bad + 1] = item.template .. "=" .. tostring(protection) end
+		end
+	end
+	check("shops.starter_armor", got == 19 and #bad == 0, "listed " .. got .. ": " .. table.concat(bad, ", "))
+
+	check("shops.full_list_kept", #FbArmoryDroid:categories(true) > #FbArmoryDroid:categories(false) and #FbArmorDroid:categories(true) > #FbArmorDroid:categories(false), "the full list is not larger than the starter one")
+	check("shops.klee_gone", FbCantinaManager == nil, "FbCantinaManager is still loaded")
+end
+
+-- shopStock:<armory|armor>:<starter|full> → INFO shopItem lines and INFO shopStock droid=… mode=… items=N server=<full|starter>
+function FbLabTests:shopStock(droidName, mode)
+	local droid = shopDroid(droidName)
+	if droid == nil then print("ERROR no shop droid '" .. tostring(droidName) .. "'"); return "bad_droid" end
+	local n = 0
+	for ci, cat in ipairs(droid:categories(mode == "full")) do
+		for ii, item in ipairs(cat.items) do
+			n = n + 1
+			print(string.format("INFO shopItem cat=%d item=%d price=%d template=%s", ci, ii, item.price, item.template))
+		end
+	end
+	print(string.format("INFO shopStock droid=%s mode=%s items=%d server=%s", droidName, mode == "full" and "full" or "starter", n, droid:fullStock() and "full" or "starter"))
+	return tostring(n)
+end
+
+
 function FbLabTests:runAll(charName)
 	results = {}
 	print("INFO FbLabTests start " .. getFormattedTime())
@@ -845,6 +914,7 @@ function FbLabTests:runAll(charName)
 		FbLabTests.checkBazaar()
 		FbLabTests.checkSchematicBroker()
 		FbLabTests.checkPartsDealer()
+		FbLabTests.checkShopStock()
 		FbLabTests.checkTravelingMerchant()
 		FbLabTests.checkAmbientLife()
 		FbLabTests.checkGalaxyChatter()
@@ -1615,6 +1685,17 @@ function FbLabTests:buyResource(charName, what, units)
 end
 
 
+
+-- buyDroid:<char>:<armory|armor>:<starter|full>:<category>:<row> → the SUI purchase path with the row the window would send
+function FbLabTests:buyDroid(charName, droidName, mode, catIdx, row)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then return "offline" end
+	local droid = shopDroid(droidName)
+	if droid == nil then print("ERROR no shop droid '" .. tostring(droidName) .. "'"); return "bad_droid" end
+	droid:_purchaseFromCategory(pPlayer, 0, row, tonumber(catIdx), mode == "full")
+	print("INFO buyDroid done droid=" .. droidName .. " cat=" .. tostring(catIdx) .. " row=" .. tostring(row))
+	return "ok"
+end
 
 function FbLabTests:buyPart(charName, catIdx, itemIdx)
 	local pPlayer = onlinePlayer(charName)
