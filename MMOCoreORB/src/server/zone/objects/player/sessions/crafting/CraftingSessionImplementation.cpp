@@ -1399,6 +1399,15 @@ void CraftingSessionImplementation::createPrototype(int clientCounter, bool crea
 		if (createItem) {
 			startCreationTasks(manufactureSchematic->getComplexity() * 2, false);
 
+			// Final Boss 2.18 (Crafters' Guild): stamp what was made by hand, one at a time. A factory run goes through
+			// createManufactureSchematic instead, so its copies never carry the stamp; only the guild reads it.
+			ManagedReference<TangibleObject*> handMade = this->prototype.get();
+
+			if (handMade != nullptr && crafter != nullptr) {
+				Locker handMadeLocker(handMade, manufactureSchematic);
+				handMade->setLuaStringData("fbHandMade", String::valueOf(crafter->getObjectID()));
+			}
+
 		} else {
 			// This is for practicing — Final Boss: practice pays Core3.Crafting.PracticeExpMultiplier times the schematic's
 			// experience (stock 1.05; Chuck 2026-11-02: 5, on top of the crafting rate) — no item, more learning

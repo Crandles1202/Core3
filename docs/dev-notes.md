@@ -1711,3 +1711,15 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
 - **A template food is a dud** (2.16, 2026-11-02): `Consumable` takes nutrition / duration / uses / filling from the crafting values' *percentages* within the schematic's bands (`updateCraftingValues`), and a loot item with a single-point band reads as 0 % (`LootValues::getValuePercentage`), so neither the bare template nor the loot manager can make a good food. `Consumable::fbSetValues` (IDL, inline) + `setConsumableValues` set the numbers directly; `tools/foods_gen.py` reads the bands (`nutritionMax`, `flavorMax` = duration, `quantityMax`, the smaller of `fillingMin/Max`) off the templates. Food names: `food_name` table, key = the file stem without its `dish_/dessert_/drink_` prefix; bartender drinks are keyed by their stem. **Edit scripts:** the `&&` chain must start on the heredoc's closing line, or the commit runs on a half-edited tree (bitten four times this week).
 - **The enclave's inner doors** (2026-11-03): a cell's walk-in rule is its own container component; `FrsManager::setupEnclaves` attaches the enclave component and the rank locks to every enclave cell at boot — with `frsEnabled = 0` it never ran, the locks (persisted in the ODB from an older boot) stayed and the component fell back to the default, so `checkContainerPermission(WALKIN)` denied everyone and the client drew the red barrier (`BuildingObject::sendTo`, `UpdateCellPermissionsMessage(false)`). The setup now runs regardless. The door at the building's edge was never the problem; selrahc stood in the entrance hall. Probe: `cellWalkIn` / lab `enclaveCells`.
 - **A Luna method's stack holds the object too** (2026-11-03): `lua_gettop` in `LuaCreatureObject::awardExperience` counted it, so the stock three-argument call was taken for the new four-argument one and read the object as the type (IllegalArgumentException). Every script award broke for two days; the lab had only ever called the four-argument form. Tell optional arguments apart by type, and test the stock form.
+
+## 2026-12-21 — Crafters' Guild (feature/guild)
+
+- XP caps live on skill boxes (`XP_CAP` in `datatables/skill/skills.iff`) with defaults in `xp_limits.iff`: `crafting_general`
+  and `crafting_medicine_general` default to **1000**, weapons/armor/clothing/food/droid 56 000, structure 140 000.
+  `addExperience` silently drops what is over, so any large scripted award has to look at `getExperienceCap` first.
+- A schematic's skill box: `skills.iff` `SCHEMATICS_GRANTED` names groups; `datatables/crafting/schematic_group.iff` maps a
+  group to `shared_` draft paths (`tools/guild_gen.py` reads both).
+- "Made by hand" is not readable from an item: a factory copy has the same crafter id and serial as a hand-made one. The
+  stamp is set in `createPrototype` (the factory path is `createManufactureSchematic`).
+- Some chef recipes need other crafted food or a container base the component depot does not sell; the order list leaves
+  them out.

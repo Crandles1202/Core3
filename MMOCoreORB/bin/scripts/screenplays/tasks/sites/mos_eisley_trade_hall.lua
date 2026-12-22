@@ -22,6 +22,7 @@ FbSites:add {
 		{ template = "fb_vehicle_dealer", label = "Rook Valdane, vehicles", room = "hallb", x = -10.60, z = 2.50, y = 9.50, dir = 180 },
 		{ template = "fb_resource_dealer", label = "Mehra Tulk, raw resources", room = "foyer", x = 6.00, z = 2.50, y = 13.00, dir = 180 },
 		{ template = "fb_component_depot", label = "BX-4, every component", room = "foyer", x = -6.00, z = 2.50, y = 13.00, dir = 180 },
+		{ template = "fb_guild_clerk_mos_eisley", label = "Bessa Korrin, Crafters' Guild", room = "mainroom", x = 0.00, z = 1.13, y = -3.00, dir = 0 },
 	},
 	outside = {
 		{ template = "fb_trade_hall_keeper", x = 3524.0, z = 5.00, y = -4815.0, dir = 90 },

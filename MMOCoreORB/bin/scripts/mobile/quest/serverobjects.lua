@@ -913,6 +913,9 @@ includeFile("quest/tatooine/fb_droid_dispenser.lua")
 includeFile("quest/tatooine/fb_pet_dealer.lua")
 includeFile("quest/tatooine/fb_vehicle_dealer.lua")   -- Final Boss 2.13
 includeFile("quest/tatooine/fb_resource_dealer.lua")   -- Final Boss 2.14
+includeFile("quest/tatooine/fb_guild_clerk_mos_eisley.lua")   -- Final Boss 2.18
+includeFile("quest/tatooine/fb_guild_clerk_theed.lua")
+includeFile("quest/tatooine/fb_guild_clerk_coronet.lua")
 includeFile("quest/tatooine/fb_component_depot.lua")   -- Final Boss 2.15
 includeFile("quest/tatooine/fb_food_vendor.lua")   -- Final Boss 2.16
 includeFile("quest/tatooine/fb_property_agent.lua")
