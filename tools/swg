@@ -652,10 +652,10 @@ test_unit() {
 }
 
 test_lua() {
-	local char="${1:-}"
+	local char="${1:-}" mode="${2:-}"   # mode: create|reuse, how the test bot got the character
 	require_running
 	local fn="FbLabTests:runAll"
-	[ -n "$char" ] && fn="$fn:$char"
+	[ -n "$char" ] && fn="$fn:$char${mode:+/$mode}"
 	say "== lua: runLuaFunction $fn"
 	# pick up edits to fb_lab_tests.lua without a restart (its spawnMobile wrapper is reload-safe;
 	# screenplay start() is not re-run, so nothing re-spawns)
@@ -709,7 +709,7 @@ bot_session() {
 	while kill -0 "$botpid" 2>/dev/null && (( SECONDS - t0 < wait + 90 )); do
 		if cmd_cmd "runLuaFunction FbLabTests:isOnline:$char" --timeout 5 2>/dev/null | grep -aq "^INFO online $char"; then
 			sleep 3   # let the login finish populating containers before poking at them
-			LAB_QUIET=1 test_lua "$char" || lua_rc=1
+			LAB_QUIET=1 test_lua "$char" "$mode" || lua_rc=1
 			break
 		fi
 		sleep 2
