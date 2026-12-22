@@ -20,6 +20,7 @@ trap cleanup EXIT
 OUT=$("$SEAT" start "$BOT_USER" "$CHAR" --name "$NAME" --timeout 900 2>&1); RC=$?
 check_eq "seat_started" "$RC" "0" "$(tail -n1 <<<"$OUT")"
 [ "$RC" = 0 ] || { "$SEAT" log "$NAME" 30 | sed 's/^/   client: /'; die "seat did not start"; }
+lab "revive:$CHAR" >/dev/null                         # a seat login does not revive the shared lab character (the bot helpers do)
 lab "travel:$CHAR:tatooine:5264:113" >/dev/null     # open ground, a no-spawn region
 sleep 3
 P=$(lab "petGive:$CHAR" | grep -a '^INFO petGive' | head -n1)
@@ -36,7 +37,7 @@ sleep 3
 check_eq "group_gone_with_the_pet_stored" "$(lab_kv "group:$CHAR" grouped)" "false"
 
 # ------------------------------------------------------------------ a droid: deed, call, solo kill, grouped kill
-X0=3700; Y0=-4700
+X0=5264; Y0=113   # the trials' own ground: open country, where the trigger will send a visitor
 XPT=combat_rangedspecialize_rifle
 xp_now() { lab "xp:$CHAR:$XPT" | sed -n 's/.*amount=\([0-9]*\).*/\1/p' | head -n1; }
 lab "skill:$CHAR:combat_marksman_master" >/dev/null
