@@ -1542,6 +1542,68 @@ function FbLabTests:councilSet(charName, n)
 	return tostring(n)
 end
 
+-- petGive:<char>[:<mobile>] → a hireling pet control device in the datapad (the companion's device, a stock-looking mobile),
+-- called out beside the character; INFO petGive pet=<oid> device=<oid>
+function FbLabTests:petGive(charName, mobile)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "none" end
+	local pDatapad = SceneObject(pPlayer):getSlottedObject("datapad")
+	if pDatapad == nil then print("ERROR petGive: no datapad"); return "none" end
+	local pDevice = giveControlDevice(pDatapad, "object/intangible/pet/pet_control.iff", mobile or "fb_companion_light_1", -1, true)
+	if pDevice == nil then print("ERROR petGive: no device"); return "none" end
+	callControlDevice(pDevice, pPlayer)
+	local pPet = getControlledObject(pDevice)
+	local petOid = pPet and SceneObject(pPet):getObjectID() or 0
+	print(string.format("INFO petGive char=%s pet=%d device=%d", charName, petOid, SceneObject(pDevice):getObjectID()))
+	return tostring(petOid)
+end
+
+-- petStore:<char>:<device oid> → the pet stored and the device destroyed; INFO petStore done=true
+function FbLabTests:petStore(charName, deviceOid)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "none" end
+	local pDevice = getSceneObject(tonumber(deviceOid) or 0)
+	if pDevice == nil then print("ERROR petStore: no device " .. tostring(deviceOid)); return "none" end
+	storeControlDevice(pDevice, pPlayer)
+	SceneObject(pDevice):destroyObjectFromWorld()
+	SceneObject(pDevice):destroyObjectFromDatabase()
+	print("INFO petStore char=" .. charName .. " done=true")
+	return "true"
+end
+
+-- petFind:<char>:<text> → the datapad control device whose pet's template contains <text> (a droid made from its deed);
+-- INFO petFind device=<oid> pet=<oid>
+function FbLabTests:petFind(charName, text)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "none" end
+	local pDatapad = SceneObject(pPlayer):getSlottedObject("datapad")
+	if pDatapad == nil then return "none" end
+	for i = 0, SceneObject(pDatapad):getContainerObjectsSize() - 1 do
+		local pDevice = SceneObject(pDatapad):getContainerObject(i)
+		local deviceOid = pDevice and SceneObject(pDevice):getObjectID() or 0
+		if pDevice ~= nil and SceneObject(pDevice):getTemplateObjectPath():find("pet", 1, true) then
+			local pPet = getControlledObject(pDevice)
+			if pPet ~= nil and SceneObject(pPet):getTemplateObjectPath():find(text, 1, true) then
+				local petOid = SceneObject(pPet):getObjectID()
+				print(string.format("INFO petFind char=%s device=%d pet=%d", charName, deviceOid, petOid))
+				return tostring(petOid)
+			end
+		end
+	end
+	print("INFO petFind char=" .. charName .. " device=0 pet=0")
+	return "0"
+end
+
+-- group:<char> → INFO group grouped=<bool> size=N
+function FbLabTests:group(charName)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "none" end
+	local grouped = CreatureObject(pPlayer):isGrouped()
+	local size = grouped and CreatureObject(pPlayer):getGroupSize() or 0
+	print(string.format("INFO group char=%s grouped=%s size=%d", charName, tostring(grouped), size))
+	return tostring(size)
+end
+
 -- enclaveCells:<char>[:light|dark] → every cell of the enclave and whether it admits the character (the walk-in rule the
 -- server checks at the door and tells the client); INFO enclaveCell lines and INFO enclaveCells building=… cells=N open=K
 function FbLabTests:enclaveCells(charName, side)

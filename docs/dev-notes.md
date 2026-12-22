@@ -1132,6 +1132,7 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   `setPvpStatusBitmask(0)`, AI off, `setOptionBit(CONVERSABLE)` — the conversation template is on the mobile from
   the start, the bit decides whether it talks. The stock Knight unlock (`JediTrials:unlockJediKnight`) sets the
   Jedi state 4/8 and the Knight title but also forces faction overt; ours leaves faction alone.
+
 ## 2026-10-22 (alice) — rebased on the Phase 4b merges, two pilot lessons
 
 - `origin/unstable` took three Phase 4b lanes (master, sith, ranks) while `feature/alice` waited for its gate; the merge
@@ -1726,3 +1727,13 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   the proof is the `Galaxy[0]: … address:` line in the bot's own log (`$BOTLOG`), which is why `lan-login` reads that.
 - The bench's log is not `$REPO/MMOCoreORB/bin/screenlog.0` from a worktree scenario (the server runs from the bench
   checkout); read bot-side evidence or go through `tools/swg logs`.
+
+## 2026-11-04 — /invite on a pet (feature/petgroup)
+
+- Grouping with a droid never worked from `/invite` although every piece existed: `InviteCommand` returns GENERALERROR for a
+  non-player target *before* `GroupManager::inviteToGroup`, which has a full own-pet path (and `PetGroupCommand`, the pet's
+  spoken "group" word, reaches it). The command now lets an owner's own pet through (the manager's helper is private, so the
+  ownership test — `isPet()` and `getCreatureLinkID() == inviter` — is inline). The group bonus needs nothing: `group != nullptr`.
+- **A logout stores the pets**, and a stored pet keeps its object but loses its owner link (`link=0`): the first scenario
+  called the pet in one bot session and invited in the next, and the invite refused an ownerless pet. Pet scenarios run on a
+  seat (one login). `/invite` sends no CommandQueueRemove the bot can read; the lab's `group:<char>` is the verdict.
