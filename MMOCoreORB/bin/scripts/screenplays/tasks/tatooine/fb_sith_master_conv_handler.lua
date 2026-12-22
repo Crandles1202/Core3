@@ -7,6 +7,7 @@ function fbSithMasterConvoHandler:getInitialScreen(pPlayer, pNpc, pConvTemplate)
 	local convoTemplate = LuaConversationTemplate(pConvTemplate)
 	if FbSithMaster == nil then return convoTemplate:getScreen("stranger") end
 	local id = FbSithMaster:screenFor(pPlayer)
+	if FbCalling ~= nil and id ~= "otherdoor" then FbCalling:hint(pPlayer, pNpc, "dark") end   -- a vague word about the caves
 	if id == "otherdoor" then FbSithMaster:turnAway(pPlayer) end
 	return convoTemplate:getScreen(id)
 end
