@@ -1562,6 +1562,29 @@ function FbLabTests:petStore(charName, deviceOid)
 	return "true"
 end
 
+-- petFind:<char>:<text> → the datapad control device whose pet's template contains <text> (a droid made from its deed);
+-- INFO petFind device=<oid> pet=<oid>
+function FbLabTests:petFind(charName, text)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "none" end
+	local pDatapad = SceneObject(pPlayer):getSlottedObject("datapad")
+	if pDatapad == nil then return "none" end
+	for i = 0, SceneObject(pDatapad):getContainerObjectsSize() - 1 do
+		local pDevice = SceneObject(pDatapad):getContainerObject(i)
+		local deviceOid = pDevice and SceneObject(pDevice):getObjectID() or 0
+		if pDevice ~= nil and SceneObject(pDevice):getTemplateObjectPath():find("pet", 1, true) then
+			local pPet = getControlledObject(pDevice)
+			if pPet ~= nil and SceneObject(pPet):getTemplateObjectPath():find(text, 1, true) then
+				local petOid = SceneObject(pPet):getObjectID()
+				print(string.format("INFO petFind char=%s device=%d pet=%d", charName, deviceOid, petOid))
+				return tostring(petOid)
+			end
+		end
+	end
+	print("INFO petFind char=" .. charName .. " device=0 pet=0")
+	return "0"
+end
+
 -- group:<char> → INFO group grouped=<bool> size=N
 function FbLabTests:group(charName)
 	local pPlayer = loadedPlayer(charName)
