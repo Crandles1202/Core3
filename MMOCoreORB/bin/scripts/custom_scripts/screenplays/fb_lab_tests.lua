@@ -3508,6 +3508,19 @@ function FbLabTests:equip(charName, oid)
 	return tostring(ok)
 end
 
+-- stash:<char>:<itemOid>:<containerOid|bank> → move an item into a container the character has (the Field Stimpack
+-- check: a backpack works, the bank does not)
+function FbLabTests:stash(charName, oid, dest)
+	local pPlayer = onlinePlayer(charName)
+	if pPlayer == nil then print("ERROR stash: " .. tostring(charName) .. " is offline"); return "offline" end
+	local pItem = getSceneObject(tonumber(oid))
+	local pDest = dest == "bank" and SceneObject(pPlayer):getSlottedObject("bank") or getSceneObject(tonumber(dest))
+	if pItem == nil or pDest == nil then print("ERROR stash: no item or container"); return "none" end
+	local ok = SceneObject(pDest):transferObject(pItem, -1, true)
+	print(string.format("INFO stash oid=%s dest=%s moved=%s", tostring(oid), tostring(dest), tostring(ok)))
+	return tostring(ok)
+end
+
 -- unequip:<char> → the weapon in hand goes back to the inventory (bare hands: the default unarmed weapon). The level
 -- scenario awards a box bare-handed so the stored level is computed from the unarmed line.
 function FbLabTests:unequip(charName)

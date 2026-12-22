@@ -27,8 +27,15 @@ bot_bg --wait 240
 wait_online || die "$CHAR never came online"
 lab "attunementSit:$CHAR:stand" >/dev/null
 sleep 4
+# The cave's own people (crystal hunters, crypt crawlers, dark side wielders) chase the sitting lab character from room
+# to room and have killed it, or the shadows, mid-check. They are not what is tested: take them out (back at a restart).
+CAVE_MOBS=$(lab "objectsNear:dantooine:-6319:7547:260" 25 | grep -a 'building=8535482' | grep -aE 'crystal_hunter|crypt_crawler|wielder_of_the_dark' | sed -n 's/.*INFO object oid=\([0-9]*\) .*/\1/p' | sort -u)
+for o in $CAVE_MOBS; do lab "destroyObject:$o" >/dev/null; done
+say "INFO cleared $(wc -w <<<"$CAVE_MOBS") stock cave creatures"
 lab "attunementReset:$CHAR" >/dev/null
 lab "callingReset:$CHAR" >/dev/null
+# (the server refuses to surrender Jedi titles once the Force state is set: checks A need a character that is not yet a
+# Padawan, which the gate's character is at this point of the alphabet)
 for s in rank_03 rank_02 rank_01 novice; do lab "skillDrop:$CHAR:force_title_jedi_$s" >/dev/null; done
 
 # --- A: a non-Jedi hears nothing; an Initiate hears silence -----------------------------------------------------------
