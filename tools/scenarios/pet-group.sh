@@ -104,8 +104,13 @@ check_eq "hunter_sent" "$RC" 0 "after ${SENT_AFTER}s"
 sleep 6
 H1=$(hunter)
 check_eq "still_grouped_at_the_duel" "$(lab_kv "group:$CHAR" grouped)" "true"
+# the hunter shoots a fresh lab character down in seconds, and a kill while down does not count either way: back on its
+# feet first, so the only thing that differs between the two kills is the group (the game's own words say which rule spoke)
+standing() { lab "revive:$CHAR" >/dev/null; lab "where:$CHAR" | grep -q 'incap=false dead=false' && echo 1 || echo 0; }
+check_eq "standing_for_the_first_kill" "$(standing)" "1"
 lab "killNpc:$CHAR:$H1" >/dev/null
 sleep 4
+check "told_why_it_did_not_count" "$("$SEAT" log "$NAME" 200 | grep -aq 'fb_force:trial_duel_grouped' && echo 1 || echo 0)" "trial_duel_grouped on the client"
 T=$(lab "trials:$CHAR")
 check "duel_with_the_droid_grouped_does_not_count" "$(grep -q 'count=7' <<<"$T" && grep -q 'current=duel' <<<"$T" && echo 1 || echo 0)" "$T"
 lab "petStore:$CHAR:$DEVICE" >/dev/null; DEVICE=""
@@ -116,6 +121,7 @@ check_eq "duel_offered_again" "$RC" 0 "a new hunter after ${SENT_AFTER}s"
 sleep 6
 H2=$(hunter)
 check "a_new_hunter_stands" "$( [ -n "$H2" ] && [ "$H2" != "$H1" ] && echo 1 || echo 0 )" "first $H1, second ${H2:-none}"
+check_eq "standing_for_the_second_kill" "$(standing)" "1"
 lab "killNpc:$CHAR:$H2" >/dev/null
 sleep 6
 T=$(lab "trials:$CHAR")
