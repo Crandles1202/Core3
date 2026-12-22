@@ -55,10 +55,10 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 - **Test:** `trade-vendors`.
 
 ### Chef
-- `tools/foods_gen.py` writes `fb_food_vendor_catalogue.lua`: nutrition, duration, uses at the template's **max**, filling at **min**. Change the generator, then regenerate; it imports `tools/components_gen.py` and reads the game archives.
+- `tools/foods_gen.py` writes `fb_food_vendor_catalogue.lua`: nutrition, duration, uses and filling `QUALITY` (0.75) of the way from the template's worst to best. Change the generator, then regenerate (`--check` verifies the file); it imports `tools/components_gen.py` and reads the game archives.
 - Applied by `setConsumableValues` (`Consumable.idl` `fbSetValues`). Cantina drinks are stock templates, untouched. Items already bought keep their values.
-- A template without those fields gets 0 nutrition and duration (e.g. Braised Canron, Fire Stew).
-- **Also says "master":** `fb_food_vendor_conv.lua`, window prompts; the scenario greps "master chef". **Test:** `food-vendor` (also prices 500 + 150).
+- Empty templates (no numbers) are not sold. Four are recipe ingredients and are sold bare, labelled: Protato, Soypro, Alcohol, Sweet Cake Mix (`draft_schematic/food/*` asks for them by shared template).
+- **NPC lines:** `fb_food_vendor_conv.lua` and window prompts; the scenario greps "campfire". **Test:** `food-vendor` (also prices).
 
 ### Component depot, schematic broker, parts dealer, loot kits
 - Depot: `tools/components_gen.py` writes its catalogue. Rolled parts and schematic/parts stock come from loot templates, so loot changes change shop goods.

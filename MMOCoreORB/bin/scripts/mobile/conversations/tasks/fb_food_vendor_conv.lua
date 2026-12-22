@@ -7,7 +7,7 @@ fbFoodVendorConvoTemplate = ConvoTemplate:new {
 }
 intro = ConvoScreen:new {
 	id = "intro",
-	customDialogText = "Oola Prenn, and yes, I cooked all of it. Every dish, dessert and drink a chef can make, done the way a master does it, and the cantina's own drinks besides. Nothing from the back room: I do not sell spice.",
+	customDialogText = "Oola Prenn, and yes, I cooked all of it. Good honest food, and the cantina's own drinks. Nothing from the back room: I do not sell spice.",
 	stopConversation = "false",
 	options = {
 		{"What is cooking?", "do_list"},
@@ -25,7 +25,7 @@ do_list = ConvoScreen:new {
 fbFoodVendorConvoTemplate:addScreen(do_list)
 do_explain = ConvoScreen:new {
 	id = "do_explain",
-	customDialogText = "As good as the recipe allows: the full effect, the longest duration, the most helpings, and as light on the stomach as the dish can be made. A master chef with the best ingredients would match it, and nobody beats it. The cantina drinks are what the bartender pours, no more.",
+	customDialogText = "Better than anything you'll burn over a campfire. A chef who gives their life to it would put me to shame. Don't tell them I said so.",
 	stopConversation = "false",
 	options = {
 		{"What is cooking?", "do_list"},
