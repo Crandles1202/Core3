@@ -103,6 +103,10 @@ public:
 	ResourceSpawn* createResourceSpawn(const String& type, const Vector<String>& excludes, const String& zonerestriction = "");
 	ResourceSpawn* createResourceSpawn(const Vector<String>& includes, const Vector<String>& excludes = 0, const String& zonerestriction = "");
 
+	// Final Boss: a vendor's own stock of a type: each stat `percent` of the way from the type's lowest to its highest,
+	// already out of shift and on no planet (never surveyed or harvested)
+	ResourceSpawn* createStockResourceSpawn(const String& type, int percent);
+
 	void despawn(ResourceSpawn* spawn);
 
 	ResourceSpawn* manualCreateResourceSpawn(CreatureObject* player, const UnicodeString& args);
