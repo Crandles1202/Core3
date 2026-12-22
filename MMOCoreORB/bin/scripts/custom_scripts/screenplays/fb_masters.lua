@@ -26,6 +26,12 @@
 
 local SITTING = 8   -- CreaturePosture::SITTING (see fb_attunement)
 
+local function waypointTo(pPlayer, planet, x, y, label)
+	local pGhost = CreatureObject(pPlayer):getPlayerObject()
+	if pGhost == nil then return end
+	PlayerObject(pGhost):addWaypoint(planet, label, "", x, getTerrainHeightAt(planet, x, y), y, 1, true, true, 0)
+end
+
 FbMasterBase = {}
 FbMasterBase.__index = FbMasterBase
 function FbMasterBase:new(o) o = o or {}; setmetatable(o, self); return o end
