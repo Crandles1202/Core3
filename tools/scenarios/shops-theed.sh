@@ -43,8 +43,7 @@ for p in health action mind; do lab "heal:$CHAR:$p:100000" >/dev/null; done
 lab "inflict:$CHAR:health:400" >/dev/null
 H0=$(ham health)
 wait "$BOT_PID"
-bot --wait 2 --command healdamage --wait 2
-check_eq "healdamage_accepted" "$(bot_action_status command)" "ok"
+bot --wait 2 --radial "$(lab_kv "findItem:$CHAR:fb_stimpack_field" oid)" 20 --wait 2
 check "heal_message" "$(grep -aq 'You heal' "$BOTLOG" && echo 1 || echo 0)"
 check_ge "health_healed" "$(( $(ham health) - H0 ))" 80 "health $H0 -> $(ham health)"
 

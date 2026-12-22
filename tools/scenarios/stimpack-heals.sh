@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# /healdamage with the starter stimpack (the Field Stimpack, no medical training) heals health, action AND mind (Phase 1.9; stock Core3
+# The item's Use (radial 20) with the starter stimpack (the Field Stimpack, no medical training) heals health, action AND mind (Phase 1.9; stock Core3
 # stimpacks leave mind alone). Regen moves every pool while the bot is logged in, so a control
 # round with no command measures regen first, and the stimpack's share is delta - regen.
 # Each round: staging session (bot online, oracle hurts the character) -> command session.
@@ -41,10 +41,10 @@ say "INFO regen during a 4 s session: health +$RH action +$RA mind +$RM"
 
 # --- stimpack round: use it via the real command path ----------------------------------------
 stage stimpack
-bot --wait 2 --command healdamage --wait 2
+PACK=$(lab_kv "findItem:$CHAR:fb_stimpack_field" oid)
+bot --wait 2 --radial "$PACK" 20 --wait 2
 RC=$?
 check_eq "client_exit_0" "$RC" "0"
-check_eq "healdamage_accepted" "$(bot_action_status command)" "ok" "command status: $(bot_action_status command)"
 [ "$RC" = 0 ] || bot_errors
 
 # --- observe --------------------------------------------------------------------------------
@@ -56,5 +56,10 @@ check_ge "mind_healed_beyond_regen"   "$((DM - RM))" "$MIN_HEAL" "mind +$DM, reg
 # HealDamageCommand::sendHealMessage: "You heal <target> for N health, M action, and K mind."
 check "heal_message_mentions_mind" "$(grep -aqE '[0-9]+ mind' "$BOTLOG" && echo 1 || echo 0)" \
 	"$(grep -a 'You heal' "$BOTLOG" | tail -1 | sed 's/.*> //')"
+
+# typing /healdamage stays a medic ability: only the item's Use is open to everyone
+bot --wait 2 --command healdamage --wait 2
+check "typed_command_still_medic_only" "$([ "$(bot_action_status command)" != ok ] && echo 1 || echo 0)" \
+	"command status: $(bot_action_status command)"
 
 finish

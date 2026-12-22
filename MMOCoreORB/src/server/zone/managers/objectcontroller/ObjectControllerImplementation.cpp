@@ -11,6 +11,36 @@
 #include "server/zone/managers/skill/SkillModManager.h"
 #include "server/zone/objects/creature/CreatureObject.h"
 #include "server/zone/objects/player/PlayerObject.h"
+#include "server/zone/objects/tangible/pharmaceutical/StimPack.h"
+
+// Final Boss: healdamage is a medic ability. The one exception is a Field Stimpack out of the user's own inventory,
+// named in the arguments (the item's Use), on the user. Typed /healdamage and every other medicine stay medic-only.
+static bool fbUsesFieldStimPack(CreatureObject* creature, const QueueCommand* command, uint64 targetID, const UnicodeString& arguments) {
+	if (command->getQueueCommandName() != "healdamage" || (targetID != 0 && targetID != creature->getObjectID()))
+		return false;
+
+	SceneObject* inventory = creature->getSlottedObject("inventory");
+
+	if (inventory == nullptr || arguments.isEmpty())
+		return false;
+
+	uint64 itemID = 0;
+
+	try {
+		itemID = UnsignedLong::valueOf(arguments.toString());
+	} catch (const Exception& e) {
+		return false;
+	}
+
+	ManagedReference<SceneObject*> item = inventory->getContainerObject(itemID);
+
+	if (item == nullptr || !item->isPharmaceuticalObject())
+		return false;
+
+	PharmaceuticalObject* pharma = cast<PharmaceuticalObject*>(item.get());
+
+	return pharma->isStimPack() && cast<StimPack*>(pharma)->isFieldStimPack();
+}
 
 void ObjectControllerImplementation::loadCommands() {
 	configManager = new CommandConfigManager(server);
@@ -91,7 +121,7 @@ float ObjectControllerImplementation::activateCommand(CreatureObject* object, un
 		if (object->isPlayerCreature()) {
 			Reference<PlayerObject*> playerObject =  object->getSlottedObject("ghost").castTo<PlayerObject*>();
 
-			if (!playerObject->hasAbility(characterAbility)) {
+			if (!playerObject->hasAbility(characterAbility) && !fbUsesFieldStimPack(object, queueCommand, targetID, arguments)) {
 				object->clearQueueAction(actionCount, 0, 2);
 
 				return 0.f;
