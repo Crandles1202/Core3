@@ -38,6 +38,10 @@ db_name() {
 CHAR=${SWG_BOT_CHAR:-$(mysql -N "$(db_name)" -e "SELECT c.firstname FROM characters c JOIN accounts a ON a.account_id = c.account_id WHERE a.username = '$BOT_USER' AND c.firstname LIKE 'Lab%' ORDER BY c.character_oid DESC LIMIT 1" 2>/dev/null)}
 
 _pass=0; _fail=0
+# A Lua error inside a handler does not fail any check by itself (the state writes before it have already happened), so
+# finish() also reads the console log lines written while the scenario ran.
+SERVER_LOG="$BIN/screenlog.0"
+_log_start=$(wc -l 2>/dev/null <"$SERVER_LOG" || echo 0)
 
 say()  { printf '%s\n' "$*"; }
 die()  { printf 'FAIL %s — %s\n' "$SCENARIO.aborted" "$*"; _fail=$((_fail + 1)); finish; }   # an abort is a failure, or a gate passes it
@@ -58,7 +62,17 @@ check_gt() { check "$1" "$( [ "${2:-0}" -gt "${3:-0}" ] && echo 1 || echo 0 )" "
 check_ge() { check "$1" "$( [ "${2:-0}" -ge "${3:-0}" ] && echo 1 || echo 0 )" "${4:-$2 >= $3}"; }
 check_eq() { check "$1" "$( [ "${2:-}" = "${3:-}" ] && echo 1 || echo 0 )" "${4:-$2 == $3}"; }
 
+# new_lua_errors → the "[LuaFunction] ERROR" lines the console got since the scenario started
+new_lua_errors() {
+	[ -r "$SERVER_LOG" ] || return 0
+	local from=$_log_start
+	[ "$(wc -l <"$SERVER_LOG")" -ge "$from" ] || from=0   # rotated: the server restarted under us
+	tail -n +"$((from + 1))" "$SERVER_LOG" | grep -a 'LuaFunction\] ERROR'
+}
+
 finish() {
+	local errs; errs=$(new_lua_errors)
+	[ -z "$errs" ] || check "no_lua_errors" 0 "$(wc -l <<<"$errs") new: $(head -n3 <<<"$errs" | cut -c1-260 | tr '\n' ' ')"
 	say "INFO summary: $SCENARIO $_pass passed, $_fail failed"
 	[ "$_fail" = 0 ] && exit 0 || exit 1
 }

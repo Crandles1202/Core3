@@ -28,6 +28,19 @@ check_eq "dark_padawan_screen" "$(lab "sithMaster:$CHAR" | sed -n 's/.*screen=\(
 lab "gotoNpc:$CHAR:fb_sith_master" >/dev/null
 sleep 6
 wait "$BOT_PID"
+# the wrong side at her door, for real: turned away, with a waypoint to the Light Enclave (talked to twice)
+lab "attunementFlag:$CHAR:alignment:light" >/dev/null
+lab "takeWaypoints:$CHAR:yavin4:-5575:4910" >/dev/null
+bot_bg --wait 14 --converse "$MASTER" --wait 3 --converse "$MASTER" --wait 3
+wait_online || die "$CHAR never came back online"
+lab "gotoNpc:$CHAR:fb_sith_master" >/dev/null
+wait "$BOT_PID"
+check_eq "wrong_side_screen_arrives" "$(bot_action_count converse ok)" "2" "$(grep -a 'Converse' "$BOTLOG" | cut -c1-120 | tr '\n' ' ' | cut -c1-300)"
+W=$(lab "takeWaypoints:$CHAR:yavin4:-5575:4910" | head -n1); N=$(sed -n 's/.*count=\([0-9]*\).*/\1/p' <<<"$W")
+check_ge "wrong_side_waypoint_to_light_enclave" "${N:-0}" 1 "$W"
+say "INFO wrong side talked to twice: ${N:-0} waypoint(s) at the Light Enclave"
+lab "attunementFlag:$CHAR:alignment:dark" >/dev/null
+
 # the talking session: in beside her, then the offer accepted and the first task given
 bot_bg --wait 14 --converse "$MASTER" --options 0 --wait 3 --converse "$MASTER" --options 0 --wait 3
 wait_online || die "$CHAR never came back online"
