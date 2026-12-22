@@ -255,7 +255,9 @@ end
 
 -- ---------------------------------------------------------------- checks
 
-function FbLabTests.checkStarterGear(charName)
+function FbLabTests.checkStarterGear(who)
+	-- "<name>" or, from the test bot, "<name>/create" or "<name>/reuse"
+	local charName, mode = tostring(who or ""):match("^([^/]*)/?(.*)$")
 	local env, err = loadIsolated("scripts/managers/player_creation_manager.lua")
 	if env == nil then
 		check("starter_gear.config_loads", false, err)
@@ -277,6 +279,13 @@ function FbLabTests.checkStarterGear(charName)
 
 	if charName == nil or charName == "" then
 		skip("starter_gear.in_new_inventory", "no character name given (runAll:<firstName>)")
+		return
+	end
+
+	-- a character the test bot reuses was made by an earlier run, maybe by another branch's starter list, and may have used or
+	-- sold what it got: only a character created in this run says anything about today's list
+	if mode == "reuse" then
+		skip("starter_gear.in_new_inventory", charName .. " was created by an earlier run (checked when the test bot creates one)")
 		return
 	end
 
