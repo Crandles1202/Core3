@@ -72,12 +72,15 @@ function FbFoodVendor:showList(pPlayer, pNpc)
 	pSui.sendTo(pPlayer)
 end
 
-local function rowText(it)
+-- effectType (Consumable.idl) whose duration is a time in seconds: attribute, duration and skill buffs. The rest count
+-- charges there (delayed buffs), a strength or nothing (instant and healing foods), so their rows show only the uses.
+FbFoodVendor.timedEffects = { [1] = true, [2] = true, [4] = true }
+
+function FbFoodVendor:rowText(it)
 	if it.nutrition == nil then return "[" .. it.price .. " cr] " .. it.name end
 	local text = string.format("[%d cr] %s — %d uses", it.price, it.name, it.quantity)
-	if it.duration >= 60 then return text .. ", " .. math.floor(it.duration / 60 + 0.5) .. " min" end
-	if it.duration > 0 then return text .. ", " .. it.duration .. " s" end
-	return text
+	if not self.timedEffects[it.effect] then return text end
+	return text .. ", " .. math.floor(it.duration / 60 + 0.5) .. " min"
 end
 
 function FbFoodVendor:onShelfPicked(pPlayer, pSui, eventIndex, args)
@@ -91,7 +94,7 @@ function FbFoodVendor:onShelfPicked(pPlayer, pSui, eventIndex, args)
 	pInner.setTitle(shelf.name)
 	pInner.setPrompt(shelf.name == "Cantina drinks" and "As the bartender pours them." or "Cooked this morning. Cash only.")
 	for _, it in ipairs(shelf.items) do
-		pInner.add(rowText(it), "")
+		pInner.add(self:rowText(it), "")
 	end
 	pInner.sendTo(pPlayer)
 end

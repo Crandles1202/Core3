@@ -55,7 +55,7 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 - **Test:** `trade-vendors`.
 
 ### Chef
-- `tools/foods_gen.py` writes `fb_food_vendor_catalogue.lua`: nutrition, duration, uses and filling `QUALITY` (0.75) of the way from the template's worst to best. Change the generator, then regenerate (`--check` verifies the file); it imports `tools/components_gen.py` and reads the game archives.
+- `tools/foods_gen.py` writes `fb_food_vendor_catalogue.lua`: nutrition, duration, uses and filling `QUALITY` (0.75) of the way from the template's worst to best. `duration` is seconds only for `effect` 1, 2, 4 (else charges, a percentage or nothing: `rowText` hides it). Change the generator, then regenerate (`--check` verifies the file and runs `rowText` on every row); it imports `tools/components_gen.py` and reads the game archives.
 - Applied by `setConsumableValues` (`Consumable.idl` `fbSetValues`). Cantina drinks are stock templates, untouched. Items already bought keep their values.
 - Empty templates (no numbers) are not sold. Four are recipe ingredients and are sold bare, labelled: Protato, Soypro, Alcohol, Sweet Cake Mix (`draft_schematic/food/*` asks for them by shared template).
 - **NPC lines:** `fb_food_vendor_conv.lua` and window prompts; the scenario greps "campfire". **Test:** `food-vendor` (also prices).

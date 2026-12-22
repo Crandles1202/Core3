@@ -13,7 +13,7 @@ Edit this generator, not the Lua it writes.
   tools/foods_gen.py --list
   tools/foods_gen.py --check    # no write: the committed file is current, the numbers and the ingredients hold
 """
-import glob, importlib.machinery, os, re, sys
+import glob, importlib.machinery, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "MMOCoreORB", "bin", "scripts")
@@ -22,6 +22,11 @@ CG = importlib.machinery.SourceFileLoader("components_gen", os.path.join(HERE, "
 KINDS = [("dish", "Dishes", 500), ("dessert", "Desserts", 400), ("drink", "Drinks", 300)]
 CANTINA_PRICE = 150
 QUALITY = 0.75   # how good: 0 = the worst a chef can turn out, 1 = a master's best
+# effectType (Consumable.idl) says what a template's "flavor" band means. Only these are a time in seconds (attribute,
+# duration and skill buffs); in a delayed buff (3) it is a count of charges, in an instant food (0) a strength (burst run's
+# cooldown cut, in percent) or nothing, in a healing food (6) nothing. QUALITY applies to all of them: more is better.
+TIMED = (1, 2, 4)
+VENDOR = os.path.join(os.path.dirname(OUT), "fb_food_vendor.lua")
 INGREDIENTS = ("dish_protato", "dish_soypro", "drink_alcohol", "dessert_sweet_cake_mix")
 
 def good(worst, best):
@@ -55,7 +60,8 @@ def rows():
                 return min(lo, hi), max(lo, hi)
             light, heavy = band("filling", 10)
             row.update(nutrition=good(*band("nutrition", 0)), duration=good(*band("flavor", 0)),
-                quantity=max(1, good(*band("quantity", 1))), filling=good(heavy, light), species=species)
+                quantity=max(1, good(*band("quantity", 1))), filling=good(heavy, light), effect=int(num(body, "effectType", 0)),
+                species=species)
             out.setdefault(shelf, []).append(row)
     for f in sorted(glob.glob(os.path.join(ROOT, "object", "tangible", "food", "bartender_drinks", "*.lua"))):
         body = open(f).read()
@@ -86,8 +92,8 @@ def render(shelves):
         lines.append("\t{ name = %s, items = {" % lua_str(shelf))
         for it in items:
             if "nutrition" in it:
-                lines.append("\t\t{ name = %s, template = %s, price = %d, nutrition = %d, duration = %d, quantity = %d, filling = %d, species = %s }," % (
-                    lua_str(it["name"]), lua_str(it["template"]), it["price"], it["nutrition"], it["duration"], it["quantity"], it["filling"], lua_str(it["species"])))
+                lines.append("\t\t{ name = %s, template = %s, price = %d, nutrition = %d, duration = %d, quantity = %d, filling = %d, effect = %d, species = %s }," % (
+                    lua_str(it["name"]), lua_str(it["template"]), it["price"], it["nutrition"], it["duration"], it["quantity"], it["filling"], it["effect"], lua_str(it["species"])))
             else:
                 lines.append("\t\t{ name = %s, template = %s, price = %d }," % (lua_str(it["name"]), lua_str(it["template"]), it["price"]))
         lines.append("\t} },")
@@ -117,6 +123,32 @@ def check(shelves):
         pets = 'speciesRestriction = "pets"' in open(f).read()   # pet food is not her trade (Pastebread)
         if stem not in sold and not pets and "/shared_%s.iff" % stem in recipes:
             bad.append("%s is left off the shelves but a recipe asks for it" % stem)
+    return bad + check_rows_text(shelves)
+
+def check_rows_text(shelves):
+    """the window's own rowText, run on every crafted row: a time on timed foods and on nothing else"""
+    lua = ("ScreenPlay = { new = function(_, t) return t end }\n"
+           "dofile(arg[1]) dofile(arg[2])\n"
+           "for _, s in ipairs(FbFoodVendorCatalogue) do for _, it in ipairs(s.items) do\n"
+           "  if it.nutrition then print(it.template .. '\\t' .. FbFoodVendor:rowText(it)) end\n"
+           "end end\n")
+    run = subprocess.run(["lua5.3", "-", OUT, VENDOR], input=lua, capture_output=True, text=True)
+    if run.returncode:
+        return ["rowText did not run: " + run.stderr.strip()]
+    text = dict(line.split("\t", 1) for line in run.stdout.splitlines())
+    bad = []
+    for _, items in shelves:
+        for it in items:
+            if "nutrition" not in it:
+                continue
+            row, timed = text.get(it["template"], ""), it["effect"] in TIMED
+            want = "%s \u2014 %d uses" % (it["name"], it["quantity"])
+            if timed:
+                want += ", %d min" % ((it["duration"] + 30) // 60)
+                if it["duration"] < 60:
+                    bad.append("%s is timed but lasts under a minute" % it["name"])
+            if not row.endswith(want):
+                bad.append("row reads %r, wanted ...%r" % (row, want))
     return bad
 
 def main(argv):
