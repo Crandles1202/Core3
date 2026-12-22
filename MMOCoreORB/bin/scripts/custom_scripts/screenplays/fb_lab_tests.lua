@@ -878,6 +878,8 @@ function FbLabTests.checkShopStock()
 	check("shops.starter_armor", got == 19 and #bad == 0, "listed " .. got .. ": " .. table.concat(bad, ", "))
 
 	check("shops.full_list_kept", #FbArmoryDroid:categories(true) > #FbArmoryDroid:categories(false) and #FbArmorDroid:categories(true) > #FbArmorDroid:categories(false), "the full list is not larger than the starter one")
+	check("shops.armorer_test_only", FbImperialArmorer ~= nil and #FbImperialArmorer:spawnList(false) == 0 and #FbImperialArmorer:spawnList(true) > 0,
+		"Major Tarkus must have no spawn without the full stock")
 	check("shops.klee_gone", FbCantinaManager == nil, "FbCantinaManager is still loaded")
 end
 
@@ -1685,6 +1687,14 @@ function FbLabTests:buyResource(charName, what, units)
 end
 
 
+
+-- armorerSpawns:<starter|full> → INFO armorerSpawns mode=… count=N (how many places Major Tarkus stands in that mode)
+function FbLabTests:armorerSpawns(mode)
+	if FbImperialArmorer == nil then print("ERROR FbImperialArmorer not loaded"); return "none" end
+	local n = #FbImperialArmorer:spawnList(mode == "full")
+	print("INFO armorerSpawns mode=" .. (mode == "full" and "full" or "starter") .. " count=" .. n)
+	return tostring(n)
+end
 
 -- buyDroid:<char>:<armory|armor>:<starter|full>:<category>:<row> → the SUI purchase path with the row the window would send
 function FbLabTests:buyDroid(charName, droidName, mode, catIdx, row)

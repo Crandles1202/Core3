@@ -29,7 +29,7 @@ borrowing with a lock; this file carries the intent.
 | claude | `feature/jedixp` | Jedi experience x5 (own rate beside crafting) | coding | — | 2026-11-03 |
 | claude | `feature/buffs` | the medical droid's buffs refresh on a second visit and last eight hours | coding | — | 2026-11-03 |
 | sysmap | `feature/sysmap` | docs/System-Map.md: how the systems connect (docs only) | ready to merge | — | 2026-12-21 |
-| claude | `feature/shops` | FB-72 / FB-44 sell starter gear unless the server's config says full stock; Klee removed (on `feature/startmoney`) | ready for QA | — | 2026-12-21 |
+| claude | `feature/shops` | FB-72 / FB-44 sell starter gear unless the server's config says full stock; Imperial Armorer on full-stock servers only; Klee removed (on `feature/startmoney`) | ready for QA | — | 2026-12-21 |
 | _(add a row with `swg agent new <name>`)_ | | | | | |
 
 Status words: `planning`, `coding`, `testing` (holds the bench), `gate` (running `swg test all`), `ready to merge`,

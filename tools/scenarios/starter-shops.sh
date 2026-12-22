@@ -2,8 +2,9 @@
 # FB-72 / FB-44 stock: a server without Core3.FullShopStock sells starter gear only; the test servers sell everything.
 # The setting is read at run time, so both lists are driven here by the lab (buyDroid walks the same purchase path as the
 # window, with the row the window would send). Not covered: the window itself in starter mode (needs a server with the
-# setting off). Also: the old food seller Klee is gone.
-# covers: fb_armory_droid fb_armor_droid fb_cantina_manager fb_cantina_dancer DirectorManager
+# setting off). Also: Major Tarkus (Imperial Armorer) stands only on a full-stock server and nothing points players to him;
+# the old food seller Klee is gone.
+# covers: fb_armory_droid fb_armor_droid fb_imperial_armorer fb_cantina_manager fb_cantina_dancer DirectorManager
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 W=$(lab "shopStock:armory:starter" 20)
@@ -16,6 +17,10 @@ check_eq "starter_armor_only_padded_and_bone" "$(grep '^INFO shopItem' <<<"$A" |
 F=$(lab "shopStock:armory:full" 30)
 check_ge "full_list_keeps_lightsabers" "$(grep -c 'lightsaber' <<<"$F")" 16
 
+check_eq "armorer_nowhere_without_full_stock" "$(lab_kv "armorerSpawns:starter" count)" "0"
+check_eq "armorer_on_the_test_server" "$(lab "npc:fb_imperial_armorer" | grep -c '^INFO npc ')" "1"
+# nobody sends players to him: no line outside his own files names him (the lab's own files aside)
+check_eq "nothing_points_to_the_armorer" "$(grep -rliE 'tarkus|imperial armorer' "$REPO/MMOCoreORB/bin/scripts/screenplays" "$REPO/MMOCoreORB/bin/scripts/mobile/conversations" "$REPO/MMOCoreORB/bin/scripts/custom_scripts" "$REPO/tre-src" | grep -vc 'fb_imperial_armorer\|fb_lab_')" "0"
 check_eq "klee_not_spawned" "$(lab "npc:fb_cantina_manager" | grep -c '^INFO npc ')" "0"
 
 bot_bg --wait 25
