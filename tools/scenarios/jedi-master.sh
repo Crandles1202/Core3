@@ -37,14 +37,22 @@ wait "$BOT_PID"
 # Dark Enclave. Talked to twice, to see whether a second talk adds a second waypoint.
 lab "attunementFlag:$CHAR:alignment:dark" >/dev/null
 lab "takeWaypoints:$CHAR:yavin4:5068:310" >/dev/null
-bot_bg --wait 14 --converse "$MASTER" --wait 3 --converse "$MASTER" --wait 3
-wait_online || die "$CHAR never came back online"
-lab "gotoNpc:$CHAR:fb_jedi_master" >/dev/null
-wait "$BOT_PID"
+talk_twice() {
+	bot_bg --wait 14 --converse "$MASTER" --wait 3 --converse "$MASTER" --wait 3
+	wait_online || die "$CHAR never came back online"
+	lab "gotoNpc:$CHAR:fb_jedi_master" >/dev/null
+	wait "$BOT_PID"
+}
+talk_twice
 check_eq "wrong_side_screen_arrives" "$(bot_action_count converse ok)" "2" "$(grep -a 'Converse' "$BOTLOG" | cut -c1-120 | tr '\n' ' ' | cut -c1-300)"
 W=$(lab "takeWaypoints:$CHAR:yavin4:5068:310" | head -n1); N=$(sed -n 's/.*count=\([0-9]*\).*/\1/p' <<<"$W")
-check_ge "wrong_side_waypoint_to_dark_enclave" "${N:-0}" 1 "$W"
-say "INFO wrong side talked to twice: ${N:-0} waypoint(s) at the Dark Enclave"
+check_eq "wrong_side_waypoint_to_dark_enclave" "${N:-0}" "1" "$W"
+# the player's own marker on that entrance, set before the Master's: it stays, and hers is still only one
+lab "plantWaypoint:$CHAR:yavin4:5068:310:MyOwnMark" >/dev/null
+talk_twice
+W=$(lab "takeWaypoints:$CHAR:yavin4:5068:310" | head -n1); NAMES=$(sed -n 's/.*names=//p' <<<"$W")
+check_eq "own_marker_survives" "$(tr '|' '\n' <<<"$NAMES" | grep -cx 'MyOwnMark')" "1" "$W"
+check_eq "one_master_marker_beside_own" "$(tr '|' '\n' <<<"$NAMES" | grep -cx 'The Dark Enclave')" "1" "$W"
 lab "attunementFlag:$CHAR:alignment:light" >/dev/null
 
 # the talking session: in beside her, then the offer accepted and the first task given

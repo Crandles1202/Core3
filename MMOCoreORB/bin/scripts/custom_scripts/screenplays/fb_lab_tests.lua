@@ -2490,6 +2490,17 @@ function FbLabTests:waypointTo(charName, filter)
 	return "ok"
 end
 
+-- plantWaypoint:<char>:<planet>:<x>:<y>:<name> → a marker of the player's own on a spot (name without spaces)
+function FbLabTests:plantWaypoint(charName, planet, x, y, name)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "offline" end
+	local pGhost = CreatureObject(pPlayer):getPlayerObject()
+	if pGhost == nil then print("ERROR no player object"); return "none" end
+	local wp = PlayerObject(pGhost):addWaypoint(planet, name, "", tonumber(x), getTerrainHeightAt(planet, tonumber(x), tonumber(y)), tonumber(y), 2, true, true, 0)
+	print(string.format("INFO plantWaypoint char=%s waypoint=%s name=%s", charName, tostring(wp), name))
+	return "ok"
+end
+
 -- takeWaypoints:<char>:<planet>:<x>:<y> → remove every datapad waypoint standing exactly there and say how many there
 -- were: a scenario clears the spot first (the lab character is reused), then counts what the content under test added
 function FbLabTests:takeWaypoints(charName, planet, x, y)
