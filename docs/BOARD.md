@@ -37,6 +37,7 @@ borrowing with a lock; this file carries the intent.
 | claude | `feature/redcrystal` | the component depot sells no red saber crystal | ready for QA | — | 2026-12-21 |
 | claude | `feature/callcrystal` | the calling crystal (on `redcrystal` + `sysmap`) | committed, untested; for QA | — | 2026-12-21 |
 | guild | `feature/guild` (on `feature/sysmap`) | 2.18 the Crafters' Guild: work orders, standing, members' shelf | built, not run on a server | — | 2026-12-21 |
+| cityshops | `feature/cityshops` (on `feature/chef`) | three small shops near arrival in Theed and in Coronet, cantina gossip; scenarios `shops-theed`, `shops-coronet` not yet run | ready for QA | — | 2026-12-21 |
 | _(add a row with `swg agent new <name>`)_ | | | | | |
 
 Status words: `planning`, `coding`, `testing` (holds the bench), `gate` (running `swg test all`), `ready to merge`,

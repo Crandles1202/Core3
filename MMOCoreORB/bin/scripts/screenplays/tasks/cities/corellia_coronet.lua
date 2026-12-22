@@ -42,6 +42,9 @@ FbCities:add {
 			"If you fly for the Diktat you can afford the good stuff. Rest of us drink this.",
 			"Heard a freighter came in from Tatooine loaded with... spice? Sand? Something.",
 			"Double or nothing. Come on. One more.",
+			"An ex-CorSec man is selling kit in the starport foyer. Still stands like he wants your papers.",
+			"New speeders lined up outside the garage. Try to get one off the street in one piece.",
+			"Old galley cook's set up by the door. Best thing to happen to this room since somebody mopped it.",
 		},
 		newcomer = {
 			"Fresh off a transport? You look it.",

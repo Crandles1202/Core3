@@ -64,6 +64,6 @@ commonStartingItems = { marojMelon, survivalKnife, x31Speeder }
 basicPistol = "object/weapon/ranged/pistol/pistol_cdef.iff"
 basicShirt = "object/tangible/wearables/shirt/shirt_s03.iff"
 basicPants = "object/tangible/wearables/pants/pants_s01.iff"
-basicStimpack = "object/tangible/medicine/stimpack_sm_s1.iff"  -- useCount=10 baked in
+basicStimpack = "object/tangible/medicine/fb_stimpack_field.iff"  -- useCount=10 baked in; usable with no medical training
 
 commonStartingItems = { marojMelon, survivalKnife, x31Speeder, basicPistol, basicShirt, basicPants, basicStimpack }
