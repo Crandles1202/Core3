@@ -849,6 +849,13 @@ function FbLabTests.checkGuild()
 			check("guild.schematic_not_dannik", not fileContains("scripts/screenplays/tasks/tatooine/fb_schematic_broker.lua", "bestine"), it.schematic)
 		end
 	end
+	-- a members' piece is not also on the travelling merchant's cart (nor is the finished painting of the rare one)
+	local theirs, twice = { ["object/tangible/painting/painting_bestine_krayt_skeleton.iff"] = true }, {}
+	for _, it in ipairs(FbGuild.shelf) do if it.template ~= nil then theirs[it.template] = true end end
+	for _, it in ipairs(FbTravelingMerchant ~= nil and FbTravelingMerchant.pool or {}) do
+		if theirs[it.template] then twice[#twice + 1] = it.name end
+	end
+	check("guild.shelf_not_on_the_cart", #twice == 0, table.concat(twice, ", "))
 	check("guild.shelf_sorted_by_rank", sorted, "the shelf window picks rows by position")
 	check("guild.conversation_included", fileContains("scripts/mobile/conversations.lua", "fb_guild_conv.lua"))
 end

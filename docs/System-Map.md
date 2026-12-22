@@ -76,7 +76,7 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 - **Hand-made stamp:** `CraftingSessionImplementation::createPrototype` puts LuaStringData `fbHandMade` = crafter oid on an item made one at a time. Factory runs use `createManufactureSchematic`, so copies have none. Items crafted before the stamp existed never count.
 - **XP:** three-argument `awardExperience` (no multipliers), cut to the cap from `getExperienceCap`; the rest is held and paid on a later visit, and no new order of that XP type is given while anything is held.
 - **State:** screenplay data `FbGuild` (`member`, `standing`, `order` = `id|desk`, `last`, `held_<xpType>`). A renamed catalogue id drops an open order.
-- **Shelf:** stock items plus one taught schematic (`addRewardedSchematic`, Krayt skeleton painting; Dannik Vosa must not sell it).
+- **Shelf:** stock items plus one taught schematic (`addRewardedSchematic`, Krayt skeleton painting; Dannik Vosa must not sell it, and the finished painting stays out of Ozlo's pool). Check the merchant pool, the city shops and loot before adding a shelf piece.
 - **Test:** `guild-orders`, lab `guild`, `guildOffer`, `guildMake` (stands in for crafting), `checkGuild`.
 
 ## Care

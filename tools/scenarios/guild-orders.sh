@@ -8,6 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 kv() { sed -n "s/.*[[:space:]]$2=\([^[:space:]]*\).*/\1/p" <<<"$1" | head -n1; }
 
+check "clerk_never_says_deed" "$(grep -q 'name = "Deed for' "$REPO/MMOCoreORB/bin/scripts/screenplays/tasks/tatooine/fb_guild_catalogue.lua" && echo 0 || echo 1)"
 check "order_list_up_to_date" "$(PYTHONDONTWRITEBYTECODE=1 "$REPO/tools/guild_gen.py" --check >/dev/null 2>&1 && echo 1 || echo 0)"
 for k in mos_eisley theed coronet; do
 	check_ge "clerk_${k}_spawned" "$(lab "npc:fb_guild_clerk_$k" | grep -ac '^INFO npc ')" 1
@@ -70,6 +71,8 @@ lab "cashSet:$CHAR:100000" >/dev/null
 lab "guildStanding:$CHAR:0" >/dev/null
 check_eq "shelf_locked_by_rank" "$(lab_kv "guildBuy:$CHAR:Krayt" result)" "rank"
 check_eq "member_buys_a_tool" "$(lab_kv "guildBuy:$CHAR:Generic" result)" "ok"
+lab "guildStanding:$CHAR:50" >/dev/null
+check_eq "journeyman_buys_a_poster" "$(lab_kv "guildBuy:$CHAR:Turret" result)" "ok"
 lab "guildStanding:$CHAR:500" >/dev/null
 BUY=$(lab_kv "guildBuy:$CHAR:Krayt" result)
 check "master_learns_the_schematic" "$( [ "$BUY" = ok ] || [ "$BUY" = known ] && echo 1 || echo 0 )" "$BUY"
@@ -81,7 +84,7 @@ lab "gotoNpc:$CHAR:$CLERK" >/dev/null
 wait "$BOT_PID"
 bot --wait 2 --converse "$CLERK" --options 3 --wait 1     # option 3 = "Nothing today."
 check_eq "clerk_converse_exit_0" "$?" "0"
-check "clerk_greets_a_member" "$(grep -aqi 'Do one job well' "$BOTLOG" && echo 1 || echo 0)"
+check "clerk_greets_a_member" "$(grep -aqi 'Show us your hands first' "$BOTLOG" && echo 1 || echo 0)"
 
 bot_bg --wait 20
 wait_online || die "$CHAR never came back online"

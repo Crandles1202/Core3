@@ -18,12 +18,12 @@ end
 
 screen("stranger", "This is the Crafters' Guild. People send us their needs, and we send them to someone with good hands. Is that you?",
 	{ { "I'd like to join.", "join" }, { "Just passing.", "bye" } })
-screen("join", "Then your name goes in the book. Nobody trusts a new name much; that is what the work is for. Speak to me again when you want some.", {})
+screen("join", "Then your name goes in the book. Nobody trusts a new name much; that is what the work is for. Speak to me again when you want work.", {})
 screen("not_yet", "Not yet. Learn the artisan's first lessons, then come back and we'll talk.", {})
 screen("bye", "The book stays open.", {})
 
 local greetings = {
-	{ "Back again. Do one job well and we'll find you another.", "a new hand" },
+	{ "Back again. Trade work goes to journeymen. Show us your hands first.", "a new hand" },
 	{ "Journeyman. Your name has been coming up, and kindly.", "Journeyman" },
 	{ "Artisan. Some customers ask for your work by name now.", "Artisan" },
 	{ "Master. It is an honour to have your name in our book.", "Master" },

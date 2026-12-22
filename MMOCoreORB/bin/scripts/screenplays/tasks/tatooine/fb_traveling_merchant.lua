@@ -41,7 +41,6 @@ local W = "object/tangible/wearables/"
 
 -- Cosmetic, low-power, a little unusual. Prices well above crafted equivalents on purpose.
 FbTravelingMerchant.pool = {
-	{ name = "Painting: Krayt Skeleton",      template = P .. "painting_bestine_krayt_skeleton.iff",  price = 2500 },
 	{ name = "Painting: Lucky Despot",        template = P .. "painting_bestine_lucky_despot.iff",    price = 2500 },
 	{ name = "Painting: Stormtrooper",        template = P .. "painting_bw_stormtrooper.iff",         price = 3000 },
 	{ name = "Painting: Dance Party",         template = P .. "painting_dance_party.iff",             price = 2000 },

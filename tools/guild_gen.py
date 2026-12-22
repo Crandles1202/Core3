@@ -154,7 +154,7 @@ def build():
                     if slot in ("1", "2") and unshared(need) not in depot:
                         errors.append("%s: the depot does not sell %s" % (key, unshared(need)))
                 rows.append(dict(id=key.split("/")[-1], line=line, tier=tier, box=granted[iff][0], xpType=xp_type,
-                                 name=d["name"], template=unshared(d["target"]), draft=iff))
+                                 name=d["name"].replace("Deed for: ", ""), template=unshared(d["target"]), draft=iff))
     ids = [r["id"] for r in rows]
     errors += ["%s: picked twice" % i for i in sorted(set(i for i in ids if ids.count(i) > 1))]
     if errors:

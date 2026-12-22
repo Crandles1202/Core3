@@ -49,9 +49,9 @@ FbGuild.shelf = {
 	{ name = "Weapon and Droid Crafting Tool",     price = 1500,  rank = 1, template = "object/tangible/crafting/station/weapon_tool.iff" },
 	{ name = "Clothing and Armor Crafting Tool",   price = 1500,  rank = 1, template = "object/tangible/crafting/station/clothing_tool.iff" },
 	{ name = "Food and Chemical Crafting Tool",    price = 1500,  rank = 1, template = "object/tangible/crafting/station/food_tool.iff" },
-	{ name = "Painting: Armor Blueprint",          price = 2500,  rank = 2, template = "object/tangible/painting/painting_armor_blueprint.iff" },
-	{ name = "Painting: Double Helix",             price = 4000,  rank = 3, template = "object/tangible/painting/painting_double_helix.iff" },
-	{ name = "Painting: Cargo Port",               price = 4000,  rank = 3, template = "object/tangible/painting/painting_cargoport.iff" },
+	{ name = "Poster of Turret Schematic",         price = 2500,  rank = 2, template = "object/tangible/painting/painting_schematic_weapon.iff" },
+	{ name = "Poster of Mouse Droid Schematic",    price = 4000,  rank = 3, template = "object/tangible/painting/painting_schematic_droid.iff" },
+	{ name = "Starmap Painting",                   price = 4000,  rank = 3, template = "object/tangible/painting/painting_starmap.iff" },
 	-- the one rare piece: a decor schematic nobody else sells (Dannik Vosa does not), taught rather than handed over
 	{ name = "Schematic: Krayt Skeleton Painting", price = 25000, rank = 4, schematic = "object/draft_schematic/furniture/bestine/painting_bestine_krayt_skeleton.iff" },
 }
