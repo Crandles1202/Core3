@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# /healdamage with the starter stimpack heals health, action AND mind (Phase 1.9; stock Core3
+# /healdamage with the starter stimpack (the Field Stimpack, no medical training) heals health, action AND mind (Phase 1.9; stock Core3
 # stimpacks leave mind alone). Regen moves every pool while the bot is logged in, so a control
 # round with no command measures regen first, and the stimpack's share is delta - regen.
 # Each round: staging session (bot online, oracle hurts the character) -> command session.
-# covers: fb_stimpack medicine
+# covers: fb_stimpack medicine player_creation_manager
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-STIMPACK="object/tangible/medicine/stimpack_sm_s1.iff"
+STIMPACK="object/tangible/medicine/fb_stimpack_field.iff"
 MIN_HEAL=50          # a 100-effectiveness stimpack heals ~100-150 per pool on a fresh character
 
 # stage <label>: log in, make sure the stimpack is usable, full pools, then hurt the character.
@@ -14,16 +14,12 @@ MIN_HEAL=50          # a 100-effectiveness stimpack heals ~100-150 per pool on a
 stage() {
 	bot_bg --wait 25
 	wait_online || die "$CHAR never came online"
-	if [ "$(lab_kv "findItem:$CHAR:stimpack" oid)" = "" ]; then
+	if [ "$(lab_kv "findItem:$CHAR:fb_stimpack_field" oid)" = "" ]; then
 		lab "give:$CHAR:$STIMPACK" >/dev/null
 	fi
-	# stimpack_sm_s1 needs healing_ability >= 5 (its medicineUse); a fresh non-medic has 0 and
-	# gets "No valid medicine found". Give the character Novice Medic so the command is reachable.
+	# The point of this pack: no medical training. An earlier run may have left the character a Novice Medic.
+	lab "skillDrop:$CHAR:science_medic_novice" >/dev/null
 	HA=$(lab_kv "skillmod:$CHAR:healing_ability" healing_ability)
-	if [ "${HA:-0}" -lt 5 ]; then
-		lab "skill:$CHAR:science_medic_novice" >/dev/null
-		HA=$(lab_kv "skillmod:$CHAR:healing_ability" healing_ability)
-	fi
 	for p in health action mind; do lab "heal:$CHAR:$p:100000" >/dev/null; done
 	lab "inflict:$CHAR:health:400" >/dev/null
 	lab "inflict:$CHAR:action:300" >/dev/null
@@ -36,8 +32,8 @@ deltas() { DH=$(( $(ham health) - H0 )); DA=$(( $(ham action) - A0 )); DM=$(( $(
 
 # --- control round: same session shape, no stimpack -> regen per pool ------------------------
 stage control
-check "has_stimpack" "$( [ -n "$(lab_kv "findItem:$CHAR:stimpack" oid)" ] && echo 1 || echo 0 )"
-check_ge "healing_ability_for_stimpack" "${HA:-0}" 5 "healing_ability=$HA (stimpack_sm_s1 medicineUse=5)"
+check "has_stimpack" "$( [ -n "$(lab_kv "findItem:$CHAR:fb_stimpack_field" oid)" ] && echo 1 || echo 0 )"
+check_eq "no_medical_training" "${HA:-0}" "0" "healing_ability=$HA"
 bot --wait 2 --wait 2
 check_eq "control_client_exit_0" "$?" "0"
 deltas; RH=$DH; RA=$DA; RM=$DM

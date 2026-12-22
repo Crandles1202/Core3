@@ -194,7 +194,7 @@ FbLabTests.starterGear = {
 	"object/weapon/ranged/pistol/pistol_cdef.iff",
 	"object/tangible/wearables/shirt/shirt_s03.iff",
 	"object/tangible/wearables/pants/pants_s01.iff",
-	"object/tangible/medicine/stimpack_sm_s1.iff",
+	"object/tangible/medicine/fb_stimpack_field.iff",
 }
 
 -- Every Final Boss NPC follows one layout, so the list is discovered rather than maintained:
