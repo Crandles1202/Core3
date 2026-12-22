@@ -1,6 +1,6 @@
 -- fb_cantina_entertainers.screenplay.lua
 -- Spawns Oola Var (dancer) and Figrin Bren (musician) inside cantinas.
--- Both NPCs grant the full buff package and clear Battle Fatigue.
+-- Both NPCs sell the full buff package (FB_BUFF_FEE, fb_buff_fee.lua) and clear Battle Fatigue for free.
 --
 -- Mos Eisley cantina interior harvested via FB Field Probe:
 --   cellID 1082877, cellPos near (17.51, -0.89, 0.95)

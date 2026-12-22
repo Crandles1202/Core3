@@ -18,12 +18,12 @@ fbMosEisleyMedicalDroidConvoTemplate = ConvoTemplate:new {
 -- Standard intro shown to all players. No debug option.
 intro = ConvoScreen:new {
 	id = "intro",
-	customDialogText = "Greetings, citizen. I am medical droid FB-21. I can provide medical services or transport you to other Empire-licensed medical facilities. How may I assist you?",
+	customDialogText = "Greetings, citizen. I am medical droid FB-21. I can provide medical services or transport you to other Empire-licensed medical facilities. Enhancement courses carry a fee of 500 credits. Wound care and transport are provided at no charge. How may I assist you?",
 	stopConversation = "false",
 	options = {
-		{"Provide me with the full medical enhancement package.",       "do_buff"},
+		{"Provide me with the full medical enhancement package. (500 credits)",       "do_buff"},
 		{"Clear my battle wounds and shock damage.",                    "do_clear_wounds"},
-		{"Both, please buff me up and clear my wounds.",                "do_both"},
+		{"Both, please buff me up and clear my wounds. (500 credits)",                "do_both"},
 		{"I would like to travel to another medical facility.",         "travel_menu"},
 		{"Just looking around. Thank you, droid.",                      "do_decline"},
 	}
@@ -41,12 +41,12 @@ fbMosEisleyMedicalDroidConvoTemplate:addScreen(intro)
 --   * 5min:   long walk or just-in-case headroom (any distance on planet)
 intro_admin = ConvoScreen:new {
 	id = "intro_admin",
-	customDialogText = "Greetings, administrator. I am medical droid FB-21. I can provide medical services, transport you to other Empire-licensed medical facilities, or assist with diagnostic routines. How may I assist you?",
+	customDialogText = "Greetings, administrator. I am medical droid FB-21. I can provide medical services, transport you to other Empire-licensed medical facilities, or assist with diagnostic routines. Enhancement courses carry a fee of 500 credits. Wound care and transport are provided at no charge. How may I assist you?",
 	stopConversation = "false",
 	options = {
-		{"Provide me with the full medical enhancement package.",        "do_buff"},
+		{"Provide me with the full medical enhancement package. (500 credits)",        "do_buff"},
 		{"Clear my battle wounds and shock damage.",                     "do_clear_wounds"},
-		{"Both, please buff me up and clear my wounds.",                 "do_both"},
+		{"Both, please buff me up and clear my wounds. (500 credits)",                 "do_both"},
 		{"I would like to travel to another medical facility.",          "travel_menu"},
 		{"[ADMIN] Report my cell info NOW (no delay).",                  "do_debug_cell_now"},
 		{"[ADMIN] Report my cell info in 60 seconds.",                   "do_debug_cell_60"},
@@ -82,6 +82,22 @@ do_both = ConvoScreen:new {
 	options = {}
 }
 fbMosEisleyMedicalDroidConvoTemplate:addScreen(do_both)
+
+do_buff_no_credits = ConvoScreen:new {
+	id = "do_buff_no_credits",
+	customDialogText = "My apologies, citizen. The enhancement compounds cost 500 credits, and you are not carrying enough. A bank terminal can release funds to you. Return when your purse allows.",
+	stopConversation = "true",
+	options = {}
+}
+fbMosEisleyMedicalDroidConvoTemplate:addScreen(do_buff_no_credits)
+
+do_both_no_credits = ConvoScreen:new {
+	id = "do_both_no_credits",
+	customDialogText = "I have treated your wounds; there is no fee for that. The enhancement compounds are another matter. A bank terminal can release funds to you. Return with 500 credits and I will gladly administer them.",
+	stopConversation = "true",
+	options = {}
+}
+fbMosEisleyMedicalDroidConvoTemplate:addScreen(do_both_no_credits)
 
 do_decline = ConvoScreen:new {
 	id = "do_decline",

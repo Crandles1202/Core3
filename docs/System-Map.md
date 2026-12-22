@@ -76,9 +76,10 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 
 ### FB-21 medical droid
 - Spawns: `fb_mos_eisley_medical_droid.lua` (22 spots, mostly medcenters; fixed cell ids). Menu: `..._conv.lua` + `..._conv_handler.lua`. One conversation offers **buffs, wound clear, both, and free travel** to any other droid; admins get extra options.
-- Buffs: handler -> `enhanceCharacter()` -> `PlayerManagerImplementation::enhanceCharacter` (medical **and** performance buffs; replaces existing ones). Amounts and 8 h duration in `managers/player_manager.lua`. The same call serves the blue frog (off) and GM revive, so **charge in the Lua handler**, covering `do_buff` and `do_both` (runs after the combat check).
+- **Fee:** the full package costs 500 cash at the droid and at the Mos Eisley cantina dancer and musician (`tasks/tatooine/fb_buff_fee.lua`, `fbPayForBuffs`); the price is also written in the three conversation templates. Wounds, battle fatigue and travel are free. Anything else that calls `enhanceCharacter()` gives it away: blue frog (off), `buffTerminalMenuComponent` (event terminals), GM revive. **Test:** `buff-fee`.
+- Buffs: handler -> `enhanceCharacter()` -> `PlayerManagerImplementation::enhanceCharacter` (medical **and** performance buffs; replaces existing ones). Amounts and 8 h duration in `managers/player_manager.lua`. The same call serves the blue frog (off) and GM revive, so so the charge is in the Lua handlers, after the combat check.
 - The pilot's `clinic` tool comes here to clear wounds.
-- **Test:** `droid-buffs` (lab `enhance` skips the conversation, so it will not see a charge), `seat-clinic` (picks the wound option by its text), lab `clinic`. Travel coordinates are duplicated in the handler.
+- **Test:** `droid-buffs` (lab `enhance` skips the conversation, so it will not see a charge), `seat-clinic` (the pilot's `clinic` picks the wound option by its row, 1: do not reorder the droid's intro), lab `clinic`. Travel coordinates are duplicated in the handler.
 
 ### Entertainers, stims, weather
 - No-grind entertainer XP (C++). Player stimpacks heal mind (`custom_scripts/object/.../fb_stimpack_mind.lua`). Sandstorms: `managers/weather_manager.lua` + `fb_weather_events.lua`; they also kill idle test characters.
