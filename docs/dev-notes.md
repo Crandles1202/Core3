@@ -1757,3 +1757,7 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   (`datatables/skill/skills.iff`): stone and survival knife, wood staff, heavy duty axe, CDEF pistol / carbine / rifle.
 - `tools/foods_gen.py` reads a commented-out `-- speciesRestriction = "pets"` as real, so Vercupti of Agazza Boleruuee is
   missing from the chef's shelves (not fixed here).
+
+## 2026-12-21: red saber crystals (feature/redcrystal)
+
+- 2026-12-21: every `lightsaber_module_*` / `lightsaber_lance_module_*` template is a `LIGHTSABERCRYSTAL` through its client base template, whatever its name says; given bare (no loot item) its colour is 0 = **red**. The stock `force_color_crystal` rolls 0–11 (uniform), and `color_crystals` is nested in most NPC loot groups, so stock loot still drops red off Dathomir.
