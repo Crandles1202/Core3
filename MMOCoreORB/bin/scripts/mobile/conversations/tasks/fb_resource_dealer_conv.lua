@@ -1,4 +1,4 @@
--- fb_resource_dealer_conv.lua — Final Boss 2.14: Mehra Tulk, raw resource dealer. intro -> "Show me the resources." -> do_list (opens the window).
+-- fb_resource_dealer_conv.lua — Final Boss 2.14c: Mehra Tulk, raw resource dealer. intro -> "Show me the resources." -> do_list (opens the window).
 fbResourceDealerConvoTemplate = ConvoTemplate:new {
 	initialScreen = "intro",
 	templateType = "Lua",
@@ -7,25 +7,25 @@ fbResourceDealerConvoTemplate = ConvoTemplate:new {
 }
 intro = ConvoScreen:new {
 	id = "intro",
-	customDialogText = "Mehra Tulk, raw materials. Every kind of resource there is, by the thousand units, no harvester needed: the best vein ever seen of each, and if nobody has seen one yet I put the word out and it is found. Pick a family.",
+	customDialogText = "Mehra Tulk, raw materials. Whatever you're building, there are crates of it in the back under my own mark: Tulk house stock. Sound goods, and they won't let you down. Pick a family.",
 	stopConversation = "false",
 	options = {
 		{"Show me the resources.", "do_list"},
-		{"How does this work?", "do_explain"},
+		{"Where does it come from?", "do_explain"},
 		{"Just looking, thanks.", "do_decline"},
 	}
 }
 fbResourceDealerConvoTemplate:addScreen(intro)
 do_list = ConvoScreen:new {
 	id = "do_list",
-	customDialogText = "Here is the ledger. Mind the quality: it is the best of each kind I have ever seen.",
+	customDialogText = "Here's the ledger. House stock, every line of it.",
 	stopConversation = "true",
 	options = {}
 }
 fbResourceDealerConvoTemplate:addScreen(do_list)
 do_explain = ConvoScreen:new {
 	id = "do_explain",
-	customDialogText = "Resources come and go in shifts of a few days, but a vein that has been seen once can always be dug again. I keep the best of every kind I have ever seen, and a kind nobody has seen yet I have found for you on the spot — it goes into the ground somewhere, so the surveyors will find it too. You pay by the unit and the stack lands in your inventory, the same as a harvester hopper would give you.",
+	customDialogText = "I buy off haulers and survey crews passing through, sort it, and crate it under my mark. What I sell you today is what I'll sell you next month, so you know what you're building with. Nobody ever wrote songs about it.",
 	stopConversation = "false",
 	options = {
 		{"Show me the resources.", "do_list"},
@@ -35,7 +35,7 @@ do_explain = ConvoScreen:new {
 fbResourceDealerConvoTemplate:addScreen(do_explain)
 do_decline = ConvoScreen:new {
 	id = "do_decline",
-	customDialogText = "Come back when the shift turns.",
+	customDialogText = "Come back when you're running short.",
 	stopConversation = "true",
 	options = {}
 }

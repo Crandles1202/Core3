@@ -1655,36 +1655,51 @@ function FbLabTests:buyVehicle(charName, key)
 	return result
 end
 
--- resourceDealer → the dealer's catalogue: INFO resourceDealer families=N types=M known=K unknown=U, one INFO resourceFamily line each
+-- resourceDealer → the dealer's catalogue: INFO resourceDealer families=N types=M quality=Q, one INFO resourceFamily line each
 function FbLabTests:resourceDealer()
 	if FbResourceDealer == nil then print("ERROR FbResourceDealer not loaded"); return "none" end
 	FbResourceDealer._cat = nil
 	local families = FbResourceDealer:catalogue()
-	local total, known, firstUnknown = 0, 0, nil
+	local total = 0
 	for _, f in ipairs(families) do
-		local k = 0
-		for _, e in ipairs(f.items) do if e.best ~= nil then k = k + 1 elseif firstUnknown == nil then firstUnknown = e.type end end
-		total = total + #f.items; known = known + k
-		local first = f.items[1]
-		print(string.format("INFO resourceFamily name=%s types=%d known=%d first=%s class=%s best=%s quality=%d", (f.name:gsub(" ", "_")), #f.items, k, first.type, (first.class:gsub(" ", "_")), first.best or "-", first.quality))
+		total = total + #f.items
+		print(string.format("INFO resourceFamily name=%s types=%d first=%s", (f.name:gsub(" ", "_")), #f.items, f.items[1].type))
 	end
-	print(string.format("INFO resourceDealer families=%d types=%d known=%d unknown=%d firstUnknown=%s", #families, total, known, total - known, firstUnknown or "-"))
+	print(string.format("INFO resourceDealer families=%d types=%d quality=%d", #families, total, FbResourceDealer.qualityPercent))
 	return tostring(total)
 end
 
--- buyResource:<char>:<family|type|class|spawn>:<units> → the family's first kind (or the named kind); INFO buyResource result=ok name=<spawn> type=…
+-- buyResource:<char>:<family|type|class>:<units> → the family's first kind (or the named kind); INFO buyResource result=ok name=<spawn> type=…
 function FbLabTests:buyResource(charName, what, units)
 	local pPlayer = onlinePlayer(charName)
 	if pPlayer == nil then return "offline" end
 	if FbResourceDealer == nil then print("ERROR FbResourceDealer not loaded"); return "none" end
-	what = tostring(what or ""):gsub("_", " ")   -- a console argument carries no spaces: the family lines print them as underscores
-	local f = FbResourceDealer:family(what)
-	local keyName = f and f.items[1] and f.items[1].type or what
+	what = tostring(what or "")
+	-- a console argument carries no spaces (family lines print them as underscores), but type names have their own underscores
+	local spaced = what:gsub("_", " ")
+	local f = FbResourceDealer:family(spaced)
+	local keyName = (f and f.items[1].type) or (FbResourceDealer:entry(what) and what) or spaced
+	FbResourceDealer._lastName = nil
 	local result = FbResourceDealer:purchase(pPlayer, keyName, units)
 	print(string.format("INFO buyResource result=%s name=%s type=%s units=%s", result, FbResourceDealer._lastName or "-", keyName, tostring(units)))
 	return result
 end
 
+-- resourceStock:<spawn> → INFO resourceStock name=… type=… inShift=0|1 planets=N stats=N wrong=N (stats that are not
+-- qualityPercent of the way up the type's range), with one stat=value/min-max word each
+function FbLabTests:resourceStock(name)
+	local info = FbResourceDealer ~= nil and getResourceSpawnInfo(tostring(name or "")) or nil
+	if info == nil then print("INFO resourceStock name=" .. tostring(name) .. " missing=1"); return "none" end
+	local stats, wrong, words = 0, 0, {}
+	for stat, a in pairs(info.attributes) do
+		stats = stats + 1
+		if a.value ~= a.min + math.floor((a.max - a.min) * FbResourceDealer.qualityPercent / 100) then wrong = wrong + 1 end
+		table.insert(words, stat .. "=" .. a.value .. "/" .. a.min .. "-" .. a.max)
+	end
+	table.sort(words)
+	print(string.format("INFO resourceStock name=%s type=%s inShift=%d planets=%d stats=%d wrong=%d %s", name, info.type, info.inShift and 1 or 0, info.planets, stats, wrong, table.concat(words, " ")))
+	return tostring(wrong)
+end
 
 
 function FbLabTests:buyPart(charName, catIdx, itemIdx)

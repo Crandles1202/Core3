@@ -49,9 +49,10 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 - **City data has no shop field.** A shop in another city is a new site file or a new `spawns` entry; check lot, no-build zone, furniture and placement. Theed and Coronet exist in `tasks/cities/` (starport, plaza, cantina cell) for positions.
 
 ### Raw resource dealer
-- `fb_resource_dealer.lua`: for each of ~400 types, the **highest mean-quality** spawn ever known (`getResourceSpawnsAll`; ties go to in-shift), else `spawnResourceOfType` makes one (random stats, enters the world, harvestable). The stack is that real spawn (`givePlayerResourceNamed`), so its stats cannot be edited per sale. 1 cr a unit; catalogue cached 5 min.
-- **Also says "best":** file header, window prompts, `fb_resource_dealer_conv.lua`, lab `resourceDealer`.
-- **Shared with:** harvesters, survey, crafting, factories; lab `resources`; citizens' pilot (`getResourceSpawns`). Bindings in `src/.../director/DirectorManager.cpp`.
+- `fb_resource_dealer.lua`: ~400 types as "Tulk house stock": one spawn per type, each stat `qualityPercent` (60) of the way from the type's min to max. `createStockResourceSpawn` (`ResourceSpawner`) makes it on no planet and out of shift, so it is never surveyed or harvested. 1 cr a unit.
+- **State:** spawn objects in the `resourcespawns` ODB; names in quest status `FbResourceDealer.stock.<percent>.<type>`. They also show in resource-deed pickers (every spawn of a class). Stacks sold before 2.14c keep their old stats.
+- **Lines:** `fb_resource_dealer_conv.lua` and window prompts; the scenario greps "survey crews".
+- **Shared with:** harvesters, survey, crafting, factories; lab `resources`, `resourceStock`; citizens' pilot (`getResourceSpawns`). Bindings in `src/.../director/DirectorManager.cpp`.
 - **Test:** `trade-vendors`.
 
 ### Chef

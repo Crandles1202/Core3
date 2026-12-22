@@ -1741,3 +1741,9 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
 ## 2026-12-21 — the chef's shelves
 
 - 33 crafted food templates upstream are empty (no numbers): bought from a template they do nothing. Three of them (Protato, Soypro, Alcohol) and the all-zero Sweet Cake Mix are recipe ingredients: a schematic takes the template itself, so they are sold bare. A recipe ingredient can look like dead food: grep `draft_schematic` before dropping one.
+
+## 2026-12-21 — the resource dealer's house stock
+
+- A spawn made without spawn maps and with `despawned` in the past is safe: `loadResourceSpawns` only despawns it, `getPlanetCRC`/`getSpawnMapZone` handle an empty map, and `givePlayerResourceNamed` works on it.
+- Console lab arguments: type names carry underscores, so `buyResource` must try the raw key before turning underscores into spaces (the old lab turned every type key into an unknown one).
+- A C++ file can be syntax-checked from a worktree without building: take its line from the bench's `compile_commands.json`, put the worktree's `-I` paths first, add `-fsyntax-only` (reads only).
