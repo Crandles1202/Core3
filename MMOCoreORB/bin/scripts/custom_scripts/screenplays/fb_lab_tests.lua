@@ -2490,6 +2490,36 @@ function FbLabTests:waypointTo(charName, filter)
 	return "ok"
 end
 
+-- plantWaypoint:<char>:<planet>:<x>:<y>:<name> → a marker of the player's own on a spot (name without spaces)
+function FbLabTests:plantWaypoint(charName, planet, x, y, name)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "offline" end
+	local pGhost = CreatureObject(pPlayer):getPlayerObject()
+	if pGhost == nil then print("ERROR no player object"); return "none" end
+	local wp = PlayerObject(pGhost):addWaypoint(planet, name, "", tonumber(x), getTerrainHeightAt(planet, tonumber(x), tonumber(y)), tonumber(y), 2, true, true, 0)
+	print(string.format("INFO plantWaypoint char=%s waypoint=%s name=%s", charName, tostring(wp), name))
+	return "ok"
+end
+
+-- takeWaypoints:<char>:<planet>:<x>:<y> → remove every datapad waypoint standing exactly there and say how many there
+-- were: a scenario clears the spot first (the lab character is reused), then counts what the content under test added
+function FbLabTests:takeWaypoints(charName, planet, x, y)
+	local pPlayer = loadedPlayer(charName)
+	if pPlayer == nil then return "offline" end
+	local pGhost = CreatureObject(pPlayer):getPlayerObject()
+	if pGhost == nil then print("ERROR no player object"); return "none" end
+	local count, names = 0, {}
+	while count < 50 do
+		local pWp = PlayerObject(pGhost):getWaypointAt(tonumber(x), tonumber(y), planet)
+		if pWp == nil then break end
+		count = count + 1
+		names[#names + 1] = SceneObject(pWp):getCustomObjectName()
+		PlayerObject(pGhost):removeWaypoint(SceneObject(pWp):getObjectID(), true)
+	end
+	print(string.format("INFO takeWaypoints char=%s count=%d names=%s", charName, count, table.concat(names, "|")))
+	return "ok"
+end
+
 -- Line of sight from the NPC to a probe placed <dist> m away in <n> compass directions (same cell).
 -- Returns the number of clear directions and the pattern ("N.E.S.W." style, '.' = blocked).
 FbLabTests.probeTemplate = "object/tangible/furniture/all/frn_all_tiki_torch_s1.iff"

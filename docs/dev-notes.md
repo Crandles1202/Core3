@@ -1774,3 +1774,6 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   stamp is set in `createPrototype` (the factory path is `createManufactureSchematic`).
 - Some chef recipes need other crafted food or a container base the component depot does not sell; the order list leaves
   them out.
+- **A Lua error in a conversation handler does not fail a scenario** (2026-12-22): `fb_masters.lua` called `waypointTo`, a `local`
+  of `fb_trials.lua` / `fb_knight.lua` (a `local function` is visible in its own file only). The error came after the handler's state
+  writes, so every check in `jedi-master` passed, and nothing reads the server's ERROR lines per scenario or looks at the datapad.

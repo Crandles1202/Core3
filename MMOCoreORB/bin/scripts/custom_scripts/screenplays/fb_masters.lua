@@ -26,6 +26,17 @@
 
 local SITTING = 8   -- CreaturePosture::SITTING (see fb_attunement)
 
+-- a Master marks the other door at every talk: the id of the waypoint given is kept per player and label, and that one
+-- is removed before the next. By id, so the player's own waypoints on the same spot are never touched.
+local function waypointTo(pPlayer, planet, x, y, label)
+	local pGhost = CreatureObject(pPlayer):getPlayerObject()
+	if pGhost == nil then return end
+	local old = tonumber(readScreenPlayData(pPlayer, "FbMasters", "waypoint:" .. label))
+	if old ~= nil then PlayerObject(pGhost):removeWaypoint(old, true) end   -- nothing happens if the player deleted it
+	local id = PlayerObject(pGhost):addWaypoint(planet, label, "", x, getTerrainHeightAt(planet, x, y), y, 1, true, true, 0)
+	writeScreenPlayData(pPlayer, "FbMasters", "waypoint:" .. label, tostring(id))
+end
+
 FbMasterBase = {}
 FbMasterBase.__index = FbMasterBase
 function FbMasterBase:new(o) o = o or {}; setmetatable(o, self); return o end

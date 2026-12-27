@@ -33,6 +33,37 @@ check_eq "light_padawan_screen" "$(lab "jediMaster:$CHAR" | sed -n 's/.*screen=\
 lab "gotoNpc:$CHAR:fb_jedi_master" >/dev/null
 sleep 6
 wait "$BOT_PID"
+# the wrong side at her door, for real (the screen above is only the decision): turned away, with a waypoint to the
+# Dark Enclave. Talked to twice, to see whether a second talk adds a second waypoint.
+lab "attunementFlag:$CHAR:alignment:dark" >/dev/null
+lab "takeWaypoints:$CHAR:yavin4:5068:310" >/dev/null
+talk_twice() {
+	bot_bg --wait 14 --converse "$MASTER" --wait 3 --converse "$MASTER" --wait 3
+	wait_online || die "$CHAR never came back online"
+	lab "gotoNpc:$CHAR:fb_jedi_master" >/dev/null
+	wait "$BOT_PID"
+}
+talk_twice
+check_eq "wrong_side_screen_arrives" "$(bot_action_count converse ok)" "2" "$(grep -a 'Converse' "$BOTLOG" | cut -c1-120 | tr '\n' ' ' | cut -c1-300)"
+W=$(lab "takeWaypoints:$CHAR:yavin4:5068:310" | head -n1); N=$(sed -n 's/.*count=\([0-9]*\).*/\1/p' <<<"$W")
+check_eq "wrong_side_waypoint_to_dark_enclave" "${N:-0}" "1" "$W"
+# the player deletes the Master's marker (the take above did) and talks again: one new one
+talk_twice
+W=$(lab "takeWaypoints:$CHAR:yavin4:5068:310" | head -n1); N=$(sed -n 's/.*count=\([0-9]*\).*/\1/p' <<<"$W")
+check_eq "one_marker_again_after_player_deleted_it" "${N:-0}" "1" "$W"
+# the player's own marker on that entrance, set before the Master's: it stays, and hers is still only one, also after
+# the player has logged out and come back (the id of hers is remembered)
+lab "plantWaypoint:$CHAR:yavin4:5068:310:MyOwnMark" >/dev/null
+talk_twice
+OFF=0
+for i in $(seq 1 60); do lab "isOnline:$CHAR" 5 | grep -aq "^INFO offline" && { OFF=1; break; }; sleep 2; done
+check "logged_out_between" "$OFF"
+talk_twice
+W=$(lab "takeWaypoints:$CHAR:yavin4:5068:310" | head -n1); NAMES=$(sed -n 's/.*names=//p' <<<"$W")
+check_eq "own_marker_survives" "$(tr '|' '\n' <<<"$NAMES" | grep -cx 'MyOwnMark')" "1" "$W"
+check_eq "one_master_marker_beside_own" "$(tr '|' '\n' <<<"$NAMES" | grep -cx 'The Dark Enclave')" "1" "$W"
+lab "attunementFlag:$CHAR:alignment:light" >/dev/null
+
 # the talking session: in beside her, then the offer accepted and the first task given
 bot_bg --wait 14 --converse "$MASTER" --options 0 --wait 3 --converse "$MASTER" --options 0 --wait 3
 wait_online || die "$CHAR never came back online"
@@ -62,6 +93,7 @@ wait "$BOT_PID"
 check "client_told_stillness_done" "$(grep -aq 'fb_force:master_stillness_done' "$BOTLOG" && echo 1 || echo 0)" "$(grep -a 'stillness_done' "$BOTLOG" | cut -c1-90 | tail -n1)"
 # report it: experience, the shadows task given
 lab "attunementSit:$CHAR:stand" >/dev/null
+lab "takeWaypoints:$CHAR:yavin4:-5150:4900" >/dev/null   # the Sith Shadow camp nearest her enclave
 bot_bg --wait 14 --converse "$MASTER" --options 0 --wait 3 --converse "$MASTER" --options 0 --wait 3
 wait_online || die "$CHAR never came back online"
 lab "gotoNpc:$CHAR:fb_jedi_master" >/dev/null
@@ -70,6 +102,8 @@ XP1=$(lab "xp:$CHAR:jedi_general" | sed -n 's/.*amount=\([0-9-]*\).*/\1/p' | hea
 check_eq "stillness_paid" "$(( ${XP1:-0} - ${XP0:-0} ))" "5000" "jedi_general $XP0 -> $XP1"
 M=$(lab "jediMaster:$CHAR" | head -n1)
 check "shadows_given" "$(grep -q 'current=shadows told=true' <<<"$M" && echo 1 || echo 0)" "$M"
+W=$(lab "takeWaypoints:$CHAR:yavin4:-5150:4900" | head -n1); N=$(sed -n 's/.*count=\([0-9]*\).*/\1/p' <<<"$W")
+check_eq "shadows_waypoint_to_the_camp" "${N:-0}" "1" "$W"
 
 # --- D: shadows through the kill hook; the report; nothing more yet -------------------------------------------
 sleep 8

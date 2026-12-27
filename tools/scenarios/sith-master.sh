@@ -28,6 +28,36 @@ check_eq "dark_padawan_screen" "$(lab "sithMaster:$CHAR" | sed -n 's/.*screen=\(
 lab "gotoNpc:$CHAR:fb_sith_master" >/dev/null
 sleep 6
 wait "$BOT_PID"
+# the wrong side at her door, for real: turned away, with a waypoint to the Light Enclave (talked to twice)
+lab "attunementFlag:$CHAR:alignment:light" >/dev/null
+lab "takeWaypoints:$CHAR:yavin4:-5575:4910" >/dev/null
+talk_twice() {
+	bot_bg --wait 14 --converse "$MASTER" --wait 3 --converse "$MASTER" --wait 3
+	wait_online || die "$CHAR never came back online"
+	lab "gotoNpc:$CHAR:fb_sith_master" >/dev/null
+	wait "$BOT_PID"
+}
+talk_twice
+check_eq "wrong_side_screen_arrives" "$(bot_action_count converse ok)" "2" "$(grep -a 'Converse' "$BOTLOG" | cut -c1-120 | tr '\n' ' ' | cut -c1-300)"
+W=$(lab "takeWaypoints:$CHAR:yavin4:-5575:4910" | head -n1); N=$(sed -n 's/.*count=\([0-9]*\).*/\1/p' <<<"$W")
+check_eq "wrong_side_waypoint_to_light_enclave" "${N:-0}" "1" "$W"
+# the player deletes the Master's marker (the take above did) and talks again: one new one
+talk_twice
+W=$(lab "takeWaypoints:$CHAR:yavin4:-5575:4910" | head -n1); N=$(sed -n 's/.*count=\([0-9]*\).*/\1/p' <<<"$W")
+check_eq "one_marker_again_after_player_deleted_it" "${N:-0}" "1" "$W"
+# the player's own marker on that entrance, set before the Master's: it stays, and hers is still only one, also after
+# the player has logged out and come back (the id of hers is remembered)
+lab "plantWaypoint:$CHAR:yavin4:-5575:4910:MyOwnMark" >/dev/null
+talk_twice
+OFF=0
+for i in $(seq 1 60); do lab "isOnline:$CHAR" 5 | grep -aq "^INFO offline" && { OFF=1; break; }; sleep 2; done
+check "logged_out_between" "$OFF"
+talk_twice
+W=$(lab "takeWaypoints:$CHAR:yavin4:-5575:4910" | head -n1); NAMES=$(sed -n 's/.*names=//p' <<<"$W")
+check_eq "own_marker_survives" "$(tr '|' '\n' <<<"$NAMES" | grep -cx 'MyOwnMark')" "1" "$W"
+check_eq "one_master_marker_beside_own" "$(tr '|' '\n' <<<"$NAMES" | grep -cx 'The Light Enclave')" "1" "$W"
+lab "attunementFlag:$CHAR:alignment:dark" >/dev/null
+
 # the talking session: in beside her, then the offer accepted and the first task given
 bot_bg --wait 14 --converse "$MASTER" --options 0 --wait 3 --converse "$MASTER" --options 0 --wait 3
 wait_online || die "$CHAR never came back online"
