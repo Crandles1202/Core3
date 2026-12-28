@@ -367,6 +367,14 @@ includeFile("conversations/tasks/fb_theed_gallery_conv.lua")   -- Final Boss: ci
 includeFile("conversations/tasks/fb_coronet_outfitter_conv.lua")   -- Final Boss: city shops
 includeFile("conversations/tasks/fb_coronet_speeders_conv.lua")   -- Final Boss: city shops
 includeFile("conversations/tasks/fb_coronet_galley_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_bestine_outfitter_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_bestine_apothecary_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_bestine_galley_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_mos_espa_outfitter_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_mos_espa_speeders_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_mos_espa_galley_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_anchorhead_store_conv.lua")   -- Final Boss: city shops
+includeFile("conversations/tasks/fb_anchorhead_speeders_conv.lua")   -- Final Boss: city shops
 includeFile("conversations/tasks/fb_property_agent_conv.lua")
 includeFile("conversations/tasks/fb_speeder_dealer_conv.lua")
 includeFile("conversations/tasks/fb_imperial_armorer_conv.lua")

@@ -47,6 +47,7 @@ FbCities:add {
 			"Sandstorm coming. You can smell it.",
 			"I don't drink with Rodians. Nothing personal.",
 			"Chuba! Watch where you put those feet.",
+			"Fella out in Anchorhead sells padding out of his own front room. His wife hates it.",
 			"That armory droid by the starport? Overpriced. Reliable, though.",
 		},
 		newcomer = {

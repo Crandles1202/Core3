@@ -6,18 +6,18 @@ FbCities:add {
 	starport = { -1361, -3600 },   -- travel point "Bestine Starport"
 	plaza = { -1230, -3600 },   -- trainer row at the city centre (the invasion plaza)
 	relays = {   -- 3.10
-		{ key = "cantina", label = "Bestine Cantina", x = 9.0, z = 0.4, y = -8.5, dir = 3, cell = 1528397 },
+		{ key = "cantina", label = "Bestine Cantina", x = 10.5, z = -0.9, y = 8.5, dir = 3, cell = 1028647 },
 	},
 	ambient = {   -- 3.7/3.8
 	{
-		-- 3.8 flavour: Imperial-leaning, tenser and quieter than Mos Eisley (stock cell 1528397, floor z 0.4)
+		-- 3.8 flavour: Imperial-leaning, tenser and quieter than Mos Eisley (main room of the large cantina, building 1028644, floor z -0.9)
 		key = "cantina", label = "Bestine Cantina",
-		anchor = { x = 0.5, z = 0.4, y = -5.0, cell = 1528397 },
+		anchor = { x = 12.0, z = -0.9, y = 1.5, cell = 1028647 },
 		seats = {
-			{ x = 8.0,  z = 0.4, y = -7.5, dir = 300, cell = 1528397 },
-			{ x = -2.5, z = 0.4, y = -6.5, dir = 60,  cell = 1528397 },
-			{ x = 5.5,  z = 0.4, y = -4.2, dir = 200, cell = 1528397 },
-			{ x = -7.5, z = 0.4, y = -5.0, dir = 120, cell = 1528397 },
+			{ x = 12.6, z = -0.9, y = -5.6, dir = 20,  cell = 1028647 },
+			{ x = 25.2, z = -0.9, y = -6.9, dir = 200, cell = 1028647 },
+			{ x = 16.0, z = -0.9, y = 10.0, dir = 180, cell = 1028647 },
+			{ x = -4.9, z = -0.9, y = -9.9, dir = 40,  cell = 1028647 },
 		},
 		templates = { "patron", "commoner_tatooine", "businessman", "patron_devaronian", "patron_nikto", "commoner_old" },
 		moods = { "npc_sitting_chair", "npc_sitting_table", "npc_standing_drinking", "worried", "bored", "calm" },
@@ -29,6 +29,9 @@ FbCities:add {
 			"The water tax went up. Of course it did.",
 			"Nice and orderly, this town. Too orderly, if you ask me. I didn't say that.",
 			"Somebody tell the bartender the Imperial blend is awful.",
+			"There's a man in the starport foyer selling rifles. Under the garrison's nose. He keeps every receipt.",
+			"The apothecary at the medcenter doesn't take names. Don't thank her too loud.",
+			"Teel's ladling by the door now. Eats like a barracks mess, priced like a governor's.",
 			"They say the Empire keeps the Tuskens away. They say a lot of things.",
 		},
 		newcomer = {

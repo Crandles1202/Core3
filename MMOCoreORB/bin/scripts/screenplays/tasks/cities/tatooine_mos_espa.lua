@@ -41,6 +41,9 @@ FbCities:add {
 				"The bartender waters the juri juice. Everyone knows. Nobody cares.",
 				"There's work hauling for the garrison if you can keep your mouth shut.",
 				"Stormtroopers were asking about droids again. Always droids.",
+				"Rusk in the starport foyer will sell you bone plate before your bags hit the floor. Count your change.",
+				"Pell Ondry's got speeders parked by the landing pad. Says no Hutt takes a cut. Everyone laughs.",
+				"Zeda Quorl cooks by the cantina door. Don't ask what was in the ribenes.",
 			},
 			newcomer = {
 				"New face. Mind the sand in your boots, the floor's cleaner than you.",

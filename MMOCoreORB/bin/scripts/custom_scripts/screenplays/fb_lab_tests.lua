@@ -4565,7 +4565,7 @@ function FbLabTests:kitRoll(charName, level, humanoid, social, force)
 	return "ok"
 end
 
--- ---------------------------------------------------------------- Theed and Coronet shops
+-- ---------------------------------------------------------------- city shops
 -- cityShops → one INFO line per shop: rows, the cheapest price
 function FbLabTests:cityShops()
 	if FbCityShops == nil then print("ERROR FbCityShops not loaded"); return "none" end
@@ -4621,14 +4621,14 @@ function FbLabTests.checkCityShops()
 			if not templateExists(it.template) or (it.price or 0) <= 0 then bad[#bad + 1] = it.name end
 		end
 		check(label .. "rows_are_sellable", #items > 0 and #bad == 0, #items .. " rows; bad: " .. table.concat(bad, ", "))
-		if key:find("outfitter", 1, true) then
+		if shop.kind == "outfitter" then
 			local over = {}
 			for _, it in ipairs(items) do
 				local armor = it.template:find("/wearables/armor/", 1, true)
 				local ok = armor ~= nil and (it.template:find("/armor/padded/", 1, true) or it.template:find("/armor/bone/", 1, true))
 				ok = ok or it.template:find("_cdef.iff", 1, true)
-				-- the ex-CorSec man also sells the basic stimpack
-				ok = ok or (key == "coronet_outfitter" and it.template == "object/tangible/medicine/fb_stimpack_field.iff")
+				-- an outfitter marked `stim` also sells the basic stimpack
+				ok = ok or (shop.stim and it.template == "object/tangible/medicine/fb_stimpack_field.iff")
 				if armor then
 					local f = io.open("scripts/" .. it.template:gsub("%.iff$", ".lua"), "r")
 					local text = f and f:read("a") or ""
@@ -4641,22 +4641,31 @@ function FbLabTests.checkCityShops()
 				if not ok then over[#over + 1] = it.name end
 			end
 			check(label .. "shop_rung_only", #over == 0, table.concat(over, ", "))
-			if key == "coronet_outfitter" then
+			if shop.stim then
 				local stim = FbCityShops:find(key, "Field Stimpack")
 				check(label .. "sells_the_basic_stim", stim ~= nil and stim.price == 50)
 			end
-		elseif key == "theed_gallery" then
+		elseif shop.kind == "apothecary" then
+			local stim, unlabelled = false, {}
+			for _, it in ipairs(items) do
+				stim = stim or (it.template == "object/tangible/medicine/fb_stimpack_field.iff" and it.price == 50)
+				if it.template:find("/medpack_wound_", 1, true) and not it.name:find("(trained medics)", 1, true) then unlabelled[#unlabelled + 1] = it.name end
+			end
+			check(label .. "stim_and_labelled_packs", stim and #unlabelled == 0, "stim=" .. tostring(stim) .. " unlabelled: " .. table.concat(unlabelled, ", "))
+		elseif shop.kind == "gallery" then
 			local same = {}
 			for _, it in ipairs(items) do if merchant[it.template] then same[#same + 1] = it.name end end
 			check(label .. "not_the_merchants_goods", next(merchant) ~= nil and #same == 0, table.concat(same, ", "))
-		elseif key == "coronet_speeders" then
+		elseif shop.kind == "speeders" then
 			local low
 			for _, it in ipairs(items) do low = math.min(low or it.price, it.price) end
 			check(label .. "rook_valdanes_deeds", FbVehicleDealer ~= nil and items == FbVehicleDealer.items and low == 6000, "cheapest " .. tostring(low))
-		elseif key == "coronet_galley" then
+		elseif shop.kind == "galley" then
 			local empty = {}
 			for _, it in ipairs(items) do if (it.nutrition or 0) <= 0 then empty[#empty + 1] = it.name end end
 			check(label .. "every_row_is_the_chefs_and_fed", #items == #shop.chefRows and #empty == 0, #items .. "/" .. #shop.chefRows .. "; empty: " .. table.concat(empty, ", "))
+		else
+			check(label .. "has_a_known_kind", false, "kind=" .. tostring(shop.kind))
 		end
 	end
 end

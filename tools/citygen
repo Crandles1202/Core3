@@ -27,7 +27,10 @@ CACHE_DIR = os.path.expanduser("~/.swg-lab/citygen")
 # starport relay hang off (an outpost's shuttle point too). stock: the stock city screenplay whose walking loop the
 # in-town squad reuses. cantina: has one of the three cantina shells (looked up in the snapshot). invasion: contested.
 PLAN = [
-    dict(key="mos_espa", planet="tatooine", label="Mos Espa", order=4, lean=60, region="mos_espa", starport="Mos Espa Starport", stock="tatooine_mos_espa", cantina=True),
+    dict(key="mos_espa", planet="tatooine", label="Mos Espa", order=4, lean=60, region="mos_espa", starport="Mos Espa Starport", stock="tatooine_mos_espa", cantina=True,
+         chatter=["Rusk in the starport foyer will sell you bone plate before your bags hit the floor. Count your change.",
+                  "Pell Ondry's got speeders parked by the landing pad. Says no Hutt takes a cut. Everyone laughs.",
+                  "Zeda Quorl cooks by the cantina door. Don't ask what was in the ribenes."]),
     dict(key="mos_entha", planet="tatooine", label="Mos Entha", order=5, lean=60, region="mos_entha", starport="Mos Entha Starport", stock="tatooine_mos_entha"),
     dict(key="wayfar", planet="tatooine", label="Wayfar", order=6, lean=45, region="wayfar", starport=None, stock="tatooine_wayfar", cantina=True),
 
