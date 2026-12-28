@@ -4566,6 +4566,28 @@ function FbLabTests:kitRoll(charName, level, humanoid, social, force)
 end
 
 -- ---------------------------------------------------------------- city shops
+-- shopWalk:<shop key> → where a walk to an indoor keeper starts (a point outside the building the pathfinder gets in
+-- from) and ends. INFO shopWalk key=… planet=… fx=… fy=… cell=… x=… y=… (nothing when no way in is found)
+function FbLabTests:shopWalk(key)
+	local shop = FbCityShops ~= nil and FbCityShops.shops[key] or nil
+	local pCell = shop ~= nil and shop.cell ~= 0 and getSceneObject(shop.cell) or nil
+	local pBuilding = pCell ~= nil and SceneObject(pCell):getParent() or nil
+	if pBuilding == nil then print("ERROR shopWalk: no indoor keeper " .. tostring(key)); return "none" end
+	local bx, by = SceneObject(pBuilding):getWorldPositionX(), SceneObject(pBuilding):getWorldPositionY()
+	for _, r in ipairs({ 30, 45, 60, 90 }) do
+		for k = 0, 7 do
+			local fx, fy = bx + r * math.cos(k * math.pi / 4), by + r * math.sin(k * math.pi / 4)
+			local path = findPath(shop.planet, fx, fy, shop.x, shop.y, 0, shop.cell)
+			-- more than the two ends: a bare start-and-finish pair would be a line through the wall
+			if path ~= nil and #path > 2 and path[1][4] == 0 and path[#path][4] == shop.cell then
+				print(string.format("INFO shopWalk key=%s planet=%s fx=%.1f fy=%.1f cell=%d x=%.2f y=%.2f", key, shop.planet, fx, fy, shop.cell, shop.x, shop.y))
+				return "ok"
+			end
+		end
+	end
+	return "none"
+end
+
 -- cityShops → one INFO line per shop: rows, the cheapest price
 function FbLabTests:cityShops()
 	if FbCityShops == nil then print("ERROR FbCityShops not loaded"); return "none" end
