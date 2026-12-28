@@ -1777,3 +1777,16 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
 - **A Lua error in a conversation handler does not fail a scenario** (2026-12-22): `fb_masters.lua` called `waypointTo`, a `local`
   of `fb_trials.lua` / `fb_knight.lua` (a `local function` is visible in its own file only). The error came after the handler's state
   writes, so every check in `jedi-master` passed, and nothing reads the server's ERROR lines per scenario or looks at the datapad.
+
+## 2026-12-28 — town shops (Bestine, Mos Espa, Anchorhead)
+
+- **Starting a test server without copying `finalboss.tre` into Chuck's game folder:** point `SWG_LABDIR` at a
+  temporary settings folder holding the `claude-*.pass` files, `templates.jsonl` and the instance's `.built` /
+  `.running` stamps but no `client-dir`. The bench lock lives in that folder too, so take the real one first
+  (`SWG_INSTANCE=bench2 tools/swg lock …` without the override) and `unlock` it the same way when done; copy the
+  `.built` / `.running` stamps back.
+- The "Bestine Cantina" of the city data used to be a house tavern (cell 1528397). The large cantina west of the
+  starport (building 1028644, main room 1028647) has Mos Eisley's floor plan and furniture, so the Mos Eisley seat
+  preset drops straight in.
+- The window step of the shop scenarios (`window`, sixth argument) greps for a word of the keeper's `do_list`
+  answer, not the purchase system message.
