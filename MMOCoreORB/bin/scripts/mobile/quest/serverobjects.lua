@@ -924,6 +924,14 @@ includeFile("quest/tatooine/fb_theed_gallery.lua")   -- Final Boss: city shops
 includeFile("quest/tatooine/fb_coronet_outfitter.lua")   -- Final Boss: city shops
 includeFile("quest/tatooine/fb_coronet_speeders.lua")   -- Final Boss: city shops
 includeFile("quest/tatooine/fb_coronet_galley.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_bestine_outfitter.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_bestine_apothecary.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_bestine_galley.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_mos_espa_outfitter.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_mos_espa_speeders.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_mos_espa_galley.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_anchorhead_store.lua")   -- Final Boss: city shops
+includeFile("quest/tatooine/fb_anchorhead_speeders.lua")   -- Final Boss: city shops
 includeFile("quest/tatooine/fb_property_agent.lua")
 includeFile("quest/tatooine/fb_speeder_dealer.lua")
 includeFile("quest/tatooine/fb_imperial_armorer.lua")

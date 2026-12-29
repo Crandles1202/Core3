@@ -1,4 +1,4 @@
--- fb_city_shops_conv_handler.lua — Final Boss: one handler for the Theed and Coronet keepers.
+-- fb_city_shops_conv_handler.lua — Final Boss: one handler for all the city shop keepers.
 local ObjectManager = require("managers.object.object_manager")
 fbCityShopConvoHandler = conv_handler:new {}
 function fbCityShopConvoHandler:runScreenHandlers(pConvTemplate, pPlayer, pNpc, selectedOption, pConvScreen)

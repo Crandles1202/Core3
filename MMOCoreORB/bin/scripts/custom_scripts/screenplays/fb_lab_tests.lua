@@ -4565,7 +4565,46 @@ function FbLabTests:kitRoll(charName, level, humanoid, social, force)
 	return "ok"
 end
 
--- ---------------------------------------------------------------- Theed and Coronet shops
+-- ---------------------------------------------------------------- city shops
+-- lockCell:<cell oid>:on|off → shut an (inheriting) cell's door the way Ben Kenobi's hut does, or give it back; the
+-- walk-in scenario's control round. INFO lockCell cell=… locked=…
+function FbLabTests:lockCell(cell, on)
+	local pCell = getSceneObject(tonumber(cell))
+	if pCell == nil then print("ERROR lockCell: no cell " .. tostring(cell)); return "none" end
+	if on == "on" then
+		SceneObject(pCell):setContainerInheritPermissionsFromParent(false)
+		SceneObject(pCell):setContainerDefaultDenyPermission(WALKIN)
+		SceneObject(pCell):clearContainerDefaultAllowPermission(WALKIN)
+	else
+		SceneObject(pCell):clearContainerDefaultDenyPermission(WALKIN)
+		SceneObject(pCell):setContainerInheritPermissionsFromParent(true)
+	end
+	print("INFO lockCell cell=" .. tostring(cell) .. " locked=" .. tostring(on == "on"))
+	return "ok"
+end
+
+-- shopWalk:<shop key> → where a walk to an indoor keeper starts (a point outside the building the pathfinder gets in
+-- from) and ends. INFO shopWalk key=… planet=… fx=… fy=… cell=… x=… y=… (nothing when no way in is found)
+function FbLabTests:shopWalk(key)
+	local shop = FbCityShops ~= nil and FbCityShops.shops[key] or nil
+	local pCell = shop ~= nil and shop.cell ~= 0 and getSceneObject(shop.cell) or nil
+	local pBuilding = pCell ~= nil and SceneObject(pCell):getParent() or nil
+	if pBuilding == nil then print("ERROR shopWalk: no indoor keeper " .. tostring(key)); return "none" end
+	local bx, by = SceneObject(pBuilding):getWorldPositionX(), SceneObject(pBuilding):getWorldPositionY()
+	for _, r in ipairs({ 30, 45, 60, 90 }) do
+		for k = 0, 7 do
+			local fx, fy = bx + r * math.cos(k * math.pi / 4), by + r * math.sin(k * math.pi / 4)
+			local path = findPath(shop.planet, fx, fy, shop.x, shop.y, 0, shop.cell)
+			-- more than the two ends: a bare start-and-finish pair would be a line through the wall
+			if path ~= nil and #path > 2 and path[1][4] == 0 and path[#path][4] == shop.cell then
+				print(string.format("INFO shopWalk key=%s planet=%s fx=%.1f fy=%.1f cell=%d x=%.2f y=%.2f", key, shop.planet, fx, fy, shop.cell, shop.x, shop.y))
+				return "ok"
+			end
+		end
+	end
+	return "none"
+end
+
 -- cityShops → one INFO line per shop: rows, the cheapest price
 function FbLabTests:cityShops()
 	if FbCityShops == nil then print("ERROR FbCityShops not loaded"); return "none" end
@@ -4621,14 +4660,14 @@ function FbLabTests.checkCityShops()
 			if not templateExists(it.template) or (it.price or 0) <= 0 then bad[#bad + 1] = it.name end
 		end
 		check(label .. "rows_are_sellable", #items > 0 and #bad == 0, #items .. " rows; bad: " .. table.concat(bad, ", "))
-		if key:find("outfitter", 1, true) then
+		if shop.kind == "outfitter" then
 			local over = {}
 			for _, it in ipairs(items) do
 				local armor = it.template:find("/wearables/armor/", 1, true)
 				local ok = armor ~= nil and (it.template:find("/armor/padded/", 1, true) or it.template:find("/armor/bone/", 1, true))
 				ok = ok or it.template:find("_cdef.iff", 1, true)
-				-- the ex-CorSec man also sells the basic stimpack
-				ok = ok or (key == "coronet_outfitter" and it.template == "object/tangible/medicine/fb_stimpack_field.iff")
+				-- an outfitter marked `stim` also sells the basic stimpack
+				ok = ok or (shop.stim and it.template == "object/tangible/medicine/fb_stimpack_field.iff")
 				if armor then
 					local f = io.open("scripts/" .. it.template:gsub("%.iff$", ".lua"), "r")
 					local text = f and f:read("a") or ""
@@ -4641,22 +4680,31 @@ function FbLabTests.checkCityShops()
 				if not ok then over[#over + 1] = it.name end
 			end
 			check(label .. "shop_rung_only", #over == 0, table.concat(over, ", "))
-			if key == "coronet_outfitter" then
+			if shop.stim then
 				local stim = FbCityShops:find(key, "Field Stimpack")
 				check(label .. "sells_the_basic_stim", stim ~= nil and stim.price == 50)
 			end
-		elseif key == "theed_gallery" then
+		elseif shop.kind == "apothecary" then
+			local stim, unlabelled = false, {}
+			for _, it in ipairs(items) do
+				stim = stim or (it.template == "object/tangible/medicine/fb_stimpack_field.iff" and it.price == 50)
+				if it.template:find("/medpack_wound_", 1, true) and not it.name:find("(trained medics)", 1, true) then unlabelled[#unlabelled + 1] = it.name end
+			end
+			check(label .. "stim_and_labelled_packs", stim and #unlabelled == 0, "stim=" .. tostring(stim) .. " unlabelled: " .. table.concat(unlabelled, ", "))
+		elseif shop.kind == "gallery" then
 			local same = {}
 			for _, it in ipairs(items) do if merchant[it.template] then same[#same + 1] = it.name end end
 			check(label .. "not_the_merchants_goods", next(merchant) ~= nil and #same == 0, table.concat(same, ", "))
-		elseif key == "coronet_speeders" then
+		elseif shop.kind == "speeders" then
 			local low
 			for _, it in ipairs(items) do low = math.min(low or it.price, it.price) end
 			check(label .. "rook_valdanes_deeds", FbVehicleDealer ~= nil and items == FbVehicleDealer.items and low == 6000, "cheapest " .. tostring(low))
-		elseif key == "coronet_galley" then
+		elseif shop.kind == "galley" then
 			local empty = {}
 			for _, it in ipairs(items) do if (it.nutrition or 0) <= 0 then empty[#empty + 1] = it.name end end
 			check(label .. "every_row_is_the_chefs_and_fed", #items == #shop.chefRows and #empty == 0, #items .. "/" .. #shop.chefRows .. "; empty: " .. table.concat(empty, ", "))
+		else
+			check(label .. "has_a_known_kind", false, "kind=" .. tostring(shop.kind))
 		end
 	end
 end
