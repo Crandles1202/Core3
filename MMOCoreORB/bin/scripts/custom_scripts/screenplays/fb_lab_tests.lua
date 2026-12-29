@@ -4566,6 +4566,23 @@ function FbLabTests:kitRoll(charName, level, humanoid, social, force)
 end
 
 -- ---------------------------------------------------------------- city shops
+-- lockCell:<cell oid>:on|off → shut an (inheriting) cell's door the way Ben Kenobi's hut does, or give it back; the
+-- walk-in scenario's control round. INFO lockCell cell=… locked=…
+function FbLabTests:lockCell(cell, on)
+	local pCell = getSceneObject(tonumber(cell))
+	if pCell == nil then print("ERROR lockCell: no cell " .. tostring(cell)); return "none" end
+	if on == "on" then
+		SceneObject(pCell):setContainerInheritPermissionsFromParent(false)
+		SceneObject(pCell):setContainerDefaultDenyPermission(WALKIN)
+		SceneObject(pCell):clearContainerDefaultAllowPermission(WALKIN)
+	else
+		SceneObject(pCell):clearContainerDefaultDenyPermission(WALKIN)
+		SceneObject(pCell):setContainerInheritPermissionsFromParent(true)
+	end
+	print("INFO lockCell cell=" .. tostring(cell) .. " locked=" .. tostring(on == "on"))
+	return "ok"
+end
+
 -- shopWalk:<shop key> → where a walk to an indoor keeper starts (a point outside the building the pathfinder gets in
 -- from) and ends. INFO shopWalk key=… planet=… fx=… fy=… cell=… x=… y=… (nothing when no way in is found)
 function FbLabTests:shopWalk(key)

@@ -29,10 +29,22 @@ talk() {
 	check "$1_answers" "$(grep -aq "$4" "$BOTLOG" && echo 1 || echo 0)"
 }
 
+# tidy_bag : the shared test character keeps what every earlier run bought and its bag holds 100, after which every
+# purchase answers inventory_full. Destroy all but one of each kind of shop goods (one stays: the starter pistol).
+tidy_bag() {
+	local oid n=0
+	for oid in $(lab "inventory:$CHAR" 20 | sed -n 's/^.*INFO item oid=\([0-9]*\) path=\([^ ]*\).*/\1 \2/p' |
+			awk '$2 ~ /armor\/(padded|bone)\/|_cdef\.iff|fb_stimpack_field|medpack_wound_|painting\/|vehicle_deed\/|food\/crafted\/|drink/ { if (seen[$2]++) print $1 }'); do
+		lab "destroyObject:$oid" >/dev/null; n=$((n + 1))
+	done
+	say "   INFO tidy_bag: removed $n spare shop goods"
+}
+
 # buy <shop> <row> <price> : the public purchase, price deducted (the bot must be online); the reply is in BOUGHT.
 # keeper and buy set variables instead of printing: a check inside $( ) would lose its pass/fail count.
 buy() {
 	local c0 c1 out
+	[ -n "${TIDIED:-}" ] || { tidy_bag; TIDIED=1; }
 	c0=$(lab_kv "cash:$CHAR" cash)
 	out=$(lab "buyCity:$CHAR:$1:$2")
 	check_eq "$1_sells_$2" "$(sed -n 's/.*result=\([a-z_]*\).*/\1/p' <<<"$out" | head -n1)" "ok" "$out"
@@ -47,6 +59,7 @@ window() {
 	bot_bg --wait 15
 	wait_online || die "$CHAR never came online"
 	lab "gotoNpc:$CHAR:$2" >/dev/null
+	tidy_bag
 	c0=$(lab_kv "cash:$CHAR" cash)
 	wait "$BOT_PID"
 	bot --wait 10 --converse "$2" --options 0 --wait 1 --sui "$4" --sui-match "$3" --wait 2

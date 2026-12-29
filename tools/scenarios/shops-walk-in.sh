@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Every indoor city shopkeeper can be reached on foot: a seat starts outside the building and walks in with real
 # movement packets, which the server refuses at a door that does not admit the character (gotoNpc teleports past it).
-# The control round walks at a Jedi enclave, whose doors are shut to this character, and must be turned back.
+# The control round shuts one keeper's door: the same walk must then be turned back.
 # covers: fb_city_shops
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 SEAT="$REPO/tools/seat"
 NAME="labshops-$$"
 [ -n "$CHAR" ] || die "no Lab* character on account $BOT_USER (run: swg test bot)"
-cleanup() { "$SEAT" stop "$NAME" >/dev/null 2>&1 || true; }
+cleanup() { [ -n "${CELL:-}" ] && lab "lockCell:$CELL:off" >/dev/null; "$SEAT" stop "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
 field() { sed -n "s/.*[[:space:]]$1=\(-\{0,1\}[0-9.]*\).*/\1/p" <<<"$2"; }
@@ -41,19 +41,19 @@ for shop in theed_outfitter theed_apothecary coronet_outfitter coronet_galley be
 	check "${shop}_walked_in" "$OK" "cell $(field cell "$POS") want $(field cell "$R"), $DIST m from the keeper"
 done
 
-# control: the Light Jedi Enclave admits nobody below Padawan
-lab "travel:$CHAR:yavin4:-5575:4880" >/dev/null
-sleep 6
-CELL=$(lab "enclaveCells:$CHAR" 15 | grep -a '^INFO enclaveCell n=1 ' | sed -n 's/.* oid=\([0-9]*\).*/\1/p')
-if [ -n "$CELL" ]; then
-	walk_at yavin4 -5575 4880 "$CELL" 0 0
-	# a walk that never started would also leave him outside: require a route indoors and the server's bounce
-	check "control_route_goes_indoors" "$(grep -q 'ends indoors' <<<"$WALK" && echo 1 || echo 0)" "$(grep -a '^path' <<<"$WALK" | head -n1)"
-	check_ge "shut_door_bounces_him" "$BOUNCED" 1 "server moves during the walk: $BOUNCED"
-	check "shut_door_turns_him_back" "$([ -n "$POS" ] && [ "$(field cell "$POS")" != "$CELL" ] && echo 1 || echo 0)" "cell $(field cell "$POS"), refused cell $CELL"
-else
-	check "shut_door_turns_him_back" 0 "no enclave cell"
-fi
+# control: shut the last keeper's door; the same walk must now be turned back, and pass again once it is given back
+R=$(lab "shopWalk:anchorhead_store" 20 | grep -a '^INFO shopWalk' | head -n1)
+CELL=$(field cell "$R")
+again() { walk_at tatooine "$(field fx "$R")" "$(field fy "$R")" "$CELL" "$(field x "$R")" "$(field y "$R")"; }
+lab "lockCell:$CELL:on" >/dev/null
+again
+lab "lockCell:$CELL:off" >/dev/null
+# a walk that never started would also leave him outside: require a route indoors and the server's bounce
+check "control_route_goes_indoors" "$(grep -q 'ends indoors' <<<"$WALK" && echo 1 || echo 0)" "$(grep -a '^path' <<<"$WALK" | head -n1)"
+check_ge "shut_door_bounces_him" "$BOUNCED" 1 "server moves during the walk: $BOUNCED"
+check "shut_door_turns_him_back" "$([ -n "$POS" ] && [ "$(field cell "$POS")" != "$CELL" ] && echo 1 || echo 0)" "cell $(field cell "$POS"), refused cell $CELL"
+again
+check_eq "door_open_again" "$(field cell "$POS")" "$CELL"
 
 lab "travel:$CHAR:tatooine:3528:-4804" >/dev/null
 sleep 6
