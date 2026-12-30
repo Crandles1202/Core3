@@ -1790,3 +1790,12 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   preset drops straight in.
 - The window step of the shop scenarios (`window`, sixth argument) greps for a word of the keeper's `do_list`
   answer, not the purchase system message.
+
+## Colour ability icons (feature/cuicons)
+
+- The client tints ability button icons from the button style (`Styles.Icon.button.combat1..3/neutral/social`:
+  `PalNormalIcon`, `NormalIconColor`), picked by the command's category, not per icon. Colour art needs the tint off
+  the style; icons left outline get it back on their own `ImageStyle` (`Color='#70E9FE'`). Fixed colour: they no
+  longer follow a changed UI palette.
+- `Styles.Icon.state.cover` / `rallied` / `aiming` are both toolbar icons and HUD status indicators.
+- A game folder pointed at production keeps its archive: `tools/tre install` reads `loginServerPort0` there.

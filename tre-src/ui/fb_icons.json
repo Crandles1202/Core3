@@ -1,0 +1,3821 @@
+{
+ "_comment": "written by tools/uipatch gen; the colour ability icons ('SWGEmu CU GUI Mod 1.4' by Kayliaah)",
+ "assets": "cu-icons",
+ "base_sha256": "8b27b8d9220adb49c37d54e33ae60a658878d51fa932c43ff5a4b582b06eff67",
+ "sheets": {
+  "ui_new_icons_temp": "a7a2c75a5854db474fb7c19c6189855c449055c3b68d250c5fc3f5e0a56d82a6",
+  "ui_new_icons_temp2": "8ba0755cb0dcdfec42e7bd078ac5bec8539931c9b84715519b2a936b04782dc9",
+  "ui_new_icons_temp2_2": "d621c7b05f9629bf82eb8c9d99e82581e0f086b4a3216ae0115c5b86c25ce462",
+  "ui_new_icons_temp2_3": "604d688cdf7600fd616c936b1913ca4b232264589eccf709ed041493cf4931b6",
+  "ui_new_icons_temp3": "b9006b37d0797a67f954d85ffb6fb024355b322cdc4e22bc58d6c064f75064b3",
+  "ui_new_icons_temp3_2": "c28bb53a2a4a86bddcb9323ba53958db6724f29dec33f1f6a87e5f510151a092",
+  "ui_new_icons_temp3_3": "43868ab1d9d62d9e71dd9e84a42259fa9217a87a122a754a4228d5552c166553",
+  "ui_new_icons_temp4": "fb9384f0e4b43cc526a2c49e640253ffacdfae325adbbe50c4fdeb29cda90de4",
+  "ui_new_icons_temp4_2": "73ded5da2c3db2f15a48e843c7d13cd8d9fd42e07ae553c2ab7c00caf28f5d28",
+  "ui_new_icons_temp5": "805f3ef892ff491665d34342f120b5ed019aa61f371d638f53b6c9d1b362f36a",
+  "ui_new_icons_temp5_2": "d93003537067ef68d6101abea1a58f44581cc853e5ab24c1974e1f20f00bb5ea",
+  "ui_new_icons_temp6": "88f5b6ead3c28d03b6e8fb305cd68d325f1a07a6d39567907b25af3a2288e60f",
+  "ui_new_icons_temp6_2": "2413e6ef07591b148a49b0daf888dcfa79c0aa492504ab80ac0ad5a027ac5d03",
+  "ui_new_icons_temp7": "8cff0f9ab5761764803b91e50e604c62668982d06af189f21b22d9ef539828cf",
+  "ui_new_icons_temp8": "70bda2571f58c54a6d2f84774ed3ca3ad530823c2643fb48414fa839061cf33f",
+  "ui_new_icons_temp8_2": "08aa138833f2d8752b72a0ccb5038c6ef8c65cde01513add9ed4f8b187dd2506",
+  "ui_new_icons_temp8_3": "013a3a78bceb0b593c3ccfc205cc4f7275cc574c4ea4abc73bd07b6b81bb6a94",
+  "ui_new_icons_temp9": "774d4074ba0f2bbf675ee6e96542ea183f58f4258f54f420909d02503ce23ee6",
+  "ui_new_icons_temp9_2": "e654ba73bca38fd24c9e66c51f1f97a29a7e2028fb170cedaf87d2b39e5d4eb5",
+  "ui_new_icons_temp_2": "2f3d66dc22b130fe72bec941ebf426550597823ec9922eafee476a7b74afa6c2"
+ },
+ "attrs": {
+  "Styles.Icon.button.combat1.style": {
+   "PalNormalIcon": null,
+   "NormalIconColor": null,
+   "PalHoverIcon": "icon"
+  },
+  "Styles.Icon.button.combat2.style": {
+   "PalNormalIcon": null,
+   "NormalIconColor": null,
+   "PalHoverIcon": "icon"
+  },
+  "Styles.Icon.button.combat3.style": {
+   "PalNormalIcon": null,
+   "NormalIconColor": null,
+   "PalHoverIcon": "icon"
+  },
+  "Styles.Icon.button.neutral.style": {
+   "PalNormalIcon": null,
+   "NormalIconColor": null,
+   "PalHoverIcon": "icon"
+  },
+  "Styles.Icon.button.social.style": {
+   "PalNormalIcon": null,
+   "NormalIconColor": null,
+   "PalHoverIcon": "icon"
+  }
+ },
+ "tint": {
+  "namespaces": [
+   "Styles.Icon.command",
+   "Styles.Icon.jedi",
+   "Styles.Icon.music",
+   "Styles.Icon.social",
+   "Styles.Icon.mood"
+  ],
+  "source": "ui_rebel_icons",
+  "color": "#70E9FE"
+ },
+ "new": [
+  "Styles.Icon.music.breakdance",
+  "Styles.Icon.music.footloose",
+  "Styles.Icon.music.funk",
+  "Styles.Icon.music.starwars1",
+  "Styles.Icon.music.starwars2",
+  "Styles.Icon.music.starwars3",
+  "Styles.Icon.music.starwars4",
+  "Styles.Icon.music.tumble"
+ ],
+ "set": {
+  "Styles.Icon.command.actionShot1": {
+   "Source": "ui_new_icons_temp4_2",
+   "SourceRect": "112,304,160,352",
+   "Color": null
+  },
+  "Styles.Icon.command.actionShot2": {
+   "Source": "ui_new_icons_temp4_2",
+   "SourceRect": "112,304,160,352",
+   "Color": null
+  },
+  "Styles.Icon.command.aim": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,17,64,64",
+   "Color": null
+  },
+  "Styles.Icon.command.applyDisease": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "304,16,351,63",
+   "Color": null
+  },
+  "Styles.Icon.command.applyPoison": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "353,16,400,63",
+   "Color": null
+  },
+  "Styles.Icon.command.areaTrack": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "65,113,112,160",
+   "Color": null
+  },
+  "Styles.Icon.command.berserk1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "209,17,256,64",
+   "Color": null
+  },
+  "Styles.Icon.command.berserk2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "209,17,256,64",
+   "Color": null
+  },
+  "Styles.Icon.command.bleedingShot": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "256,160,304,208",
+   "Color": null
+  },
+  "Styles.Icon.command.bodyShot1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,17,448,64",
+   "Color": null
+  },
+  "Styles.Icon.command.bodyShot2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,17,448,64",
+   "Color": null
+  },
+  "Styles.Icon.command.bodyShot3": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,17,448,64",
+   "Color": null
+  },
+  "Styles.Icon.command.boostMorale": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "161,305,208,352",
+   "Color": null
+  },
+  "Styles.Icon.command.burstShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,65,64,112",
+   "Color": null
+  },
+  "Styles.Icon.command.burstShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,65,64,112",
+   "Color": null
+  },
+  "Styles.Icon.command.centerOfBeing": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "65,65,112,112",
+   "Color": null
+  },
+  "Styles.Icon.command.chargeShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "113,449,160,496",
+   "Color": null
+  },
+  "Styles.Icon.command.chargeShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "113,449,160,496",
+   "Color": null
+  },
+  "Styles.Icon.command.colorlights": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,161,448,208",
+   "Color": null
+  },
+  "Styles.Icon.command.conceal": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,257,448,304",
+   "Color": null
+  },
+  "Styles.Icon.command.concealShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "113,65,160,112",
+   "Color": null
+  },
+  "Styles.Icon.command.confusionShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,353,304,400",
+   "Color": null
+  },
+  "Styles.Icon.command.cripplingShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "113,401,160,448",
+   "Color": null
+  },
+  "Styles.Icon.command.cureDisease": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "160,112,208,160",
+   "Color": null
+  },
+  "Styles.Icon.command.curePoison": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "352,64,400,112",
+   "Color": null
+  },
+  "Styles.Icon.command.dazzle": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "113,113,160,160",
+   "Color": null
+  },
+  "Styles.Icon.command.diagnose": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "113,17,160,64",
+   "Color": null
+  },
+  "Styles.Icon.command.disarmingShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "209,65,256,112",
+   "Color": null
+  },
+  "Styles.Icon.command.disarmingShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "209,65,256,112",
+   "Color": null
+  },
+  "Styles.Icon.command.distract": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,161,448,208",
+   "Color": null
+  },
+  "Styles.Icon.command.diveShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,65,304,112",
+   "Color": null
+  },
+  "Styles.Icon.command.doubleTap": {
+   "Source": "ui_new_icons_temp9_2",
+   "SourceRect": "303,15,352,64",
+   "Color": null
+  },
+  "Styles.Icon.command.dragincapacitatedplayer": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "449,161,496,208",
+   "Color": null
+  },
+  "Styles.Icon.command.emboldenPets": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "65,257,112,304",
+   "Color": null
+  },
+  "Styles.Icon.command.enragePets": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "17,257,64,304",
+   "Color": null
+  },
+  "Styles.Icon.command.equilibrium": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "257,305,304,352",
+   "Color": null
+  },
+  "Styles.Icon.command.extinguishFire": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "305,353,352,400",
+   "Color": null
+  },
+  "Styles.Icon.command.eyeShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "401,65,448,112",
+   "Color": null
+  },
+  "Styles.Icon.command.fanshot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "449,65,496,112",
+   "Color": null
+  },
+  "Styles.Icon.command.fastBlast": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "352,112,400,160",
+   "Color": null
+  },
+  "Styles.Icon.command.feignDeath": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,113,64,160",
+   "Color": null
+  },
+  "Styles.Icon.command.fireAcidCone1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "352,304,400,352",
+   "Color": null
+  },
+  "Styles.Icon.command.fireAcidCone2": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "352,304,400,352",
+   "Color": null
+  },
+  "Styles.Icon.command.fireAcidSingle1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "448,64,495,112",
+   "Color": null
+  },
+  "Styles.Icon.command.fireAcidSingle2": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "448,64,495,112",
+   "Color": null
+  },
+  "Styles.Icon.command.fireLightningCone1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "256,208,304,256",
+   "Color": null
+  },
+  "Styles.Icon.command.fireLightningCone2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "256,208,304,256",
+   "Color": null
+  },
+  "Styles.Icon.command.fireLightningSingle1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "112,160,160,208",
+   "Color": null
+  },
+  "Styles.Icon.command.fireLightningSingle2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "112,160,160,208",
+   "Color": null
+  },
+  "Styles.Icon.command.firejet": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "449,65,496,112",
+   "Color": null
+  },
+  "Styles.Icon.command.firstAid": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "64,16,112,64",
+   "Color": null
+  },
+  "Styles.Icon.command.flameCone1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "448,112,495,160",
+   "Color": null
+  },
+  "Styles.Icon.command.flameCone2": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "448,112,495,160",
+   "Color": null
+  },
+  "Styles.Icon.command.flameSingle1": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "256,352,304,400",
+   "Color": null
+  },
+  "Styles.Icon.command.flameSingle2": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "256,352,304,400",
+   "Color": null
+  },
+  "Styles.Icon.command.flurryShot1": {
+   "Source": "ui_new_icons_temp8_2",
+   "SourceRect": "256,448,304,495",
+   "Color": null
+  },
+  "Styles.Icon.command.flurryShot2": {
+   "Source": "ui_new_icons_temp8_2",
+   "SourceRect": "256,448,304,495",
+   "Color": null
+  },
+  "Styles.Icon.command.flushingShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "160,160,208,208",
+   "Color": null
+  },
+  "Styles.Icon.command.flushingShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "160,160,208,208",
+   "Color": null
+  },
+  "Styles.Icon.command.forage": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "308,113,354,160",
+   "Color": null
+  },
+  "Styles.Icon.command.forceofWill": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "353,257,400,304",
+   "Color": null
+  },
+  "Styles.Icon.command.formup": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "257,257,304,304",
+   "Color": null
+  },
+  "Styles.Icon.command.fullAutoArea1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "113,113,160,160",
+   "Color": null
+  },
+  "Styles.Icon.command.fullAutoArea2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "113,113,160,160",
+   "Color": null
+  },
+  "Styles.Icon.command.fullAutoSingle1": {
+   "Source": "ui_new_icons_temp_2",
+   "SourceRect": "113,113,160,160",
+   "Color": null
+  },
+  "Styles.Icon.command.fullAutoSingle2": {
+   "Source": "ui_new_icons_temp_2",
+   "SourceRect": "113,113,160,160",
+   "Color": null
+  },
+  "Styles.Icon.command.grantZoningRights": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "113,353,160,400",
+   "Color": null
+  },
+  "Styles.Icon.command.headShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "161,113,208,160",
+   "Color": null
+  },
+  "Styles.Icon.command.headShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "161,113,208,160",
+   "Color": null
+  },
+  "Styles.Icon.command.headShot3": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "161,113,208,160",
+   "Color": null
+  },
+  "Styles.Icon.command.healDamage": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "16,256,64,304",
+   "Color": null
+  },
+  "Styles.Icon.command.healEnhance": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.command.healMind": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "161,65,208,113",
+   "Color": null
+  },
+  "Styles.Icon.command.healState": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "400,64,448,112",
+   "Color": null
+  },
+  "Styles.Icon.command.healWound": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "64,256,112,304",
+   "Color": null
+  },
+  "Styles.Icon.command.healthShot1": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "112,304,160,352",
+   "Color": null
+  },
+  "Styles.Icon.command.healthShot2": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "112,304,160,352",
+   "Color": null
+  },
+  "Styles.Icon.command.intimidate1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,113,304,160",
+   "Color": null
+  },
+  "Styles.Icon.command.intimidate2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,113,304,160",
+   "Color": null
+  },
+  "Styles.Icon.command.kipUpShot": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "64,256,112,304",
+   "Color": null
+  },
+  "Styles.Icon.command.knockdownFire": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "112,112,160,160",
+   "Color": null
+  },
+  "Styles.Icon.command.lastDitch": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "401,257,448,304",
+   "Color": null
+  },
+  "Styles.Icon.command.legShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,257,304,304",
+   "Color": null
+  },
+  "Styles.Icon.command.legShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,257,304,304",
+   "Color": null
+  },
+  "Styles.Icon.command.legShot3": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,257,304,304",
+   "Color": null
+  },
+  "Styles.Icon.command.lowBlow": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "113,305,160,352",
+   "Color": null
+  },
+  "Styles.Icon.command.maskScent": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "353,113,400,160",
+   "Color": null
+  },
+  "Styles.Icon.command.medicalForage": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "449,113,496,160",
+   "Color": null
+  },
+  "Styles.Icon.command.meditate": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "209,305,256,352",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hBodyhit3": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "400,16,448,64",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hScatterhit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "208,304,256,352",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hScatterhit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "208,304,256,352",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hblindhit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "400,64,448,112",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hblindhit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "400,64,448,112",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hbodyhit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "400,16,448,64",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hbodyhit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "400,16,448,64",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hdizzyhit1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "304,208,352,256",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hdizzyhit2": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "304,208,352,256",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hhealthhit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "64,160,112,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hhealthhit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "64,160,112,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hhit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,161,64,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hhit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,161,64,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hhit3": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,161,64,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hlunge1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "208,352,256,400",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hlunge2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "208,352,256,400",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hspinattack1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "352,352,400,400",
+   "Color": null
+  },
+  "Styles.Icon.command.melee1hspinattack2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "352,352,400,400",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2harea1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "208,352,256,400",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2harea2": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "208,352,256,400",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2harea3": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "208,352,256,400",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hheadhit1": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "257,304,304,352",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hheadhit2": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "257,304,304,352",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hheadhit3": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "257,304,304,352",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hhit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,161,64,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hhit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,161,64,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hhit3": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,161,64,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hlunge1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "448,400,495,448",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hlunge2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "448,400,495,448",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hmindhit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "449,113,495,159",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hmindhit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "449,113,495,159",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hspinattack1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "256,160,304,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hspinattack2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "256,160,304,208",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hsweep1": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "16,400,64,447",
+   "Color": null
+  },
+  "Styles.Icon.command.melee2hsweep2": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "16,400,64,447",
+   "Color": null
+  },
+  "Styles.Icon.command.mindShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "400,112,448,160",
+   "Color": null
+  },
+  "Styles.Icon.command.mindShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "400,112,448,160",
+   "Color": null
+  },
+  "Styles.Icon.command.multitargetPistolShot": {
+   "Source": "ui_new_icons_temp5_2",
+   "SourceRect": "257,352,304,400",
+   "Color": null
+  },
+  "Styles.Icon.command.overchargeShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "111,17,157,63",
+   "Color": null
+  },
+  "Styles.Icon.command.overchargeShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "111,17,157,63",
+   "Color": null
+  },
+  "Styles.Icon.command.panicShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "209,161,256,208",
+   "Color": null
+  },
+  "Styles.Icon.command.pistolMeleeDefense1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "64,112,113,160",
+   "Color": null
+  },
+  "Styles.Icon.command.pistolMeleeDefense2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "64,112,113,160",
+   "Color": null
+  },
+  "Styles.Icon.command.pointBlankArea1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "353,161,400,208",
+   "Color": null
+  },
+  "Styles.Icon.command.pointBlankArea2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "353,161,400,208",
+   "Color": null
+  },
+  "Styles.Icon.command.pointBlankSingle1": {
+   "Source": "ui_new_icons_temp_2",
+   "SourceRect": "353,161,400,208",
+   "Color": null
+  },
+  "Styles.Icon.command.pointBlankSingle2": {
+   "Source": "ui_new_icons_temp_2",
+   "SourceRect": "353,161,400,208",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmHit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "208,112,256,160",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmHit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "208,112,256,160",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmStun1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,449,304,496",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmSweep1": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "112,352,160,400",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmSweep2": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "112,352,160,400",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmactionhit1": {
+   "Source": "ui_new_icons_temp9",
+   "SourceRect": "304,112,352,160",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmactionhit2": {
+   "Source": "ui_new_icons_temp9",
+   "SourceRect": "304,112,352,160",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmarea1": {
+   "Source": "ui_new_icons_temp9",
+   "SourceRect": "160,352,208,400",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmarea2": {
+   "Source": "ui_new_icons_temp9",
+   "SourceRect": "160,352,208,400",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmhit3": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "208,112,256,160",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmleghit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "112,304,160,352",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmleghit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "112,304,160,352",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmleghit3": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "112,304,160,352",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmlunge1": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "448,208,496,256",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmlunge2": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "448,208,496,256",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmspinattack1": {
+   "Source": "ui_new_icons_temp9",
+   "SourceRect": "112,208,160,256",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmspinattack2": {
+   "Source": "ui_new_icons_temp9",
+   "SourceRect": "112,208,160,256",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmstun2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,449,304,496",
+   "Color": null
+  },
+  "Styles.Icon.command.powerBoost": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "448,160,495,208",
+   "Color": null
+  },
+  "Styles.Icon.command.quickHeal": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "18,208,65,255",
+   "Color": null
+  },
+  "Styles.Icon.command.recruitSkillTrainer": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "113,401,160,448",
+   "Color": null
+  },
+  "Styles.Icon.command.regeneration": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "353,305,400,352",
+   "Color": null
+  },
+  "Styles.Icon.command.registerWithLocation": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "449,305,496,352",
+   "Color": null
+  },
+  "Styles.Icon.command.rescue": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "448,64,495,112",
+   "Color": null
+  },
+  "Styles.Icon.command.retreat": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "113,209,160,256",
+   "Color": null
+  },
+  "Styles.Icon.command.revivePlayer": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "400,208,448,256",
+   "Color": null
+  },
+  "Styles.Icon.command.rollShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "449,257,496,304",
+   "Color": null
+  },
+  "Styles.Icon.command.sample": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "449,257,496,304",
+   "Color": null
+  },
+  "Styles.Icon.command.sampledna": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "209,209,256,256",
+   "Color": null
+  },
+  "Styles.Icon.command.scatterShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "65,305,112,352",
+   "Color": null
+  },
+  "Styles.Icon.command.scatterShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "65,305,112,352",
+   "Color": null
+  },
+  "Styles.Icon.command.smokeBomb": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "17,209,64,256",
+   "Color": null
+  },
+  "Styles.Icon.command.sniperShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "353,209,400,256",
+   "Color": null
+  },
+  "Styles.Icon.command.spotlight": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "449,209,496,256",
+   "Color": null
+  },
+  "Styles.Icon.command.sprayShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,257,64,304",
+   "Color": null
+  },
+  "Styles.Icon.command.startdance": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "161,209,208,256",
+   "Color": null
+  },
+  "Styles.Icon.command.startleShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,449,64,496",
+   "Color": null
+  },
+  "Styles.Icon.command.startleShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,449,64,496",
+   "Color": null
+  },
+  "Styles.Icon.command.startmusic": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "161,161,208,208",
+   "Color": null
+  },
+  "Styles.Icon.command.steadyAim": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "65,257,112,304",
+   "Color": null
+  },
+  "Styles.Icon.command.stopdance": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "209,209,256,256",
+   "Color": null
+  },
+  "Styles.Icon.command.stopmusic": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "209,161,256,208",
+   "Color": null
+  },
+  "Styles.Icon.command.stoppingShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "449,401,496,448",
+   "Color": null
+  },
+  "Styles.Icon.command.strafeshot1": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "64,352,112,400",
+   "Color": null
+  },
+  "Styles.Icon.command.strafeshot2": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "64,352,112,400",
+   "Color": null
+  },
+  "Styles.Icon.command.suppressionFire1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "65,353,112,400",
+   "Color": null
+  },
+  "Styles.Icon.command.suppressionFire2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "65,353,112,400",
+   "Color": null
+  },
+  "Styles.Icon.command.surpriseShot": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "208,160,256,208",
+   "Color": null
+  },
+  "Styles.Icon.command.survey": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,209,448,256",
+   "Color": null
+  },
+  "Styles.Icon.command.sysGroup": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "17,353,64,400",
+   "Color": null
+  },
+  "Styles.Icon.command.tame": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "209,161,256,208",
+   "Color": null
+  },
+  "Styles.Icon.command.taunt": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,305,304,352",
+   "Color": null
+  },
+  "Styles.Icon.command.tenddamage": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "304,256,352,304",
+   "Color": null
+  },
+  "Styles.Icon.command.tendwound": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "17,17,64,64",
+   "Color": null
+  },
+  "Styles.Icon.command.threatenShot": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "16,160,64,208",
+   "Color": null
+  },
+  "Styles.Icon.command.torsoShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,401,64,448",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedBlind1": {
+   "Source": "ui_new_icons_temp7",
+   "SourceRect": "16,208,65,256",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedDizzy1": {
+   "Source": "ui_new_icons_temp7",
+   "SourceRect": "160,208,208,256",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedHit1": {
+   "Source": "ui_new_icons_temp7",
+   "SourceRect": "64,208,112,256",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedHit2": {
+   "Source": "ui_new_icons_temp7",
+   "SourceRect": "64,208,112,256",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedLegHit1": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "304,400,352,448",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedStun1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "208,256,256,304",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedbodyhit1": {
+   "Source": "ui_new_icons_temp7",
+   "SourceRect": "448,160,496,207",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedcombo1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "448,160,495,208",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedcombo2": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "448,160,495,208",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedheadhit1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "112,256,160,304",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedhit3": {
+   "Source": "ui_new_icons_temp7",
+   "SourceRect": "64,208,112,256",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedknockdown1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "304,256,352,304",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedknockdown2": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "304,256,352,304",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedlunge1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "256,256,304,304",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedlunge2": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "256,256,304,304",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedspinattack1": {
+   "Source": "ui_new_icons_temp6_2",
+   "SourceRect": "256,448,304,495",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedspinattack2": {
+   "Source": "ui_new_icons_temp6_2",
+   "SourceRect": "256,448,304,495",
+   "Color": null
+  },
+  "Styles.Icon.command.underHandShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "449,305,496,352",
+   "Color": null
+  },
+  "Styles.Icon.command.ventriloquism": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "353,17,400,64",
+   "Color": null
+  },
+  "Styles.Icon.command.vitalize": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "305,305,352,352",
+   "Color": null
+  },
+  "Styles.Icon.command.volleyFire": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "358,17,401,63",
+   "Color": null
+  },
+  "Styles.Icon.command.warcry1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "64,17,110,63",
+   "Color": null
+  },
+  "Styles.Icon.command.warcry2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "64,17,110,63",
+   "Color": null
+  },
+  "Styles.Icon.command.warningShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "305,305,352,352",
+   "Color": null
+  },
+  "Styles.Icon.command.wildShot1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "16,304,64,352",
+   "Color": null
+  },
+  "Styles.Icon.command.wildShot2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "16,304,64,352",
+   "Color": null
+  },
+  "Styles.Icon.command.wookieeRoar": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,305,304,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hComboHit1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "16,400,64,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hComboHit2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "16,400,64,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hComboHit3": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "16,400,64,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hFlurry": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "400,400,448,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hFlurry2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "400,400,448,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hHeadHit1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "112,352,160,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hHeadHit2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "112,352,160,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hHeadHit3": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "112,352,160,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hhit1": {
+   "Source": "ui_new_icons_temp_2",
+   "SourceRect": "448,112,496,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hhit2": {
+   "Source": "ui_new_icons_temp_2",
+   "SourceRect": "448,112,496,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber1hhit3": {
+   "Source": "ui_new_icons_temp_2",
+   "SourceRect": "448,112,496,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hBodyHit1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "256,400,304,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hBodyHit2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "256,400,304,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hBodyHit3": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "256,400,304,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hFrenzy": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "16,448,64,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hHit1": {
+   "Source": "ui_new_icons_temp2_2",
+   "SourceRect": "304,352,352,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hHit2": {
+   "Source": "ui_new_icons_temp2_2",
+   "SourceRect": "304,352,352,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hHit3": {
+   "Source": "ui_new_icons_temp2_2",
+   "SourceRect": "304,352,352,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hSweep1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "352,64,400,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hSweep2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "352,64,400,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hSweep3": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "352,64,400,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.Saber2hphantom": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "352,448,400,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberPolearmHit1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "256,16,304,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberPolearmHit2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "256,16,304,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberPolearmHit3": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "256,16,304,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberPolearmLegHit1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "16,352,64,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberPolearmLegHit2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "16,352,64,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberPolearmLegHit3": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "16,352,64,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberPolearmSpinAttack1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "208,64,256,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberPolearmSpinAttack2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "208,64,256,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberPolearmSpinAttack3": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "208,64,256,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberSlash1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "17,113,64,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberSlash2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "17,113,64,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberThrow1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "448,65,495,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberThrow2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "448,65,495,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberpolearmDervish": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "65,65,112,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.SaberpolearmDervish2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "65,65,112,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.animalAttack": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "352,16,400,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.animalCalm": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "256,448,304,495",
+   "Color": null
+  },
+  "Styles.Icon.jedi.animalScare": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "64,16,112,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.avoidIncapacitation": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "17,17,64,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.channelForce": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "401,113,448,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.drainForce": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "209,449,256,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceAbsorb1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "257,305,304,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceAbsorb2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "257,305,304,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceArmor1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "305,401,352,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceArmor2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "305,401,352,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceChoke": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "305,17,352,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceCureDisease": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "65,353,112,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceCurePoison": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "113,449,160,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceFeedback1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "65,401,112,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceFeedback2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "65,401,112,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceIntimidate": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "161,449,208,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceIntimidate1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "161,449,208,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceIntimidate2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "161,449,208,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceKnockdown1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "161,65,208,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceKnockdown2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "161,65,208,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceKnockdown3": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "161,65,208,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceLightningCone1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,305,448,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceLightningCone2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,305,448,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceLightningSingle1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "353,305,400,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceLightningSingle2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "353,305,400,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceMeditate": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "305,449,352,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceResistBleeding": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "353,17,400,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceResistDisease": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "113,113,160,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceResistPoison": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "401,17,448,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceResistStates": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "353,353,400,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceRun1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "209,113,256,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceRun2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "209,113,256,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceRun3": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "209,113,256,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceShield1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "449,401,496,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceShield2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "449,401,496,448",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceSpeed1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,353,448,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceSpeed2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,353,448,400",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceThrow1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "449,65,496,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceThrow2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "449,65,496,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceWeaken1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "353,113,400,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.forceWeaken2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "353,113,400,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healActionSelf1": {
+   "Source": "ui_new_icons_temp2_3",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healActionSelf2": {
+   "Source": "ui_new_icons_temp2_3",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healActionWoundOther1": {
+   "Source": "ui_new_icons_temp3_2",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healActionWoundOther2": {
+   "Source": "ui_new_icons_temp3_2",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healActionWoundSelf1": {
+   "Source": "ui_new_icons_temp8_2",
+   "SourceRect": "352,304,400,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healActionWoundSelf2": {
+   "Source": "ui_new_icons_temp8_2",
+   "SourceRect": "352,304,400,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healAllOther1": {
+   "Source": "ui_new_icons_temp3_2",
+   "SourceRect": "16,16,64,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healAllOther2": {
+   "Source": "ui_new_icons_temp3_2",
+   "SourceRect": "16,16,64,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healAllSelf1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "400,64,448,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healAllSelf2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "400,64,448,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healBattleFatigueSelf1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "448,304,496,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healBattleFatigueSelf2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "448,304,496,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healHealthSelf1": {
+   "Source": "ui_new_icons_temp2_2",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healHealthSelf2": {
+   "Source": "ui_new_icons_temp2_2",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healHealthWoundOther1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healHealthWoundOther2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healHealthWoundSelf1": {
+   "Source": "ui_new_icons_temp8_3",
+   "SourceRect": "352,304,400,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healHealthWoundSelf2": {
+   "Source": "ui_new_icons_temp8_3",
+   "SourceRect": "352,304,400,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healMindSelf1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healMindSelf2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healMindWoundOther1": {
+   "Source": "ui_new_icons_temp3_3",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healMindWoundOther2": {
+   "Source": "ui_new_icons_temp3_3",
+   "SourceRect": "208,16,256,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healMindWoundSelf1": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "352,304,400,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healMindWoundSelf2": {
+   "Source": "ui_new_icons_temp8",
+   "SourceRect": "352,304,400,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healStatesOther": {
+   "Source": "ui_new_icons_temp3_2",
+   "SourceRect": "112,16,160,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healStatesSelf": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "112,112,160,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.jediMindTrick": {
+   "Source": "ui_new_icons_temp2_2",
+   "SourceRect": "353,257,400,304",
+   "Color": null
+  },
+  "Styles.Icon.jedi.mindBlast1": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,449,448,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.mindBlast2": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,449,448,496",
+   "Color": null
+  },
+  "Styles.Icon.jedi.regainConsciousness": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "161,17,208,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.saberThrow3": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "448,65,495,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.stopBleeding": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "305,305,352,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.totalHealOther": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "160,16,208,64",
+   "Color": null
+  },
+  "Styles.Icon.jedi.totalHealSelf": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "113,305,160,352",
+   "Color": null
+  },
+  "Styles.Icon.jedi.transferForce": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "449,113,496,160",
+   "Color": null
+  },
+  "Styles.Icon.music.ballad": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "209,449,256,496",
+   "Color": null
+  },
+  "Styles.Icon.music.breakdance": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "304,112,352,160"
+  },
+  "Styles.Icon.music.ceremonial": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "113,449,160,496",
+   "Color": null
+  },
+  "Styles.Icon.music.dance_flourish1": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "113,161,160,208",
+   "Color": null
+  },
+  "Styles.Icon.music.dance_flourish2": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "161,161,208,208",
+   "Color": null
+  },
+  "Styles.Icon.music.dance_flourish3": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "209,161,256,208",
+   "Color": null
+  },
+  "Styles.Icon.music.dance_flourish4": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "257,161,304,208",
+   "Color": null
+  },
+  "Styles.Icon.music.dance_flourish5": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "305,161,352,208",
+   "Color": null
+  },
+  "Styles.Icon.music.dance_flourish6": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "353,161,400,208",
+   "Color": null
+  },
+  "Styles.Icon.music.dance_flourish7": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "401,161,448,208",
+   "Color": null
+  },
+  "Styles.Icon.music.dance_flourish8": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "449,161,496,208",
+   "Color": null
+  },
+  "Styles.Icon.music.exotic": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "353,113,400,160",
+   "Color": null
+  },
+  "Styles.Icon.music.folk": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "161,257,208,304",
+   "Color": null
+  },
+  "Styles.Icon.music.footloose": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "400,112,448,160"
+  },
+  "Styles.Icon.music.funk": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "208,256,256,304"
+  },
+  "Styles.Icon.music.inept": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "401,17,448,64",
+   "Color": null
+  },
+  "Styles.Icon.music.jazz": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "257,449,304,496",
+   "Color": null
+  },
+  "Styles.Icon.music.lyrical": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "449,17,496,64",
+   "Color": null
+  },
+  "Styles.Icon.music.lyrical2": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "449,17,496,64",
+   "Color": null
+  },
+  "Styles.Icon.music.mime": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "17,161,64,208",
+   "Color": null
+  },
+  "Styles.Icon.music.popular": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "449,113,496,160",
+   "Color": null
+  },
+  "Styles.Icon.music.rhythmic": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "161,113,208,160",
+   "Color": null
+  },
+  "Styles.Icon.music.rigid": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "65,161,112,208",
+   "Color": null
+  },
+  "Styles.Icon.music.rock": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "65,449,112,496",
+   "Color": null
+  },
+  "Styles.Icon.music.song_flourish1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "113,401,160,448",
+   "Color": null
+  },
+  "Styles.Icon.music.song_flourish2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "161,401,208,448",
+   "Color": null
+  },
+  "Styles.Icon.music.song_flourish3": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "209,401,256,448",
+   "Color": null
+  },
+  "Styles.Icon.music.song_flourish4": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "257,401,304,448",
+   "Color": null
+  },
+  "Styles.Icon.music.song_flourish5": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "305,401,352,448",
+   "Color": null
+  },
+  "Styles.Icon.music.song_flourish6": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "353,401,400,448",
+   "Color": null
+  },
+  "Styles.Icon.music.song_flourish7": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "401,401,448,448",
+   "Color": null
+  },
+  "Styles.Icon.music.song_flourish8": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "449,401,496,448",
+   "Color": null
+  },
+  "Styles.Icon.music.starwars1": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "256,256,304,304"
+  },
+  "Styles.Icon.music.starwars2": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "304,256,352,304"
+  },
+  "Styles.Icon.music.starwars3": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "352,256,400,304"
+  },
+  "Styles.Icon.music.starwars4": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "400,256,448,304"
+  },
+  "Styles.Icon.music.tumble": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "208,112,256,160"
+  },
+  "Styles.Icon.music.virtuoso": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "161,449,208,496",
+   "Color": null
+  },
+  "Styles.Icon.music.waltz": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "17,449,64,496",
+   "Color": null
+  },
+  "Styles.Icon.state.aiming": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,17,64,64",
+   "Color": "#ffffff"
+  },
+  "Styles.Icon.state.cover": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "161,161,208,208",
+   "Color": null
+  },
+  "Styles.Icon.state.rallied": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,209,64,256",
+   "Color": null
+  }
+ },
+ "abilities": {
+  "actionshot1": [
+   "command",
+   "ui_new_icons_temp4_2",
+   "112,304,160,352"
+  ],
+  "actionshot2": [
+   "command",
+   "ui_new_icons_temp4_2",
+   "112,304,160,352"
+  ],
+  "aim": [
+   "state",
+   "ui_new_icons_temp",
+   "17,17,64,64"
+  ],
+  "animalattack": [
+   "jedi",
+   "ui_new_icons_temp5",
+   "352,16,400,64"
+  ],
+  "animalcalm": [
+   "jedi",
+   "ui_new_icons_temp4",
+   "256,448,304,495"
+  ],
+  "animalscare": [
+   "jedi",
+   "ui_new_icons_temp5",
+   "64,16,112,64"
+  ],
+  "applydisease": [
+   "command",
+   "ui_new_icons_temp8",
+   "304,16,351,63"
+  ],
+  "applypoison": [
+   "command",
+   "ui_new_icons_temp8",
+   "353,16,400,63"
+  ],
+  "areatrack": [
+   "command",
+   "ui_new_icons_temp2",
+   "65,113,112,160"
+  ],
+  "avoidincapacitation": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "17,17,64,64"
+  ],
+  "berserk1": [
+   "command",
+   "ui_new_icons_temp",
+   "209,17,256,64"
+  ],
+  "berserk2": [
+   "command",
+   "ui_new_icons_temp",
+   "209,17,256,64"
+  ],
+  "bleedingshot": [
+   "command",
+   "ui_new_icons_temp5",
+   "256,160,304,208"
+  ],
+  "bodyshot1": [
+   "command",
+   "ui_new_icons_temp2",
+   "401,17,448,64"
+  ],
+  "bodyshot2": [
+   "command",
+   "ui_new_icons_temp2",
+   "401,17,448,64"
+  ],
+  "bodyshot3": [
+   "command",
+   "ui_new_icons_temp2",
+   "401,17,448,64"
+  ],
+  "boostmorale": [
+   "command",
+   "ui_new_icons_temp2",
+   "161,305,208,352"
+  ],
+  "burstshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "17,65,64,112"
+  ],
+  "burstshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "17,65,64,112"
+  ],
+  "centerofbeing": [
+   "command",
+   "ui_new_icons_temp",
+   "65,65,112,112"
+  ],
+  "channelforce": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "401,113,448,160"
+  ],
+  "chargeshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "113,449,160,496"
+  ],
+  "chargeshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "113,449,160,496"
+  ],
+  "colorlights": [
+   "command",
+   "ui_new_icons_temp2",
+   "401,161,448,208"
+  ],
+  "conceal": [
+   "command",
+   "ui_new_icons_temp2",
+   "401,257,448,304"
+  ],
+  "concealshot": [
+   "command",
+   "ui_new_icons_temp",
+   "113,65,160,112"
+  ],
+  "confusionshot": [
+   "command",
+   "ui_new_icons_temp",
+   "257,353,304,400"
+  ],
+  "cripplingshot": [
+   "command",
+   "ui_new_icons_temp",
+   "113,401,160,448"
+  ],
+  "curedisease": [
+   "command",
+   "ui_new_icons_temp3",
+   "160,112,208,160"
+  ],
+  "curepoison": [
+   "command",
+   "ui_new_icons_temp2",
+   "352,64,400,112"
+  ],
+  "dazzle": [
+   "command",
+   "ui_new_icons_temp2",
+   "113,113,160,160"
+  ],
+  "diagnose": [
+   "command",
+   "ui_new_icons_temp2",
+   "113,17,160,64"
+  ],
+  "disarmingshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "209,65,256,112"
+  ],
+  "disarmingshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "209,65,256,112"
+  ],
+  "distract": [
+   "command",
+   "ui_new_icons_temp2",
+   "401,161,448,208"
+  ],
+  "diveshot": [
+   "command",
+   "ui_new_icons_temp",
+   "257,65,304,112"
+  ],
+  "doubletap": [
+   "command",
+   "ui_new_icons_temp9_2",
+   "303,15,352,64"
+  ],
+  "dragincapacitatedplayer": [
+   "command",
+   "ui_new_icons_temp2",
+   "449,161,496,208"
+  ],
+  "drainforce": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "209,449,256,496"
+  ],
+  "emboldenpets": [
+   "command",
+   "ui_new_icons_temp2",
+   "65,257,112,304"
+  ],
+  "enragepets": [
+   "command",
+   "ui_new_icons_temp2",
+   "17,257,64,304"
+  ],
+  "equilibrium": [
+   "command",
+   "ui_new_icons_temp4",
+   "257,305,304,352"
+  ],
+  "extinguishfire": [
+   "command",
+   "ui_new_icons_temp",
+   "305,353,352,400"
+  ],
+  "eyeshot": [
+   "command",
+   "ui_new_icons_temp",
+   "401,65,448,112"
+  ],
+  "fanshot": [
+   "command",
+   "ui_new_icons_temp",
+   "449,65,496,112"
+  ],
+  "fastblast": [
+   "command",
+   "ui_new_icons_temp",
+   "352,112,400,160"
+  ],
+  "feigndeath": [
+   "command",
+   "ui_new_icons_temp",
+   "17,113,64,160"
+  ],
+  "fireacidcone1": [
+   "command",
+   "ui_new_icons_temp6",
+   "352,304,400,352"
+  ],
+  "fireacidcone2": [
+   "command",
+   "ui_new_icons_temp6",
+   "352,304,400,352"
+  ],
+  "fireacidsingle1": [
+   "command",
+   "ui_new_icons_temp6",
+   "448,64,495,112"
+  ],
+  "fireacidsingle2": [
+   "command",
+   "ui_new_icons_temp6",
+   "448,64,495,112"
+  ],
+  "firejet": [
+   "command",
+   "ui_new_icons_temp2",
+   "449,65,496,112"
+  ],
+  "firelightningcone1": [
+   "command",
+   "ui_new_icons_temp",
+   "256,208,304,256"
+  ],
+  "firelightningcone2": [
+   "command",
+   "ui_new_icons_temp",
+   "256,208,304,256"
+  ],
+  "firelightningsingle1": [
+   "command",
+   "ui_new_icons_temp",
+   "112,160,160,208"
+  ],
+  "firelightningsingle2": [
+   "command",
+   "ui_new_icons_temp",
+   "112,160,160,208"
+  ],
+  "firstaid": [
+   "command",
+   "ui_new_icons_temp2",
+   "64,16,112,64"
+  ],
+  "flamecone1": [
+   "command",
+   "ui_new_icons_temp6",
+   "448,112,495,160"
+  ],
+  "flamecone2": [
+   "command",
+   "ui_new_icons_temp6",
+   "448,112,495,160"
+  ],
+  "flamesingle1": [
+   "command",
+   "ui_new_icons_temp8",
+   "256,352,304,400"
+  ],
+  "flamesingle2": [
+   "command",
+   "ui_new_icons_temp8",
+   "256,352,304,400"
+  ],
+  "flourish+1": [
+   "music",
+   "ui_new_icons_temp3",
+   "113,401,160,448"
+  ],
+  "flourish+2": [
+   "music",
+   "ui_new_icons_temp3",
+   "161,401,208,448"
+  ],
+  "flourish+3": [
+   "music",
+   "ui_new_icons_temp3",
+   "209,401,256,448"
+  ],
+  "flourish+4": [
+   "music",
+   "ui_new_icons_temp3",
+   "257,401,304,448"
+  ],
+  "flourish+5": [
+   "music",
+   "ui_new_icons_temp3",
+   "305,401,352,448"
+  ],
+  "flourish+6": [
+   "music",
+   "ui_new_icons_temp3",
+   "353,401,400,448"
+  ],
+  "flourish+7": [
+   "music",
+   "ui_new_icons_temp3",
+   "401,401,448,448"
+  ],
+  "flourish+8": [
+   "music",
+   "ui_new_icons_temp3",
+   "449,401,496,448"
+  ],
+  "flurryshot1": [
+   "command",
+   "ui_new_icons_temp8_2",
+   "256,448,304,495"
+  ],
+  "flurryshot2": [
+   "command",
+   "ui_new_icons_temp8_2",
+   "256,448,304,495"
+  ],
+  "flushingshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "160,160,208,208"
+  ],
+  "flushingshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "160,160,208,208"
+  ],
+  "forage": [
+   "command",
+   "ui_new_icons_temp2",
+   "308,113,354,160"
+  ],
+  "forceabsorb1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "257,305,304,352"
+  ],
+  "forceabsorb2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "257,305,304,352"
+  ],
+  "forcearmor1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "305,401,352,448"
+  ],
+  "forcearmor2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "305,401,352,448"
+  ],
+  "forcechoke": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "305,17,352,64"
+  ],
+  "forcecuredisease": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "65,353,112,400"
+  ],
+  "forcecurepoison": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "113,449,160,496"
+  ],
+  "forcefeedback1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "65,401,112,448"
+  ],
+  "forcefeedback2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "65,401,112,448"
+  ],
+  "forceintimidate": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "161,449,208,496"
+  ],
+  "forceintimidate1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "161,449,208,496"
+  ],
+  "forceintimidate2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "161,449,208,496"
+  ],
+  "forceknockdown1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "161,65,208,112"
+  ],
+  "forceknockdown2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "161,65,208,112"
+  ],
+  "forceknockdown3": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "161,65,208,112"
+  ],
+  "forcelightningcone1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "401,305,448,352"
+  ],
+  "forcelightningcone2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "401,305,448,352"
+  ],
+  "forcelightningsingle1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "353,305,400,352"
+  ],
+  "forcelightningsingle2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "353,305,400,352"
+  ],
+  "forcemeditate": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "305,449,352,496"
+  ],
+  "forceofwill": [
+   "command",
+   "ui_new_icons_temp2",
+   "353,257,400,304"
+  ],
+  "forceresistbleeding": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "353,17,400,64"
+  ],
+  "forceresistdisease": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "113,113,160,160"
+  ],
+  "forceresistpoison": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "401,17,448,64"
+  ],
+  "forceresiststates": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "353,353,400,400"
+  ],
+  "forcerun1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "209,113,256,160"
+  ],
+  "forcerun2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "209,113,256,160"
+  ],
+  "forcerun3": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "209,113,256,160"
+  ],
+  "forceshield1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "449,401,496,448"
+  ],
+  "forceshield2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "449,401,496,448"
+  ],
+  "forcespeed1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "401,353,448,400"
+  ],
+  "forcespeed2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "401,353,448,400"
+  ],
+  "forcethrow1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "449,65,496,112"
+  ],
+  "forcethrow2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "449,65,496,112"
+  ],
+  "forceweaken1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "353,113,400,160"
+  ],
+  "forceweaken2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "353,113,400,160"
+  ],
+  "formup": [
+   "command",
+   "ui_new_icons_temp2",
+   "257,257,304,304"
+  ],
+  "fullautoarea1": [
+   "command",
+   "ui_new_icons_temp",
+   "113,113,160,160"
+  ],
+  "fullautoarea2": [
+   "command",
+   "ui_new_icons_temp",
+   "113,113,160,160"
+  ],
+  "fullautosingle1": [
+   "command",
+   "ui_new_icons_temp_2",
+   "113,113,160,160"
+  ],
+  "fullautosingle2": [
+   "command",
+   "ui_new_icons_temp_2",
+   "113,113,160,160"
+  ],
+  "grantzoningrights": [
+   "command",
+   "ui_new_icons_temp4",
+   "113,353,160,400"
+  ],
+  "headshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "161,113,208,160"
+  ],
+  "headshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "161,113,208,160"
+  ],
+  "headshot3": [
+   "command",
+   "ui_new_icons_temp",
+   "161,113,208,160"
+  ],
+  "healactionself1": [
+   "jedi",
+   "ui_new_icons_temp2_3",
+   "208,16,256,64"
+  ],
+  "healactionself2": [
+   "jedi",
+   "ui_new_icons_temp2_3",
+   "208,16,256,64"
+  ],
+  "healactionwoundother1": [
+   "jedi",
+   "ui_new_icons_temp3_2",
+   "208,16,256,64"
+  ],
+  "healactionwoundother2": [
+   "jedi",
+   "ui_new_icons_temp3_2",
+   "208,16,256,64"
+  ],
+  "healactionwoundself1": [
+   "jedi",
+   "ui_new_icons_temp8_2",
+   "352,304,400,352"
+  ],
+  "healactionwoundself2": [
+   "jedi",
+   "ui_new_icons_temp8_2",
+   "352,304,400,352"
+  ],
+  "healallother1": [
+   "jedi",
+   "ui_new_icons_temp3_2",
+   "16,16,64,64"
+  ],
+  "healallother2": [
+   "jedi",
+   "ui_new_icons_temp3_2",
+   "16,16,64,64"
+  ],
+  "healallself1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "400,64,448,112"
+  ],
+  "healallself2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "400,64,448,112"
+  ],
+  "healbattlefatigueself1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "448,304,496,352"
+  ],
+  "healbattlefatigueself2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "448,304,496,352"
+  ],
+  "healdamage": [
+   "command",
+   "ui_new_icons_temp8",
+   "16,256,64,304"
+  ],
+  "healenhance": [
+   "command",
+   "ui_new_icons_temp2",
+   "208,16,256,64"
+  ],
+  "healhealthself1": [
+   "jedi",
+   "ui_new_icons_temp2_2",
+   "208,16,256,64"
+  ],
+  "healhealthself2": [
+   "jedi",
+   "ui_new_icons_temp2_2",
+   "208,16,256,64"
+  ],
+  "healhealthwoundother1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "208,16,256,64"
+  ],
+  "healhealthwoundother2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "208,16,256,64"
+  ],
+  "healhealthwoundself1": [
+   "jedi",
+   "ui_new_icons_temp8_3",
+   "352,304,400,352"
+  ],
+  "healhealthwoundself2": [
+   "jedi",
+   "ui_new_icons_temp8_3",
+   "352,304,400,352"
+  ],
+  "healmind": [
+   "command",
+   "ui_new_icons_temp2",
+   "161,65,208,113"
+  ],
+  "healmindself1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "208,16,256,64"
+  ],
+  "healmindself2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "208,16,256,64"
+  ],
+  "healmindwoundother1": [
+   "jedi",
+   "ui_new_icons_temp3_3",
+   "208,16,256,64"
+  ],
+  "healmindwoundother2": [
+   "jedi",
+   "ui_new_icons_temp3_3",
+   "208,16,256,64"
+  ],
+  "healmindwoundself1": [
+   "jedi",
+   "ui_new_icons_temp8",
+   "352,304,400,352"
+  ],
+  "healmindwoundself2": [
+   "jedi",
+   "ui_new_icons_temp8",
+   "352,304,400,352"
+  ],
+  "healstate": [
+   "command",
+   "ui_new_icons_temp2",
+   "400,64,448,112"
+  ],
+  "healstatesother": [
+   "jedi",
+   "ui_new_icons_temp3_2",
+   "112,16,160,64"
+  ],
+  "healstatesself": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "112,112,160,160"
+  ],
+  "healthshot1": [
+   "command",
+   "ui_new_icons_temp4",
+   "112,304,160,352"
+  ],
+  "healthshot2": [
+   "command",
+   "ui_new_icons_temp4",
+   "112,304,160,352"
+  ],
+  "healwound": [
+   "command",
+   "ui_new_icons_temp8",
+   "64,256,112,304"
+  ],
+  "intimidate1": [
+   "command",
+   "ui_new_icons_temp",
+   "257,113,304,160"
+  ],
+  "intimidate2": [
+   "command",
+   "ui_new_icons_temp",
+   "257,113,304,160"
+  ],
+  "jedimindtrick": [
+   "jedi",
+   "ui_new_icons_temp2_2",
+   "353,257,400,304"
+  ],
+  "kipupshot": [
+   "command",
+   "ui_new_icons_temp5",
+   "64,256,112,304"
+  ],
+  "knockdownfire": [
+   "command",
+   "ui_new_icons_temp5",
+   "112,112,160,160"
+  ],
+  "lastditch": [
+   "command",
+   "ui_new_icons_temp",
+   "401,257,448,304"
+  ],
+  "legshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "257,257,304,304"
+  ],
+  "legshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "257,257,304,304"
+  ],
+  "legshot3": [
+   "command",
+   "ui_new_icons_temp",
+   "257,257,304,304"
+  ],
+  "lowblow": [
+   "command",
+   "ui_new_icons_temp",
+   "113,305,160,352"
+  ],
+  "maskscent": [
+   "command",
+   "ui_new_icons_temp2",
+   "353,113,400,160"
+  ],
+  "medicalforage": [
+   "command",
+   "ui_new_icons_temp2",
+   "449,113,496,160"
+  ],
+  "meditate": [
+   "command",
+   "ui_new_icons_temp2",
+   "209,305,256,352"
+  ],
+  "melee1hblindhit1": [
+   "command",
+   "ui_new_icons_temp",
+   "400,64,448,112"
+  ],
+  "melee1hblindhit2": [
+   "command",
+   "ui_new_icons_temp",
+   "400,64,448,112"
+  ],
+  "melee1hbodyhit1": [
+   "command",
+   "ui_new_icons_temp",
+   "400,16,448,64"
+  ],
+  "melee1hbodyhit2": [
+   "command",
+   "ui_new_icons_temp",
+   "400,16,448,64"
+  ],
+  "melee1hbodyhit3": [
+   "command",
+   "ui_new_icons_temp",
+   "400,16,448,64"
+  ],
+  "melee1hdizzyhit1": [
+   "command",
+   "ui_new_icons_temp6",
+   "304,208,352,256"
+  ],
+  "melee1hdizzyhit2": [
+   "command",
+   "ui_new_icons_temp6",
+   "304,208,352,256"
+  ],
+  "melee1hhealthhit1": [
+   "command",
+   "ui_new_icons_temp",
+   "64,160,112,208"
+  ],
+  "melee1hhealthhit2": [
+   "command",
+   "ui_new_icons_temp",
+   "64,160,112,208"
+  ],
+  "melee1hhit1": [
+   "command",
+   "ui_new_icons_temp",
+   "17,161,64,208"
+  ],
+  "melee1hhit2": [
+   "command",
+   "ui_new_icons_temp",
+   "17,161,64,208"
+  ],
+  "melee1hhit3": [
+   "command",
+   "ui_new_icons_temp",
+   "17,161,64,208"
+  ],
+  "melee1hlunge1": [
+   "command",
+   "ui_new_icons_temp",
+   "208,352,256,400"
+  ],
+  "melee1hlunge2": [
+   "command",
+   "ui_new_icons_temp",
+   "208,352,256,400"
+  ],
+  "melee1hscatterhit1": [
+   "command",
+   "ui_new_icons_temp",
+   "208,304,256,352"
+  ],
+  "melee1hscatterhit2": [
+   "command",
+   "ui_new_icons_temp",
+   "208,304,256,352"
+  ],
+  "melee1hspinattack1": [
+   "command",
+   "ui_new_icons_temp",
+   "352,352,400,400"
+  ],
+  "melee1hspinattack2": [
+   "command",
+   "ui_new_icons_temp",
+   "352,352,400,400"
+  ],
+  "melee2harea1": [
+   "command",
+   "ui_new_icons_temp6",
+   "208,352,256,400"
+  ],
+  "melee2harea2": [
+   "command",
+   "ui_new_icons_temp6",
+   "208,352,256,400"
+  ],
+  "melee2harea3": [
+   "command",
+   "ui_new_icons_temp6",
+   "208,352,256,400"
+  ],
+  "melee2hheadhit1": [
+   "command",
+   "ui_new_icons_temp5",
+   "257,304,304,352"
+  ],
+  "melee2hheadhit2": [
+   "command",
+   "ui_new_icons_temp5",
+   "257,304,304,352"
+  ],
+  "melee2hheadhit3": [
+   "command",
+   "ui_new_icons_temp5",
+   "257,304,304,352"
+  ],
+  "melee2hhit1": [
+   "command",
+   "ui_new_icons_temp",
+   "17,161,64,208"
+  ],
+  "melee2hhit2": [
+   "command",
+   "ui_new_icons_temp",
+   "17,161,64,208"
+  ],
+  "melee2hhit3": [
+   "command",
+   "ui_new_icons_temp",
+   "17,161,64,208"
+  ],
+  "melee2hlunge1": [
+   "command",
+   "ui_new_icons_temp",
+   "448,400,495,448"
+  ],
+  "melee2hlunge2": [
+   "command",
+   "ui_new_icons_temp",
+   "448,400,495,448"
+  ],
+  "melee2hmindhit1": [
+   "command",
+   "ui_new_icons_temp",
+   "449,113,495,159"
+  ],
+  "melee2hmindhit2": [
+   "command",
+   "ui_new_icons_temp",
+   "449,113,495,159"
+  ],
+  "melee2hspinattack1": [
+   "command",
+   "ui_new_icons_temp",
+   "256,160,304,208"
+  ],
+  "melee2hspinattack2": [
+   "command",
+   "ui_new_icons_temp",
+   "256,160,304,208"
+  ],
+  "melee2hsweep1": [
+   "command",
+   "ui_new_icons_temp5",
+   "16,400,64,447"
+  ],
+  "melee2hsweep2": [
+   "command",
+   "ui_new_icons_temp5",
+   "16,400,64,447"
+  ],
+  "mindblast1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "401,449,448,496"
+  ],
+  "mindblast2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "401,449,448,496"
+  ],
+  "mindshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "400,112,448,160"
+  ],
+  "mindshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "400,112,448,160"
+  ],
+  "multitargetpistolshot": [
+   "command",
+   "ui_new_icons_temp5_2",
+   "257,352,304,400"
+  ],
+  "overchargeshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "111,17,157,63"
+  ],
+  "overchargeshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "111,17,157,63"
+  ],
+  "panicshot": [
+   "command",
+   "ui_new_icons_temp",
+   "209,161,256,208"
+  ],
+  "pistolmeleedefense1": [
+   "command",
+   "ui_new_icons_temp",
+   "64,112,113,160"
+  ],
+  "pistolmeleedefense2": [
+   "command",
+   "ui_new_icons_temp",
+   "64,112,113,160"
+  ],
+  "pointblankarea1": [
+   "command",
+   "ui_new_icons_temp",
+   "353,161,400,208"
+  ],
+  "pointblankarea2": [
+   "command",
+   "ui_new_icons_temp",
+   "353,161,400,208"
+  ],
+  "pointblanksingle1": [
+   "command",
+   "ui_new_icons_temp_2",
+   "353,161,400,208"
+  ],
+  "pointblanksingle2": [
+   "command",
+   "ui_new_icons_temp_2",
+   "353,161,400,208"
+  ],
+  "polearmactionhit1": [
+   "command",
+   "ui_new_icons_temp9",
+   "304,112,352,160"
+  ],
+  "polearmactionhit2": [
+   "command",
+   "ui_new_icons_temp9",
+   "304,112,352,160"
+  ],
+  "polearmarea1": [
+   "command",
+   "ui_new_icons_temp9",
+   "160,352,208,400"
+  ],
+  "polearmarea2": [
+   "command",
+   "ui_new_icons_temp9",
+   "160,352,208,400"
+  ],
+  "polearmhit1": [
+   "command",
+   "ui_new_icons_temp",
+   "208,112,256,160"
+  ],
+  "polearmhit2": [
+   "command",
+   "ui_new_icons_temp",
+   "208,112,256,160"
+  ],
+  "polearmhit3": [
+   "command",
+   "ui_new_icons_temp",
+   "208,112,256,160"
+  ],
+  "polearmleghit1": [
+   "command",
+   "ui_new_icons_temp",
+   "112,304,160,352"
+  ],
+  "polearmleghit2": [
+   "command",
+   "ui_new_icons_temp",
+   "112,304,160,352"
+  ],
+  "polearmleghit3": [
+   "command",
+   "ui_new_icons_temp",
+   "112,304,160,352"
+  ],
+  "polearmlunge1": [
+   "command",
+   "ui_new_icons_temp5",
+   "448,208,496,256"
+  ],
+  "polearmlunge2": [
+   "command",
+   "ui_new_icons_temp5",
+   "448,208,496,256"
+  ],
+  "polearmspinattack1": [
+   "command",
+   "ui_new_icons_temp9",
+   "112,208,160,256"
+  ],
+  "polearmspinattack2": [
+   "command",
+   "ui_new_icons_temp9",
+   "112,208,160,256"
+  ],
+  "polearmstun1": [
+   "command",
+   "ui_new_icons_temp",
+   "257,449,304,496"
+  ],
+  "polearmstun2": [
+   "command",
+   "ui_new_icons_temp",
+   "257,449,304,496"
+  ],
+  "polearmsweep1": [
+   "command",
+   "ui_new_icons_temp5",
+   "112,352,160,400"
+  ],
+  "polearmsweep2": [
+   "command",
+   "ui_new_icons_temp5",
+   "112,352,160,400"
+  ],
+  "powerboost": [
+   "command",
+   "ui_new_icons_temp",
+   "448,160,495,208"
+  ],
+  "quickheal": [
+   "command",
+   "ui_new_icons_temp6",
+   "18,208,65,255"
+  ],
+  "rally": [
+   "state",
+   "ui_new_icons_temp",
+   "17,209,64,256"
+  ],
+  "recruitskilltrainer": [
+   "command",
+   "ui_new_icons_temp2",
+   "113,401,160,448"
+  ],
+  "regainconsciousness": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "161,17,208,64"
+  ],
+  "regeneration": [
+   "command",
+   "ui_new_icons_temp4",
+   "353,305,400,352"
+  ],
+  "registerwithlocation": [
+   "command",
+   "ui_new_icons_temp4",
+   "449,305,496,352"
+  ],
+  "rescue": [
+   "command",
+   "ui_new_icons_temp5",
+   "448,64,495,112"
+  ],
+  "retreat": [
+   "command",
+   "ui_new_icons_temp",
+   "113,209,160,256"
+  ],
+  "reviveplayer": [
+   "command",
+   "ui_new_icons_temp8",
+   "400,208,448,256"
+  ],
+  "rollshot": [
+   "command",
+   "ui_new_icons_temp",
+   "449,257,496,304"
+  ],
+  "saber1hcombohit1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "16,400,64,448"
+  ],
+  "saber1hcombohit2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "16,400,64,448"
+  ],
+  "saber1hcombohit3": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "16,400,64,448"
+  ],
+  "saber1hflurry": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "400,400,448,448"
+  ],
+  "saber1hflurry2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "400,400,448,448"
+  ],
+  "saber1hheadhit1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "112,352,160,400"
+  ],
+  "saber1hheadhit2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "112,352,160,400"
+  ],
+  "saber1hheadhit3": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "112,352,160,400"
+  ],
+  "saber1hhit1": [
+   "jedi",
+   "ui_new_icons_temp_2",
+   "448,112,496,160"
+  ],
+  "saber1hhit2": [
+   "jedi",
+   "ui_new_icons_temp_2",
+   "448,112,496,160"
+  ],
+  "saber1hhit3": [
+   "jedi",
+   "ui_new_icons_temp_2",
+   "448,112,496,160"
+  ],
+  "saber2hbodyhit1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "256,400,304,448"
+  ],
+  "saber2hbodyhit2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "256,400,304,448"
+  ],
+  "saber2hbodyhit3": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "256,400,304,448"
+  ],
+  "saber2hfrenzy": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "16,448,64,496"
+  ],
+  "saber2hhit1": [
+   "jedi",
+   "ui_new_icons_temp2_2",
+   "304,352,352,400"
+  ],
+  "saber2hhit2": [
+   "jedi",
+   "ui_new_icons_temp2_2",
+   "304,352,352,400"
+  ],
+  "saber2hhit3": [
+   "jedi",
+   "ui_new_icons_temp2_2",
+   "304,352,352,400"
+  ],
+  "saber2hphantom": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "352,448,400,496"
+  ],
+  "saber2hsweep1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "352,64,400,112"
+  ],
+  "saber2hsweep2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "352,64,400,112"
+  ],
+  "saber2hsweep3": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "352,64,400,112"
+  ],
+  "saberpolearmdervish": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "65,65,112,112"
+  ],
+  "saberpolearmdervish2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "65,65,112,112"
+  ],
+  "saberpolearmhit1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "256,16,304,64"
+  ],
+  "saberpolearmhit2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "256,16,304,64"
+  ],
+  "saberpolearmhit3": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "256,16,304,64"
+  ],
+  "saberpolearmleghit1": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "16,352,64,400"
+  ],
+  "saberpolearmleghit2": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "16,352,64,400"
+  ],
+  "saberpolearmleghit3": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "16,352,64,400"
+  ],
+  "saberpolearmspinattack1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "208,64,256,112"
+  ],
+  "saberpolearmspinattack2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "208,64,256,112"
+  ],
+  "saberpolearmspinattack3": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "208,64,256,112"
+  ],
+  "saberslash1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "17,113,64,160"
+  ],
+  "saberslash2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "17,113,64,160"
+  ],
+  "saberthrow1": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "448,65,495,112"
+  ],
+  "saberthrow2": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "448,65,495,112"
+  ],
+  "saberthrow3": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "448,65,495,112"
+  ],
+  "sample": [
+   "command",
+   "ui_new_icons_temp2",
+   "449,257,496,304"
+  ],
+  "sampledna": [
+   "command",
+   "ui_new_icons_temp",
+   "209,209,256,256"
+  ],
+  "scattershot1": [
+   "command",
+   "ui_new_icons_temp",
+   "65,305,112,352"
+  ],
+  "scattershot2": [
+   "command",
+   "ui_new_icons_temp",
+   "65,305,112,352"
+  ],
+  "smokebomb": [
+   "command",
+   "ui_new_icons_temp2",
+   "17,209,64,256"
+  ],
+  "snipershot": [
+   "command",
+   "ui_new_icons_temp",
+   "353,209,400,256"
+  ],
+  "spotlight": [
+   "command",
+   "ui_new_icons_temp",
+   "449,209,496,256"
+  ],
+  "sprayshot": [
+   "command",
+   "ui_new_icons_temp",
+   "17,257,64,304"
+  ],
+  "startdance": [
+   "music",
+   "ui_new_icons_temp4",
+   "449,113,496,160"
+  ],
+  "startdance+basic": [
+   "music",
+   "ui_new_icons_temp4",
+   "401,17,448,64"
+  ],
+  "startdance+basic2": [
+   "music",
+   "ui_new_icons_temp4",
+   "401,17,448,64"
+  ],
+  "startdance+breakdance": [
+   "music",
+   "ui_new_icons_temp4",
+   "304,112,352,160"
+  ],
+  "startdance+breakdance2": [
+   "music",
+   "ui_new_icons_temp4",
+   "304,112,352,160"
+  ],
+  "startdance+exotic": [
+   "music",
+   "ui_new_icons_temp4",
+   "353,113,400,160"
+  ],
+  "startdance+exotic2": [
+   "music",
+   "ui_new_icons_temp4",
+   "353,113,400,160"
+  ],
+  "startdance+exotic3": [
+   "music",
+   "ui_new_icons_temp4",
+   "353,113,400,160"
+  ],
+  "startdance+exotic4": [
+   "music",
+   "ui_new_icons_temp4",
+   "353,113,400,160"
+  ],
+  "startdance+footloose": [
+   "music",
+   "ui_new_icons_temp4",
+   "449,113,496,160"
+  ],
+  "startdance+footloose2": [
+   "music",
+   "ui_new_icons_temp4",
+   "449,113,496,160"
+  ],
+  "startdance+formal": [
+   "music",
+   "ui_new_icons_temp4",
+   "65,161,112,208"
+  ],
+  "startdance+formal2": [
+   "music",
+   "ui_new_icons_temp4",
+   "65,161,112,208"
+  ],
+  "startdance+lyrical": [
+   "music",
+   "ui_new_icons_temp4",
+   "449,17,496,64"
+  ],
+  "startdance+lyrical2": [
+   "music",
+   "ui_new_icons_temp4",
+   "449,17,496,64"
+  ],
+  "startdance+poplock": [
+   "music",
+   "ui_new_icons_temp4",
+   "17,161,64,208"
+  ],
+  "startdance+poplock2": [
+   "music",
+   "ui_new_icons_temp4",
+   "17,161,64,208"
+  ],
+  "startdance+popular": [
+   "music",
+   "ui_new_icons_temp4",
+   "449,113,496,160"
+  ],
+  "startdance+popular2": [
+   "music",
+   "ui_new_icons_temp4",
+   "449,113,496,160"
+  ],
+  "startdance+rhythmic": [
+   "music",
+   "ui_new_icons_temp4",
+   "161,113,208,160"
+  ],
+  "startdance+rhythmic2": [
+   "music",
+   "ui_new_icons_temp4",
+   "161,113,208,160"
+  ],
+  "startdance+tumble": [
+   "music",
+   "ui_new_icons_temp4",
+   "208,112,256,160"
+  ],
+  "startdance+tumble2": [
+   "music",
+   "ui_new_icons_temp4",
+   "208,112,256,160"
+  ],
+  "startleshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "17,449,64,496"
+  ],
+  "startleshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "17,449,64,496"
+  ],
+  "startmusic": [
+   "music",
+   "ui_new_icons_temp3",
+   "209,449,256,496"
+  ],
+  "startmusic+ballad": [
+   "music",
+   "ui_new_icons_temp3",
+   "209,449,256,496"
+  ],
+  "startmusic+ceremonial": [
+   "music",
+   "ui_new_icons_temp3",
+   "113,449,160,496"
+  ],
+  "startmusic+folk": [
+   "music",
+   "ui_new_icons_temp4",
+   "161,257,208,304"
+  ],
+  "startmusic+funk": [
+   "music",
+   "ui_new_icons_temp4",
+   "208,256,256,304"
+  ],
+  "startmusic+jazz": [
+   "music",
+   "ui_new_icons_temp3",
+   "257,449,304,496"
+  ],
+  "startmusic+rock": [
+   "music",
+   "ui_new_icons_temp3",
+   "65,449,112,496"
+  ],
+  "startmusic+starwars1": [
+   "music",
+   "ui_new_icons_temp3",
+   "113,449,160,496"
+  ],
+  "startmusic+starwars2": [
+   "music",
+   "ui_new_icons_temp3",
+   "113,449,160,496"
+  ],
+  "startmusic+starwars3": [
+   "music",
+   "ui_new_icons_temp3",
+   "113,449,160,496"
+  ],
+  "startmusic+starwars4": [
+   "music",
+   "ui_new_icons_temp4",
+   "400,256,448,304"
+  ],
+  "startmusic+virtuoso": [
+   "music",
+   "ui_new_icons_temp3",
+   "161,449,208,496"
+  ],
+  "startmusic+waltz": [
+   "music",
+   "ui_new_icons_temp3",
+   "17,449,64,496"
+  ],
+  "steadyaim": [
+   "command",
+   "ui_new_icons_temp",
+   "65,257,112,304"
+  ],
+  "stopbleeding": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "305,305,352,352"
+  ],
+  "stopdance": [
+   "music",
+   "ui_new_icons_temp4",
+   "449,113,496,160"
+  ],
+  "stopmusic": [
+   "music",
+   "ui_new_icons_temp3",
+   "209,449,256,496"
+  ],
+  "stoppingshot": [
+   "command",
+   "ui_new_icons_temp",
+   "449,401,496,448"
+  ],
+  "strafeshot1": [
+   "command",
+   "ui_new_icons_temp5",
+   "64,352,112,400"
+  ],
+  "strafeshot2": [
+   "command",
+   "ui_new_icons_temp5",
+   "64,352,112,400"
+  ],
+  "suppressionfire1": [
+   "command",
+   "ui_new_icons_temp",
+   "65,353,112,400"
+  ],
+  "suppressionfire2": [
+   "command",
+   "ui_new_icons_temp",
+   "65,353,112,400"
+  ],
+  "surpriseshot": [
+   "command",
+   "ui_new_icons_temp5",
+   "208,160,256,208"
+  ],
+  "survey": [
+   "command",
+   "ui_new_icons_temp2",
+   "401,209,448,256"
+  ],
+  "sysgroup": [
+   "command",
+   "ui_new_icons_temp4",
+   "17,353,64,400"
+  ],
+  "takecover": [
+   "state",
+   "ui_new_icons_temp3",
+   "161,161,208,208"
+  ],
+  "tame": [
+   "command",
+   "ui_new_icons_temp3",
+   "209,161,256,208"
+  ],
+  "taunt": [
+   "command",
+   "ui_new_icons_temp",
+   "257,305,304,352"
+  ],
+  "tenddamage": [
+   "command",
+   "ui_new_icons_temp5",
+   "304,256,352,304"
+  ],
+  "tendwound": [
+   "command",
+   "ui_new_icons_temp2",
+   "17,17,64,64"
+  ],
+  "threatenshot": [
+   "command",
+   "ui_new_icons_temp5",
+   "16,160,64,208"
+  ],
+  "torsoshot": [
+   "command",
+   "ui_new_icons_temp",
+   "17,401,64,448"
+  ],
+  "totalhealother": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "160,16,208,64"
+  ],
+  "totalhealself": [
+   "jedi",
+   "ui_new_icons_temp2",
+   "113,305,160,352"
+  ],
+  "transferforce": [
+   "jedi",
+   "ui_new_icons_temp3",
+   "449,113,496,160"
+  ],
+  "unarmedblind1": [
+   "command",
+   "ui_new_icons_temp7",
+   "16,208,65,256"
+  ],
+  "unarmedbodyhit1": [
+   "command",
+   "ui_new_icons_temp7",
+   "448,160,496,207"
+  ],
+  "unarmedcombo1": [
+   "command",
+   "ui_new_icons_temp6",
+   "448,160,495,208"
+  ],
+  "unarmedcombo2": [
+   "command",
+   "ui_new_icons_temp6",
+   "448,160,495,208"
+  ],
+  "unarmeddizzy1": [
+   "command",
+   "ui_new_icons_temp7",
+   "160,208,208,256"
+  ],
+  "unarmedheadhit1": [
+   "command",
+   "ui_new_icons_temp6",
+   "112,256,160,304"
+  ],
+  "unarmedhit1": [
+   "command",
+   "ui_new_icons_temp7",
+   "64,208,112,256"
+  ],
+  "unarmedhit2": [
+   "command",
+   "ui_new_icons_temp7",
+   "64,208,112,256"
+  ],
+  "unarmedhit3": [
+   "command",
+   "ui_new_icons_temp7",
+   "64,208,112,256"
+  ],
+  "unarmedknockdown1": [
+   "command",
+   "ui_new_icons_temp6",
+   "304,256,352,304"
+  ],
+  "unarmedknockdown2": [
+   "command",
+   "ui_new_icons_temp6",
+   "304,256,352,304"
+  ],
+  "unarmedleghit1": [
+   "command",
+   "ui_new_icons_temp8",
+   "304,400,352,448"
+  ],
+  "unarmedlunge1": [
+   "command",
+   "ui_new_icons_temp6",
+   "256,256,304,304"
+  ],
+  "unarmedlunge2": [
+   "command",
+   "ui_new_icons_temp6",
+   "256,256,304,304"
+  ],
+  "unarmedspinattack1": [
+   "command",
+   "ui_new_icons_temp6_2",
+   "256,448,304,495"
+  ],
+  "unarmedspinattack2": [
+   "command",
+   "ui_new_icons_temp6_2",
+   "256,448,304,495"
+  ],
+  "unarmedstun1": [
+   "command",
+   "ui_new_icons_temp6",
+   "208,256,256,304"
+  ],
+  "underhandshot": [
+   "command",
+   "ui_new_icons_temp",
+   "449,305,496,352"
+  ],
+  "ventriloquism": [
+   "command",
+   "ui_new_icons_temp4",
+   "353,17,400,64"
+  ],
+  "vitalize": [
+   "command",
+   "ui_new_icons_temp4",
+   "305,305,352,352"
+  ],
+  "volleyfire": [
+   "command",
+   "ui_new_icons_temp",
+   "358,17,401,63"
+  ],
+  "warcry1": [
+   "command",
+   "ui_new_icons_temp",
+   "64,17,110,63"
+  ],
+  "warcry2": [
+   "command",
+   "ui_new_icons_temp",
+   "64,17,110,63"
+  ],
+  "warningshot": [
+   "command",
+   "ui_new_icons_temp",
+   "305,305,352,352"
+  ],
+  "wildshot1": [
+   "command",
+   "ui_new_icons_temp",
+   "16,304,64,352"
+  ],
+  "wildshot2": [
+   "command",
+   "ui_new_icons_temp",
+   "16,304,64,352"
+  ],
+  "wookieeroar": [
+   "command",
+   "ui_new_icons_temp",
+   "257,305,304,352"
+  ]
+ }
+}

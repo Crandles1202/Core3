@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+"""
+uipatch — the colour ability icons: a short list of changes to the game's own ui/ui_styles.inc, applied when
+finalboss.tre is built (tools/tre). We ship no copy of the stock file and never replace it with a mod's.
+
+  uipatch gen DIR     write tre-src/ui/fb_icons.json from an extracted icon pack (ui/ui_styles.from-mod.inc,
+                      ability-to-icon.json, texture/) — DIR is only read
+  uipatch check       build the patched file in memory and verify it against the stock one (no server, no install)
+
+The icon sheets are third-party art and are NOT in git (the repo is a public fork): they live in
+~/.swg-lab/ui-assets/<assets>/ (or $SWG_UI_ASSETS) and the list carries their checksums. A build without them, or
+with different ones, fails.
+"""
+import collections
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import struct
+import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+REPO = os.path.dirname(HERE)
+LIST = "ui/fb_icons.json"
+TARGET = "ui/ui_styles.inc"
+ASSETS = "cu-icons"
+
+TAG = re.compile(r"<(/?)(\w+)((?:[^<>'\"]|'[^']*'|\"[^\"]*\")*?)(/?)>")
+ATTR = re.compile(r"([^\s=]+)\s*=\s*'([^']*)'")
+
+Node = collections.namedtuple("Node", "path tag attrs start end close")   # close: offset of </...> (None if self-closing)
+
+
+def parse(text):
+    """All elements of a ui .inc, by dotted Name path, in file order: {path: [Node]}."""
+    out, stack = {}, []
+    for m in TAG.finditer(text):
+        closing, tag, attrs, selfc = m.groups()
+        if closing:
+            node = stack.pop()
+            out[node.path][out[node.path].index(node)] = node._replace(close=m.start())
+            continue
+        a = dict(ATTR.findall(attrs))
+        path = ".".join([n.attrs.get("Name", "?") for n in stack] + [a.get("Name", "?")])
+        node = Node(path, tag, a, m.start(), m.end(), None)
+        out.setdefault(path, []).append(node)
+        if not selfc:
+            stack.append(node)
+    if stack:
+        raise ValueError("unbalanced ui file: %s left open" % stack[-1].path)
+    return out
+
+
+def images(nodes):
+    return {p: v[-1] for p, v in nodes.items() if v[-1].tag == "ImageStyle"}
+
+
+def set_attrs(tag_text, changes):
+    """Rewrite attributes inside one tag, keeping its layout. A value of None removes the attribute."""
+    nl = "\r\n" if "\r\n" in tag_text else "\n"
+    for name, value in changes.items():
+        pat = re.compile(r"(\s+)%s(\s*=\s*)'[^']*'" % re.escape(name))
+        m = pat.search(tag_text)
+        if value is None:
+            if m:
+                tag_text = tag_text[:m.start()] + tag_text[m.end():]
+        elif m:
+            tag_text = tag_text[:m.start()] + m.group(1) + name + m.group(2) + "'" + value + "'" + tag_text[m.end():]
+        else:
+            first = re.search(r"(\s+)[^\s=<]+\s*=", tag_text)
+            sep = first.group(1) if first else nl + "\t"
+            tag_text = tag_text[:first.start()] + sep + "%s='%s'" % (name, value) + tag_text[first.start():]
+    return tag_text
+
+
+def operations(spec, nodes):
+    """{path: {attr: value}} for existing nodes and {path: {attr: value}} for new ImageStyles."""
+    change, add = collections.defaultdict(dict), {}
+    for path, attrs in spec["attrs"].items():
+        if path not in nodes:
+            raise ValueError("%s: no such node in the base ui file" % path)
+        change[path].update(attrs)
+    for path, attrs in spec["set"].items():
+        if path in nodes:
+            change[path].update(attrs)
+        elif path in spec["new"]:
+            add[path] = attrs
+        else:
+            raise ValueError("%s: no such node in the base ui file" % path)
+    tint = spec["tint"]
+    for path, node in images(nodes).items():
+        if path.rsplit(".", 1)[0] not in tint["namespaces"]:
+            continue
+        after = dict(node.attrs)
+        after.update({k: v for k, v in change.get(path, {}).items()})
+        if after.get("Source") == tint["source"] and not after.get("Color") and not after.get("PalColor"):
+            change[path]["Color"] = tint["color"]
+    return change, add
+
+
+def patch(text, spec):
+    nodes = parse(text)
+    change, add = operations(spec, nodes)
+    edits = []   # (start, end, replacement)
+    for path, attrs in change.items():
+        for n in nodes[path]:
+            edits.append((n.start, n.end, set_attrs(text[n.start:n.end], attrs)))
+    by_parent = collections.defaultdict(list)
+    for path, attrs in add.items():
+        by_parent[path.rsplit(".", 1)[0]].append((path.rsplit(".", 1)[1], attrs))
+    nl = "\r\n" if "\r\n" in text else "\n"
+    for parent, kids in by_parent.items():
+        n = nodes[parent][-1]
+        line = text.rfind("\n", 0, n.close) + 1
+        indent = text[line:n.close]
+        block = ""
+        for name, attrs in sorted(kids):
+            block += indent + "\t<ImageStyle" + nl + indent + "\t\tName='%s'" % name + nl
+            block += "".join(indent + "\t\t%s='%s'" % (k, v) + nl for k, v in attrs.items() if v is not None)
+            block += indent + "\t/>" + nl
+        edits.append((line, line, block))
+    for start, end, rep in sorted(edits, reverse=True):
+        text = text[:start] + rep + text[end:]
+    return text
+
+
+def assets_dir(spec):
+    root = os.environ.get("SWG_UI_ASSETS") or os.path.join(
+        os.environ.get("SWG_LABDIR", os.path.join(os.path.expanduser("~"), ".swg-lab")), "ui-assets")
+    return os.path.join(root, spec["assets"])
+
+
+def sheets(spec):
+    """{archive path: bytes} of the icon sheets; SystemExit if any is missing or not the listed one."""
+    d, out, bad = assets_dir(spec), {}, []
+    for name, want in sorted(spec["sheets"].items()):
+        try:
+            with open(os.path.join(d, name + ".dds"), "rb") as fh:
+                blob = fh.read()
+        except OSError:
+            bad.append("%s.dds missing" % name)
+            continue
+        if hashlib.sha256(blob).hexdigest() != want:
+            bad.append("%s.dds does not match its checksum" % name)
+        out["texture/%s.dds" % name] = blob
+    if bad:
+        raise SystemExit("ICON SHEETS NOT USABLE, finalboss.tre NOT BUILT (%s):\n  %s\n"
+                         "They are not in git. Put the pack's texture/*.dds there (the zip is kept beside that folder: "
+                         "cu-icons-for-team.zip)." % (d, "\n  ".join(bad)))
+    return out
+
+
+def stock_vfs():
+    loader = importlib.machinery.SourceFileLoader("worldedit_ui", os.path.join(HERE, "worldedit"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("worldedit_ui", loader))
+    loader.exec_module(mod)
+    return mod.StockVfs()
+
+
+def stock_text(spec):
+    blob = stock_vfs().read(TARGET)
+    if hashlib.sha256(blob).hexdigest() != spec["base_sha256"]:
+        raise SystemExit("the game's %s is not the one %s was written for; finalboss.tre NOT BUILT" % (TARGET, LIST))
+    return blob.decode("latin-1")
+
+
+def apply(src, files):
+    """tools/tre's hook: add the patched ui file and the sheets to {path: bytes}. No list, nothing happens."""
+    path = os.path.join(src, LIST)
+    if not os.path.exists(path):
+        return files
+    with open(path, encoding="utf-8") as fh:
+        spec = json.load(fh)
+    art = sheets(spec)   # first: fail before anything else when they are not there
+    # a whole ui_styles.inc under tre-src (none today) is patched rather than shadowed
+    base = files[TARGET].decode("latin-1") if TARGET in files else stock_text(spec)
+    files[TARGET] = patch(base, spec).encode("latin-1")
+    files.update(art)
+    return files
+
+
+# ------------------------------------------------------------------ gen
+
+def gen(pack):
+    with open(os.path.join(pack, "ui", "ui_styles.from-mod.inc"), "rb") as fh:
+        mod = images(parse(fh.read().decode("latin-1")))
+    with open(os.path.join(pack, "ability-to-icon.json"), encoding="utf-8") as fh:
+        abilities = json.load(fh)
+    base = stock_vfs().read(TARGET)
+    stock = images(parse(base.decode("latin-1")))
+    lower = collections.defaultdict(list)
+    for p in mod:
+        lower[p.lower()].append(p)
+
+    targets = set()
+    for key, (group, _sheet, _rect) in abilities.items():
+        # music/state abilities that are a command of their own (aim, startdance, …) have a command entry
+        ns = group if group in ("command", "jedi") else "command"
+        targets.update(lower.get(("Styles.Icon.%s.%s" % (ns, key)).lower(), []))
+    targets.update(p for p in mod if p.startswith("Styles.Icon.music."))          # dances, songs, flourishes
+    targets.update(("Styles.Icon.state.cover", "Styles.Icon.state.rallied", "Styles.Icon.state.aiming"))
+
+    chosen, new, used = {}, [], set()
+    for p in sorted(targets):
+        a = mod[p].attrs
+        if not a.get("Source", "").startswith("ui_new_icons"):
+            continue
+        entry = {"Source": a["Source"], "SourceRect": a["SourceRect"], "Color": a.get("Color")}
+        if p not in stock:
+            new.append(p)
+            if entry["Color"] is None:
+                del entry["Color"]
+        chosen[p] = entry
+        used.add(a["Source"])
+    hashes = {}
+    for s in sorted(used):
+        with open(os.path.join(pack, "texture", s + ".dds"), "rb") as fh:
+            hashes[s] = hashlib.sha256(fh.read()).hexdigest()
+    # the ability buttons tint their icon: the tint comes off the five ability styles (as the pack does; "ui", the
+    # menu buttons' own, stays) and goes onto the outline icons themselves, which keep their blue
+    untint = {"PalNormalIcon": None, "NormalIconColor": None, "PalHoverIcon": "icon"}
+    spec = {
+        "_comment": "written by tools/uipatch gen; the colour ability icons ('SWGEmu CU GUI Mod 1.4' by Kayliaah)",
+        "assets": ASSETS,
+        "base_sha256": hashlib.sha256(base).hexdigest(),
+        "sheets": hashes,
+        "attrs": {"Styles.Icon.button.%s.style" % b: untint for b in ("combat1", "combat2", "combat3", "neutral", "social")},
+        "tint": {"namespaces": ["Styles.Icon.%s" % g for g in ("command", "jedi", "music", "social", "mood")],
+                 "source": "ui_rebel_icons", "color": "#70E9FE"},
+        "new": new,
+        "set": chosen,
+        "abilities": {k: abilities[k] for k in sorted(abilities)},
+    }
+    out = os.path.join(REPO, "tre-src", LIST)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(spec, fh, indent=1)
+        fh.write("\n")
+    print("wrote %s: %d icon entries (%d new), %d sheets, %d abilities" % (out, len(chosen), len(new), len(hashes), len(abilities)))
+    return 0
+
+
+# ------------------------------------------------------------------ check
+
+# command entries whose picture in the pack's own ui file is not the one its ability list names
+KNOWN_DIFFERENT = {"startdance", "stopdance", "startmusic", "stopmusic"}
+STATE_ENTRY = {"takecover": "cover", "rally": "rallied", "aim": "aiming"}
+
+
+def check(src):
+    fails = []
+
+    def ok(name, cond, detail=""):
+        print("%s ui-icons.%s%s" % ("PASS" if cond else "FAIL", name, " — " + detail if detail else ""))
+        if not cond:
+            fails.append(name)
+
+    with open(os.path.join(src, LIST), encoding="utf-8") as fh:
+        spec = json.load(fh)
+    files = apply(src, {})
+    old = stock_text(spec)
+    new = files[TARGET].decode("latin-1")
+    a, b = parse(old), parse(new)
+    after = images(b)
+
+    by_value = collections.defaultdict(list)
+    for p in spec["set"]:
+        v = after[p].attrs
+        by_value[(v.get("Source"), v.get("SourceRect"))].append(p)
+    wrong = []
+    for key, (group, sheet, rect) in spec["abilities"].items():
+        want = (sheet, rect)
+        if group in ("command", "jedi"):
+            names = ["Styles.Icon.%s.%s" % (group, key)]
+        elif key in STATE_ENTRY:
+            names = ["Styles.Icon.state.%s" % STATE_ENTRY[key]]
+        else:
+            names = []
+        if names:
+            hit = any((n.attrs.get("Source"), n.attrs.get("SourceRect")) == want
+                      for p, n in after.items() if p.lower() in [x.lower() for x in names])
+        elif key in KNOWN_DIFFERENT:
+            hit = any(p.lower() == "styles.icon.command." + key and n.attrs["Source"].startswith("ui_new")
+                      for p, n in after.items())
+        else:   # "startdance+formal2": the dance or song entry carrying that picture
+            hit = any(p.startswith("Styles.Icon.music.") for p in by_value.get(want, []))
+        if not hit:
+            wrong.append(key)
+    ok("every_ability_has_its_icon", len(spec["abilities"]) == 376 and not wrong,
+       "%d abilities, %d without: %s" % (len(spec["abilities"]), len(wrong), wrong[:8]))
+
+    missing, outside = set(), []
+    for p, n in after.items():
+        s = n.attrs.get("Source", "")
+        if not s.startswith("ui_new"):
+            continue
+        blob = files.get("texture/%s.dds" % s)
+        if blob is None:
+            missing.add(s)
+            continue
+        h, w = struct.unpack_from("<II", blob, 12)
+        x0, y0, x1, y1 = (float(v) for v in n.attrs["SourceRect"].split(","))
+        if not (0 <= min(x0, x1) and max(x0, x1) <= w and 0 <= min(y0, y1) and max(y0, y1) <= h):
+            outside.append(p)
+    ok("every_sheet_is_packed", not missing, str(sorted(missing)))
+    ok("every_rectangle_is_inside_its_sheet", not outside, str(outside[:5]))
+
+    # nothing else changed: cut every listed tag out of both files and what is left must be identical
+    change, add = operations(spec, a)
+
+    def strip(text, nodes, drop):
+        spans = []
+        for p in drop:
+            for n in nodes.get(p, []):
+                if p in add:
+                    s = text.rfind("\n", 0, n.start) + 1
+                    spans.append((s, text.index("\n", n.end) + 1, ""))
+                else:
+                    spans.append((n.start, n.end, "<%s>" % p))
+        for s, e, r in sorted(spans, reverse=True):
+            text = text[:s] + r + text[e:]
+        return text
+
+    drop = set(change) | set(add)
+    ok("rest_of_the_file_is_untouched", strip(old, a, drop) == strip(new, b, drop), "%d entries changed, %d added" % (len(change), len(add)))
+    allowed = {"Source", "SourceRect", "Color", "PalNormalIcon", "NormalIconColor", "PalHoverIcon"}
+    stray = [p for p in change if any(x.attrs.get(k) != y.attrs.get(k) for x, y in zip(a[p], b[p])
+                                      for k in (set(x.attrs) | set(y.attrs)) - allowed)]
+    ok("only_picture_and_tint_attributes", not stray, str(stray[:5]))
+    off_limits = [p for p in drop if p.startswith(("Styles.Icon.UI.", "Styles.Icon.button.ui.", "Styles.space.", "Styles.buttons.",
+                                                   "Styles.Icon.buffs.", "Styles.Icon.posture"))]
+    ok("menu_buttons_buffs_and_space_untouched", not off_limits, str(off_limits[:5]))
+    bare = [p for p, n in after.items() if p.rsplit(".", 1)[0] in spec["tint"]["namespaces"]
+            and n.attrs.get("Source") == spec["tint"]["source"] and not n.attrs.get("Color") and not n.attrs.get("PalColor")]
+    ok("outline_icons_keep_the_blue", not bare, str(bare[:5]))
+    return 1 if fails else 0
+
+
+def main(argv):
+    if len(argv) == 2 and argv[0] == "gen":
+        return gen(argv[1])
+    if argv == ["check"]:
+        return check(os.path.join(REPO, "tre-src"))
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

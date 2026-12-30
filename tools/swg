@@ -1298,6 +1298,10 @@ live_sync_runtime() {
 	if [ -f "$src" ] && ! cmp -s "$src" "$dst" 2>/dev/null; then
 		cp -p "$src" "$dst" && touch "$LIVE_RELOAD_MARK" && say "finalboss.tre deployed (reloadstrings at the next live start)"
 	fi
+	# a game folder pointed at production follows the deployed archive (tre install leaves it alone meanwhile)
+	if [ -f "$dst" ] && [ "$("$TRE" client-target)" = live ]; then
+		"$TRE" client-put "$dst" || warn "the game folder's finalboss.tre was not updated: close the game, then swg live client"
+	fi
 	git -C "$BENCH" describe --always --dirty --abbrev=10 > "$LIVE_ROOT/DEPLOYED" 2>/dev/null
 	date '+%F %T' >> "$LIVE_ROOT/DEPLOYED"
 }
@@ -1422,6 +1426,11 @@ cmd_live() {
 			cfg="$dir/swgemu_login.cfg"; [ -f "$cfg" ] || die "$cfg missing"
 			port=$((LIVE_PORT_BASE + 453)); [ "${1:-}" = "--bench" ] && port=44453
 			grep -q '^loginServerPort0=' "$cfg" || die "$cfg has no loginServerPort0 line"
+			# the archive goes with the server: production gets the deployed one, the bench its own, so what is only on the
+			# bench (e.g. the colour icons) is not seen on production. Copied first: if it fails, the port stays as it was.
+			local archive="$LIVE_ROOT/tre/finalboss.tre"
+			[ "$port" = 44453 ] && archive=${SWG_BENCH_ARCHIVE:-$("$TRE" bench-archive)}
+			"$TRE" client-put "$archive" || die "the game folder's finalboss.tre was not switched; login port unchanged"
 			cp -p "$cfg" "$cfg.swg.bak"
 			sed -i "s/^loginServerPort0=.*/loginServerPort0=$port/" "$cfg"
 			# the client's admin flag (user.cfg [ClientGame] 0fd345d9 = true: unlocks the admin slash commands and draws every

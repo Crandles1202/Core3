@@ -150,5 +150,7 @@ Built from a read of the code on 2026-12-21; add the connection when you find on
 ## Client files and tools
 
 - `tre-src/` -> `tools/tre` -> `finalboss.tre`: server **and** every player's client need it (`swg tre install`, live deploy copies the server's). Strings and world edits (`tre-src/world/` + `tools/worldedit` -> `custom_scripts/fb_world_edits.lua`); a moved stock building does not move NPCs or `spawns` cell ids.
+- Ability icons: `tools/uipatch` applies `tre-src/ui/fb_icons.json` to the stock `ui/ui_styles.inc` during `tre build` (plus 20 sheets from `~/.swg-lab/ui-assets/`, not in git; a build without them fails, so `swg start` and `test unit` do too). Takes the tint off five ability button styles, so any outline icon added to those namespaces needs `Color='#70E9FE'` (the tool does it). Another whole `ui_styles.inc` in `tre-src/` is patched, not replaced. Test: `uipatch check`, scenario `ui-icons`.
+- One game folder serves test and production: `swg live client [--bench]` swaps its `finalboss.tre` with the login port, `tre install` skips it while the port is the live one, live deploy refreshes it. Only checkouts that have this code respect it.
 - Lab (`fb_lab_tests.lua`, `fb_lab_remote.lua`): every system's test oracle. A renamed public function (`purchase`, `tick`, ...) breaks lab, remote and scenarios together.
 - Bot client (`src/client/`) + `tools/seat`: what scenarios act with.
