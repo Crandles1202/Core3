@@ -804,6 +804,99 @@ PIECES = [
 ]
 
 
+# What the layout may hide, dim or restyle, and nothing else: every difference from the stock files that is not a move
+# or a resize must be one of these, value included (... = the value has a check of its own). A piece the player needs
+# that is switched off, made transparent or stripped of its frame fails here and under the piece's own name.
+GEOMETRY_ATTRS = {"Location", "Size", "PackLocation", "PackSize", "ScrollExtent", "MinimumScrollExtent", "MinimumSize",
+                  "MaximumSize", "SizeIncrement", "CellSize", "CellCount"}
+MAY_CHANGE = dict(
+    # the modifiers' frame, scroll bar and close button: nothing draws until there is an icon
+    [((F_MODS, "AttribMod." + k, "Visible"), "false") for k in ("back", "Scroll", "mmc")]
+    # the toolbar's four separators, and the key names past the first row of ten (two blanks, names 11 and 12)
+    + [((F_TOOLBAR, "Toolbar.volume.sampleSeparatorWidget#%d" % i, "Visible"), "false") for i in range(4)]
+    + [((F_TOOLBAR, "Toolbar.volumeKeyBindings.blank#%d" % i, "Visible"), "false") for i in range(2)]
+    + [((F_TOOLBAR, "Toolbar.volumeKeyBindings.t#%d" % i, "Visible"), "false") for i in (10, 11)]
+    # the waypoint list's own frame and its close button (each waypoint row keeps a frame)
+    + [((F_PDA, "PDA.waypointMon", "BackgroundOpacity"), "0.00"), ((F_PDA, "PDA.waypointMon", "RStyleDefault"), None),
+       ((F_PDA, "PDA.waypointMon.mmc", "Visible"), "false")])
+_CHAT_COLLAPSED = {(F_CHAT, "ChatWindow.collapsing", "Visible"): "false",
+                   (F_CHAT, "ChatWindow.persistent.buttons.collapse", "Visible"): "false",
+                   (F_CHAT, "ChatWindow.persistent.buttons.expand", "Visible"): "true"}
+MAY_CHANGE_CHAT = {
+    "enter": {**_CHAT_COLLAPSED, (F_CHAT, "ChatWindow", "OnEnable"): ..., (F_CHAT, "ChatWindow", "OnDisable"): ...},
+    "collapsed": _CHAT_COLLAPSED,
+    "fade": {(F_CHAT, "ChatWindow", "OnDisableEffector"): "/effectors.fadeout", (F_CHAT, "ChatWindow", "TextOpacityRelativeMin"): "0.00"},
+    "stock": {},
+}
+# the pieces a player cannot do without: (check name, file, element). The element, everything above it and everything
+# in it must show as stock shows it, bar the entries above.
+NEEDED = [
+    ("player_bars_show", HUD, "GroundHUD.MFDStatus"),
+    ("health_bar_shows", HUD, "GroundHUD.MFDStatus.composite.ham.h"),
+    ("action_bar_shows", HUD, "GroundHUD.MFDStatus.composite.ham.a"),
+    ("mind_bar_shows", HUD, "GroundHUD.MFDStatus.composite.ham.m"),
+    ("target_window_shows", HUD, "GroundHUD.Target"),
+    ("system_messages_show", HUD, "GroundHUD.SystemMessage"),
+    ("toolbar_window_shows", F_TOOLBAR, "Toolbar"),
+    ("toolbar_grid_shows", F_TOOLBAR, "Toolbar.volume"),
+    ("radar_shows", F_RADAR, "radar"),
+    ("combat_queue_shows", F_QUEUE, "CombatQueue"),
+    ("group_window_shows", F_GROUP, "group"),
+    ("chat_window_shows", F_CHAT, "ChatWindow"),
+    ("modifier_icons_show", F_MODS, "AttribMod.mods"),
+    ("waypoint_rows_show", F_PDA, "PDA.waypointMon.comp"),
+    ("experience_monitor_shows", F_EXP, "expMon"),
+]
+
+
+def shown_problems(stock, built, chat):
+    """What a set of patched HUD files hides, dims, restyles or shrinks to nothing that the lists above do not allow.
+    stock, built: {path: text} of the same files. Returns ({check name: [problem]}, the differences that are allowed):
+    'hides_only_what_it_may', 'nothing_shrinks_to_nothing' and one name per NEEDED piece."""
+    allowed = {**MAY_CHANGE, **MAY_CHANGE_CHAT[chat]}
+    out = {"hides_only_what_it_may": [], "nothing_shrinks_to_nothing": []}
+    out.update((name, []) for name, _, _ in NEEDED)
+    bad, seen = {}, set()                                # bad: {(path, key): [problem]}
+    trees = {}
+    for path in sorted(built):
+        a, b = tree(stock[path])[1], tree(built[path])[1]
+        trees[path] = b
+        for key in sorted(set(a) | set(b)):
+            if key not in a or key not in b:
+                bad.setdefault((path, key), []).append("%s %s" % (key, "added" if key not in a else "gone"))
+                continue
+            for attr in sorted((set(a[key].attrs) | set(b[key].attrs)) - GEOMETRY_ATTRS):
+                was, now = a[key].attrs.get(attr), b[key].attrs.get(attr)
+                if was == now:
+                    continue
+                want = allowed.get((path, key, attr), KeyError)
+                if want is KeyError or (want is not ... and want != now):
+                    bad.setdefault((path, key), []).append("%s %s=%r (stock %r)" % (key, attr, now, was))
+                else:
+                    seen.add((path, key, attr))
+            was, now = _ints(a[key].attrs.get("Size"), None), _ints(b[key].attrs.get("Size"), None)
+            if was and now and any(n <= 0 < w for w, n in zip(was, now)):
+                bad.setdefault((path, key), []).append("%s Size=%s (stock %s)" % (key, b[key].attrs["Size"], a[key].attrs["Size"]))
+                out["nothing_shrinks_to_nothing"].append("%s %s" % (path[6:], key))
+    out["hides_only_what_it_may"] = ["%s %s" % (path[6:], p) for (path, key), ps in sorted(bad.items()) for p in ps]
+    # an allowance nothing uses is a stale list: the next change would hide behind it
+    out["hides_only_what_it_may"] += ["%s %s %s is allowed but not done" % (p[6:], k, at) for p, k, at in sorted(set(allowed) - seen)
+                                      if p in built]
+    for name, path, key in NEEDED:
+        if path not in built:
+            continue
+        if key not in trees[path]:
+            out[name].append("%s is gone" % key)
+            continue
+        parts = key.split(".")
+        above = {".".join(parts[:i]) for i in range(1, len(parts))}
+        for (p, k), ps in sorted(bad.items()):
+            base = k.partition("#")[0]
+            if p == path and (base in above or base == key or base.startswith(key + ".")):
+                out[name] += ps
+    return out, sorted(seen)
+
+
 def on_screen(e, screen):
     """(x, y, w, h) of a top-level HUD window on a screen: the client's resize from the stock frame."""
     loc, size = _ints(e.attrs.get("Location")), _ints(e.attrs["Size"])
@@ -893,6 +986,21 @@ def layout_check(src):
         ok("%s.only_listed_attributes_differ" % chat, not stray and n > 0, "%d attribute values changed %s" % (n, stray[:3]))
         ok("%s.only_placement_attributes" % chat, not unlisted, str(sorted(set(unlisted))))
         ok("%s.rest_of_the_files_untouched" % chat, text_same)
+
+    # what stock shows still shows: per variant the only hidden, dimmed or restyled things are the ones on the list,
+    # and each piece a player needs is checked under its own name (all variants together)
+    stock_text_of = {p: read(p).decode("latin-1") for p in spec["files"]}
+    pieces = {name: [] for name, _, _ in NEEDED}
+    for chat in CHAT_CHOICES:
+        made = layout_apply(src, {}, chat, read)
+        probs, used = shown_problems(stock_text_of, {p: made[p].decode("latin-1") for p in spec["files"]}, chat)
+        ok("%s.hides_only_what_it_may" % chat, not probs["hides_only_what_it_may"],
+           "; ".join(probs["hides_only_what_it_may"][:4]) or "%d listed changes, nothing else hidden, dimmed or restyled" % len(used))
+        ok("%s.nothing_shrinks_to_nothing" % chat, not probs["nothing_shrinks_to_nothing"], "; ".join(probs["nothing_shrinks_to_nothing"][:4]))
+        for name in pieces:
+            pieces[name] += ["%s: %s" % (chat, x) for x in probs[name]]
+    for name, path, key in NEEDED:
+        ok(name, not pieces[name] and path in spec["files"], "; ".join(pieces[name][:3]) or key)
 
     built = layout_apply(src, {}, None, read)
     after = {p: tree(built[p].decode("latin-1"))[1] for p in spec["files"]}

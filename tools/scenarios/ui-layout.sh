@@ -2,7 +2,7 @@
 # The HUD layout (tools/uipatch, tre-src/ui/fb_layout.json): the patched ground HUD files are checked against the stock
 # ones and the screen arithmetic is done at three sizes, the real archive is built into a throwaway file and read back,
 # and the production lock is tried with every mix of UI files and approvals against a fake bench and live folder
-# (also: thousands of files, upper-case paths, UI art under texture/).
+# (also: thousands of files, upper-case paths, backslash paths through a stand-in list, UI art under texture/).
 # Needs no server and touches no game folder. What it cannot see: the game client drawing any of it.
 # covers: tre-src/ui tools/uipatch tools/tre tools/swg
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -15,7 +15,11 @@ check "offline_check_ran" "$(( $(grep -c '^PASS ui-layout\.' <<<"$out") >= 60 ))
 for name in toolbar_rows_are_ten_with_no_gaps toolbar_shows_two_rows toolbar_buttons_are_big key_names_sit_over_the_first_row \
 	player_bars_are_wider target_bars_are_wider 2560x1440.toolbar_and_player_bars_are_centred 2560x1440.target_bars_are_beside_them \
 	modifiers_draw_nothing_when_empty 2560x1440.modifiers_sit_right_of_the_toolbar waypoint_list_draws_nothing_when_empty \
-	a_waypoint_row_keeps_its_frame enter.typing_line_follows_the_chat_being_active chat_default_is_enter grid_rule_matches_the_stock_toolbar; do
+	a_waypoint_row_keeps_its_frame enter.typing_line_follows_the_chat_being_active chat_default_is_enter grid_rule_matches_the_stock_toolbar \
+	enter.hides_only_what_it_may collapsed.hides_only_what_it_may fade.hides_only_what_it_may stock.hides_only_what_it_may \
+	enter.nothing_shrinks_to_nothing player_bars_show health_bar_shows action_bar_shows mind_bar_shows target_window_shows \
+	system_messages_show toolbar_window_shows toolbar_grid_shows radar_shows combat_queue_shows group_window_shows chat_window_shows \
+	modifier_icons_show waypoint_rows_show experience_monitor_shows; do
 	check_eq "offline.$name" "$(grep -c "^PASS ui-layout\.$name\( \|\$\)" <<<"$out")" "1"
 done
 
@@ -64,6 +68,25 @@ print("chat=%s|%s|%s" % (cw["OnEnable"].split("\r\r")[-1], cw["OnDisable"].split
 PY
 )
 line() { grep "^$1=" <<<"$got" | cut -d= -f2-; }
+# every HUD file of the archive against the stock one: nothing a player needs is hidden, dimmed or shrunk to nothing
+mkdir -p "$T/packed/ui"
+for f in $(grep -o '^ui/ui_\(ground_hud\|pda\)[a-z_]*\.inc' <<<"$list"); do
+	"$REPO/tools/tre" extract "$T/built.tre" "$f" --out "$T/packed/$f" >/dev/null 2>&1
+done
+shows=$(python3 - "$REPO/tools/uipatch" "$T/packed" <<'PY' 2>&1
+import importlib.machinery, importlib.util, os, sys
+sys.dont_write_bytecode = True
+ld = importlib.machinery.SourceFileLoader("uipatch", sys.argv[1]); up = importlib.util.module_from_spec(importlib.util.spec_from_loader("uipatch", ld)); ld.exec_module(up)
+spec, vfs = up.layout_load(os.path.join(up.REPO, "tre-src")), up.stock_vfs()
+built = {p: open(os.path.join(sys.argv[2], p), "rb").read().decode("latin-1") for p in sorted(spec["files"])}
+probs, used = up.shown_problems({p: vfs.read(p).decode("latin-1") for p in built}, built, spec["chat"])
+bad = sorted(n for n, v in probs.items() if v)
+print("files=%d checks=%d bad=%s allowed=%d" % (len(built), len(probs), ",".join(bad) or "none", len(used)))
+for n in bad:
+    print("  %s: %s" % (n, "; ".join(probs[n][:3])))
+PY
+)
+check_eq "packed.every_piece_a_player_needs_shows" "$(head -1 <<<"$shows" | sed 's/ allowed=.*//')" "files=9 checks=17 bad=none" "$(tr '\n' ' ' <<<"$shows" | cut -c1-300)"
 check_eq "packed.first_row_is_slots_1_to_10" "$(line row0)" "0,1,2,3,4,5,6,7,8,9"
 check_eq "packed.second_row_is_slots_11_to_20" "$(line row1)" "10,11,12,13,14,15,16,17,18,19"
 check_eq "packed.no_gaps_between_groups" "$(line separators_hidden)" "4"
@@ -150,7 +173,44 @@ try uppercase_folder_is_refused       0 -- UI/ui_ground_hud_toolbar.inc
 try mixed_case_folder_is_refused      0 SWG_ICONS_APPROVED=1 -- Ui/Ui_Options.INC
 try uppercase_icon_file_is_icons      0 SWG_LAYOUT_APPROVED=1 -- UI/UI_STYLES.INC
 try uppercase_icon_file_with_icons_yes 1 SWG_ICONS_APPROVED=1 -- UI/UI_STYLES.INC
-try backslash_path_is_refused         0 -- 'ui\ui_ground_hud.inc'
+# backslashes: tools/tre cannot pack such a path (tre_write refuses it, and the broken archive that leaves is turned
+# away as unreadable whatever the lock does with slashes), so these go through a stand-in `tre list` that prints the
+# paths as an archive made elsewhere would list them. With the folding taken out of the lock, each "refused" here deploys.
+cp "$F/tools/tre" "$T/tre.real"
+cat > "$T/tre.stub" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = list ]; then
+	n=\$(wc -l < "$T/stub-list"); echo "\$n of \$n records"
+	while IFS= read -r p; do printf '%-60s %8d zlib crc=00000000\n' "\$p" 64; done < "$T/stub-list"
+	exit 0
+fi
+exec "$T/tre.real" "\$@"
+EOF
+chmod +x "$T/tre.stub"
+# trylist <name> <expect went 0|1> <env...> -- <paths as the list prints them...>
+trylist() {
+	local name=$1 want=$2; shift 2
+	local envs=(env)
+	while [ "$1" != -- ]; do envs+=("$1"); shift; done; shift
+	pack string/fb_probe.stf; rm -f "$DST"; printf '%s\n' "$@" > "$T/stub-list"
+	cp "$T/tre.stub" "$F/tools/tre"
+	local out; out=$(sync "${envs[@]}")
+	cp "$T/tre.real" "$F/tools/tre"
+	check_eq "lock.$name" "$(went)" "$want" "$(tail -1 <<<"$out" | cut -c1-200)"
+	LAST=$out
+}
+trylist listed_without_ui_deploys          1 -- 'string\fb_probe.stf' texture/fb_poster.dds
+trylist backslash_path_is_refused          0 -- 'ui\ui_ground_hud.inc'
+check "lock.backslash_refusal_names_the_layout" "$(grep -q 'HUD layout' <<<"$LAST" && ! grep -q 'cannot be read' <<<"$LAST" && echo 1 || echo 0)"
+trylist backslash_any_case_is_refused      0 SWG_ICONS_APPROVED=1 -- 'UI\Ui_Options.INC'
+trylist backslash_dot_folder_is_refused    0 -- '.\ui\ui_ground_hud_toolbar.inc'
+trylist backslash_with_layout_yes_deploys  1 SWG_LAYOUT_APPROVED=1 -- 'ui\ui_ground_hud.inc'
+trylist backslash_icon_file_is_icons       0 SWG_LAYOUT_APPROVED=1 -- 'ui\ui_styles.inc'
+check "lock.backslash_refusal_names_the_icons" "$(grep -q 'colour icons' <<<"$LAST" && echo 1 || echo 0)"
+trylist backslash_icon_file_with_icons_yes 1 SWG_ICONS_APPROVED=1 -- 'UI\UI_STYLES.INC'
+trylist backslash_ui_art_is_refused        0 SWG_ICONS_APPROVED=1 -- 'Texture\UI_Rebel_Final.DDS'
+trylist backslash_icon_sheet_is_refused    0 SWG_LAYOUT_APPROVED=1 -- 'texture\ui_new_icons_temp.dds'
+trylist backslash_other_texture_deploys    1 -- 'texture\fb_poster.dds'
 # UI art outside ui/: the icon sheets go with the icons, any other UI texture with the layout, other textures are free
 try icon_sheet_alone_is_refused       0 -- texture/ui_new_icons_temp.dds
 try icon_sheet_is_not_layout          0 SWG_LAYOUT_APPROVED=1 -- texture/ui_new_icons_temp.dds
