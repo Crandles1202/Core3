@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The HUD layout (tools/uipatch, tre-src/ui/fb_layout.json): the patched ground HUD files are checked against the stock
 # ones and the screen arithmetic is done at three sizes, the real archive is built into a throwaway file and read back,
-# and the production lock is tried with every mix of UI files and approvals against a fake bench and live folder.
+# and the production lock is tried with every mix of UI files and approvals against a fake bench and live folder
+# (also: thousands of files, upper-case paths, UI art under texture/).
 # Needs no server and touches no game folder. What it cannot see: the game client drawing any of it.
 # covers: tre-src/ui tools/uipatch tools/tre tools/swg
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -89,6 +90,25 @@ check "lock.refusal_names_both" "$(grep -q 'colour icons' <<<"$LAST" && grep -q 
 try both_need_both__icons_only   0 SWG_ICONS_APPROVED=1 -- ui/ui_styles.inc ui/ui_ground_hud.inc
 try both_need_both__layout_only  0 SWG_LAYOUT_APPROVED=1 -- ui/ui_styles.inc ui/ui_ground_hud.inc
 try both_yes_deploys_both        1 SWG_ICONS_APPROVED=1 SWG_LAYOUT_APPROVED=1 -- ui/ui_styles.inc ui/ui_ground_hud.inc
+# many files: the old check piped grep into grep -q, which under pipefail read a long list as "nothing found"
+many=(); for i in $(seq 1 2000); do many+=("ui/fb_filler_$i.inc"); done
+try two_thousand_ui_files_are_refused 0 -- "${many[@]}"
+try two_thousand_with_icons_yes_still_refused 0 SWG_ICONS_APPROVED=1 -- ui/ui_styles.inc "${many[@]}"
+try two_thousand_with_layout_yes_deploy 1 SWG_LAYOUT_APPROVED=1 -- "${many[@]}"
+# the game looks paths up without regard to case
+try uppercase_folder_is_refused       0 -- UI/ui_ground_hud_toolbar.inc
+try mixed_case_folder_is_refused      0 SWG_ICONS_APPROVED=1 -- Ui/Ui_Options.INC
+try uppercase_icon_file_is_icons      0 SWG_LAYOUT_APPROVED=1 -- UI/UI_STYLES.INC
+try uppercase_icon_file_with_icons_yes 1 SWG_ICONS_APPROVED=1 -- UI/UI_STYLES.INC
+try backslash_path_is_refused         0 -- 'ui\ui_ground_hud.inc'
+# UI art outside ui/: the icon sheets go with the icons, any other UI texture with the layout, other textures are free
+try icon_sheet_alone_is_refused       0 -- texture/ui_new_icons_temp.dds
+try icon_sheet_is_not_layout          0 SWG_LAYOUT_APPROVED=1 -- texture/ui_new_icons_temp.dds
+try icon_sheet_with_icons_yes         1 SWG_ICONS_APPROVED=1 -- texture/ui_new_icons_temp.dds ui/ui_styles.inc
+try other_ui_art_is_refused           0 SWG_ICONS_APPROVED=1 -- texture/ui_rebel_final.dds
+try other_ui_art_any_case_is_refused  0 -- Texture/UI_Rebel_Final.DDS
+try other_ui_art_with_layout_yes      1 SWG_LAYOUT_APPROVED=1 -- texture/ui_rebel_final.dds
+try a_texture_that_is_not_ui_deploys  1 -- texture/fb_poster.dds string/fb_probe.stf
 printf 'not-a-tre' > "$SRC"; rm -f "$DST"; sync env >/dev/null
 check_eq "lock.unreadable_archive_is_refused" "$(went)" "0"
 # the real archive of this branch: refused until both are approved

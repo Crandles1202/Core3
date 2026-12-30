@@ -1289,19 +1289,32 @@ live_archive_src() {
 	[ -f "$src" ] || src=/tre/finalboss.tre
 	printf '%s\n' "$src"
 }
-# UI changes are test only until Chuck says yes, each kind on its own: an archive that carries ANY ui/ file goes to
-# production only when every kind in it is approved. The colour icons (ui/ui_styles.inc) need --icons-approved
-# (SWG_ICONS_APPROVED=1), every other ui/ file is the HUD layout and needs --layout-approved (SWG_LAYOUT_APPROVED=1).
+# UI changes are test only until Chuck says yes, each kind on its own: an archive that carries ANY UI file goes to
+# production only when every kind in it is approved. A UI file is anything under ui/ and any UI art (texture/ui_*),
+# whatever the case of its path or the slashes (the game looks paths up without regard to case). The colour icons
+# (ui/ui_styles.inc and their sheets texture/ui_new_icons*) need --icons-approved (SWG_ICONS_APPROVED=1); every other
+# UI file is the HUD layout and needs --layout-approved (SWG_LAYOUT_APPROVED=1). UI art counts because a texture that
+# shadows a stock one (texture/ui_rebel_final.dds) redraws the production screen with no ui/ file in the archive.
 # Remove a half of this check once he has said yes to that half.
+# No pipes here: under pipefail a `grep | grep -q` fails when the reader stops early, which read as "nothing found".
 live_ui_unapproved() {   # prints what the archive carries without approval; nothing printed = allowed
-	local src list; src=$(live_archive_src)
+	local src list found icons layout names what=""; src=$(live_archive_src)
 	[ -f "$src" ] || return 0
 	[ "${SWG_ICONS_APPROVED:-}" = 1 ] && [ "${SWG_LAYOUT_APPROVED:-}" = 1 ] && return 0
 	list=$("$TRE" list "$src" 2>/dev/null) || { printf 'an archive that cannot be read'; return 0; }
-	local what=""
-	[ "${SWG_ICONS_APPROVED:-}" = 1 ] || ! grep -q '^ui/ui_styles\.inc ' <<<"$list" || what="the colour icons (ui/ui_styles.inc; --icons-approved or SWG_ICONS_APPROVED=1)"
-	if [ "${SWG_LAYOUT_APPROVED:-}" != 1 ] && grep '^ui/' <<<"$list" | grep -qv '^ui/ui_styles\.inc '; then
-		what="${what:+$what and }the HUD layout ($(grep '^ui/' <<<"$list" | grep -v '^ui/ui_styles\.inc ' | awk '{print $1}' | head -3 | tr '\n' ' ')...; --layout-approved or SWG_LAYOUT_APPROVED=1)"
+	found=$(awk '{ p = tolower($1); gsub(/\\/, "/", p); sub(/^(\.?\/)+/, "", p) }
+		p ~ /^ui\// || p ~ /^texture\/ui_/ {
+			if (p == "ui/ui_styles.inc" || p ~ /^texture\/ui_new_icons/) icons++
+			else { layout++; if (layout <= 3) names = names $1 " " }
+		}
+		END { printf "%d %d %s", icons, layout, names }' <<<"$list") || { printf 'an archive whose list cannot be read'; return 0; }
+	read -r icons layout names <<<"$found"
+	[[ "$icons" =~ ^[0-9]+$ && "$layout" =~ ^[0-9]+$ ]] || { printf 'an archive whose list cannot be read'; return 0; }
+	if (( icons > 0 )) && [ "${SWG_ICONS_APPROVED:-}" != 1 ]; then
+		what="the colour icons (ui/ui_styles.inc and their sheets, $icons files; --icons-approved or SWG_ICONS_APPROVED=1)"
+	fi
+	if (( layout > 0 )) && [ "${SWG_LAYOUT_APPROVED:-}" != 1 ]; then
+		what="${what:+$what and }the HUD layout ($layout files: $names...; --layout-approved or SWG_LAYOUT_APPROVED=1)"
 	fi
 	printf '%s' "$what"
 }

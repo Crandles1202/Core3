@@ -1831,3 +1831,7 @@ stock files, the client binary's strings and Chuck's saved window positions, the
   waypoint list grow downward, the experience monitor upward.
 - Sourcing `tools/scenarios/lib.sh` sends `weatherSet` to the running server, also for scenarios that "need no server".
   To run one without touching the server: `SWG=<a wrapper that swallows cmd> SWG_BOT_CHAR=none bash tools/scenarios/<x>.sh`.
+- `a | grep -q …` under `set -o pipefail` is not a test: grep -q stops at the first match, the writer dies of SIGPIPE on
+  a long input and the pipeline reads as "no match". The production UI lock let an archive with 2000 ui files through
+  that way (QA, 2026-12-30). Capture the output and test that, or do the whole match in one awk. `tools/swg` still has
+  one outside the lock: `tasklist.exe | tr | grep -qi SWGEmu.exe` (is the game running).
