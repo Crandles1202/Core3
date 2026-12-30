@@ -586,7 +586,11 @@ def cmd_client_put(a):
     print("installed %s (from %s)" % (dest, a.file))
     cfg = os.path.join(cdir, "swgemu_live.cfg")
     if os.path.exists(cfg):
-        print(patch_live_cfg(cfg))
+        try:
+            print(patch_live_cfg(cfg))
+        except OSError as e:   # exit 3: the archive IS switched, only the cfg line is not
+            print("%s was copied, but swgemu_live.cfg could not be patched (%s)" % (TRE_NAME, e.strerror), file=sys.stderr)
+            return 3
     return 0
 
 

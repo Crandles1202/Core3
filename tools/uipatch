@@ -250,6 +250,11 @@ KNOWN_DIFFERENT = {"startdance", "stopdance", "startmusic", "stopmusic"}
 STATE_ENTRY = {"takecover": "cover", "rally": "rallied", "aim": "aiming"}
 
 
+# what the check expects of the tint, on purpose not read from the list it checks
+BLUE = "#70E9FE"
+BLUE_NAMESPACES = ["Styles.Icon.%s" % g for g in ("command", "jedi", "music", "social", "mood")]
+
+
 def check(src):
     fails = []
 
@@ -333,9 +338,11 @@ def check(src):
     off_limits = [p for p in drop if p.startswith(("Styles.Icon.UI.", "Styles.Icon.button.ui.", "Styles.space.", "Styles.buttons.",
                                                    "Styles.Icon.buffs.", "Styles.Icon.posture"))]
     ok("menu_buttons_buffs_and_space_untouched", not off_limits, str(off_limits[:5]))
-    bare = [p for p, n in after.items() if p.rsplit(".", 1)[0] in spec["tint"]["namespaces"]
-            and n.attrs.get("Source") == spec["tint"]["source"] and not n.attrs.get("Color") and not n.attrs.get("PalColor")]
-    ok("outline_icons_keep_the_blue", not bare, str(bare[:5]))
+    before = images(a)
+    outline = [p for p, n in after.items() if p.rsplit(".", 1)[0] in BLUE_NAMESPACES and n.attrs.get("Source") == "ui_rebel_icons"
+               and not before[p].attrs.get("Color") and not before[p].attrs.get("PalColor")]
+    bare = [p for p in outline if after[p].attrs.get("Color") != BLUE]
+    ok("outline_icons_keep_the_blue", len(outline) > 100 and not bare, "%d outline icons, %d not blue %s" % (len(outline), len(bare), bare[:3]))
     return 1 if fails else 0
 
 
