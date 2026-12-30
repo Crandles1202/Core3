@@ -7,6 +7,10 @@ Everything under this folder is packed into `MMOCoreORB/bin/tre/finalboss.tre` b
 - `*.stf.txt` under `string/<lang>/` are compiled into `.stf` string tables. One `key = text` per line,
   `#` starts a comment, `\n` inside the text is a line break. Keys: letters, digits, `_ . -`.
 - Any other file is packed as-is (an `.iff` object template, a `.stf` you built elsewhere, …).
+- `ui/fb_icons.json` is not packed: `tools/uipatch` applies it to the game's own `ui/ui_styles.inc` (colour ability
+  icons) and adds the icon sheets it lists. The sheets are third-party art and stay out of git, in
+  `~/.swg-lab/ui-assets/cu-icons/` (the pack's zip is beside it; neither is in the nightly backup). Without them
+  the build fails. Regenerate the list with `tools/uipatch gen <extracted pack>`; verify with `tools/uipatch check`.
 - Keep file names `fb_*` so they never shadow a stock file by accident. A path that exists in a stock
   tre **replaces** it everywhere (the server and the client both take the first archive that has it).
 

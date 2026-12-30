@@ -12,11 +12,16 @@ tre — build, inspect and install the Final Boss client/server data archive (fi
                                             client folder is known, into it + patch swgemu_live.cfg
   tre patchcfg FILE                         the swgemu_live.cfg step of install --client on its own
   tre status                                built vs installed hashes, config listing, client dir
+  tre client-put FILE                       copy one archive into the game folder (swg live client)
+  tre client-target                         "live" when the game folder's login config points at production
+  tre bench-archive                         path of the archive in the server's TrePath
   tre crc STRING                            the SWG CRC-32 of a string (same as String::hashCode)
 
 Source layout (tre-src/): paths mirror the archive.  string/<lang>/<name>.stf.txt files are compiled
 into .stf string tables ("key = text" per line, "#" comments, "\\n" for a newline); everything else is
-packed as-is.  The built file is deterministic: the same sources give byte-identical output.
+packed as-is.  ui/fb_icons.json is not packed: it is the list of changes tools/uipatch makes to the stock
+ui/ui_styles.inc, with the icon sheets it names (from ~/.swg-lab/ui-assets/).  install leaves the game folder
+alone while its swgemu_login.cfg points at the production server.  The built file is deterministic: the same sources give byte-identical output.
 
 Formats (confirmed against the stock patch_*.tre files and MMOCoreORB/src/tre3, templates/string):
   TRE  'EERT' '5000' | records | tocOffset | fileBlock{compType,compSize} | nameBlock{compType,
@@ -245,6 +250,8 @@ def collect_sources(src):
                 continue
             full = os.path.join(root, n)
             rel = os.path.relpath(full, src).replace(os.sep, "/")
+            if rel == "ui/fb_icons.json":
+                continue   # the list tools/uipatch applies below
             if rel.startswith("world/"):
                 continue   # world edits are data for tools/worldedit, which turns them into snapshot/<planet>.ws below
             with open(full, "rb") as fh:
@@ -258,9 +265,43 @@ def collect_sources(src):
                 files[rel] = raw
     for path, blob in world_snapshots().items():
         files[path] = blob
+    load_tool("uipatch").apply(src, files)
     if not files:
         raise SystemExit("nothing to pack under %s" % src)
     return files
+
+
+def load_tool(name):
+    """Import a sibling tool (no .py suffix) without leaving a __pycache__ behind."""
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), name))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def client_target(cdir):
+    """"live" when the game folder's swgemu_login.cfg points at the production server's login port."""
+    live_port = int(os.environ.get("SWG_LIVE_PORT_BASE") or 45000) + 453
+    try:
+        with open(os.path.join(cdir, "swgemu_login.cfg"), "rb") as fh:
+            m = re.search(rb"^\s*loginServerPort0\s*=\s*(\d+)", fh.read(), re.M)
+    except OSError:
+        return "other"
+    return "live" if m and int(m.group(1)) == live_port else "other"
+
+
+def put_file(src, dest):
+    """Replace dest with a copy of src, or leave dest as it was."""
+    import shutil
+    tmp = dest + ".tmp"
+    try:
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, dest)
+    except OSError as e:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise SystemExit("could not replace %s (%s): close the game and try again" % (dest, e.strerror))
 
 
 def world_snapshots():
@@ -481,6 +522,9 @@ def cmd_install(a):
         return 0
     if not os.path.isdir(cdir):
         raise SystemExit("client folder %s not found" % cdir)
+    if client_target(cdir) == "live":
+        print("game folder points at the LIVE server: its %s is left alone (swg live client --bench to switch it back)" % TRE_NAME)
+        return 0
     cdest = os.path.join(cdir, TRE_NAME)
     cchanged = not os.path.exists(cdest) or sha256_file(cdest) != sha256_file(a.out)
     if cchanged:
@@ -528,6 +572,39 @@ def cmd_status(a):
     return 0
 
 
+def cmd_client_put(a):
+    cdir = client_dir()
+    if not cdir or not os.path.isdir(cdir):
+        raise SystemExit("no client folder known (tre install --client DIR)")
+    if not os.path.isfile(a.file):
+        raise SystemExit("%s missing" % a.file)
+    dest = os.path.join(cdir, TRE_NAME)
+    if os.path.exists(dest) and sha256_file(dest) == sha256_file(a.file):
+        print("up to date %s" % dest)
+        return 0
+    put_file(a.file, dest)
+    print("installed %s (from %s)" % (dest, a.file))
+    cfg = os.path.join(cdir, "swgemu_live.cfg")
+    if os.path.exists(cfg):
+        try:
+            print(patch_live_cfg(cfg))
+        except OSError as e:   # exit 3: the archive IS switched, only the cfg line is not
+            print("%s was copied, but swgemu_live.cfg could not be patched (%s)" % (TRE_NAME, e.strerror), file=sys.stderr)
+            return 3
+    return 0
+
+
+def cmd_client_target(a):
+    cdir = client_dir()
+    print(client_target(cdir) if cdir else "other")
+    return 0
+
+
+def cmd_bench_archive(a):
+    print(os.path.join(tre_path_from_config(), TRE_NAME))
+    return 0
+
+
 def cmd_crc(a):
     print("%08x %d" % (swg_crc(a.string), swg_crc(a.string)))
     return 0
@@ -545,6 +622,9 @@ def main(argv):
     p = sub.add_parser("install"); p.add_argument("--out", default=DEFAULT_OUT); p.add_argument("--tre-dir"); p.add_argument("--client"); p.set_defaults(fn=cmd_install)
     p = sub.add_parser("patchcfg"); p.add_argument("file"); p.set_defaults(fn=cmd_patchcfg)
     p = sub.add_parser("status"); p.add_argument("--out", default=DEFAULT_OUT); p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_status)
+    p = sub.add_parser("client-put"); p.add_argument("file"); p.set_defaults(fn=cmd_client_put)
+    p = sub.add_parser("client-target"); p.set_defaults(fn=cmd_client_target)
+    p = sub.add_parser("bench-archive"); p.set_defaults(fn=cmd_bench_archive)
     p = sub.add_parser("crc"); p.add_argument("string"); p.set_defaults(fn=cmd_crc)
     a = ap.parse_args(argv)
     return a.fn(a)
