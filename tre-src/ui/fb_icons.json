@@ -103,6 +103,16 @@
    "SourceRect": "65,113,112,160",
    "Color": null
   },
+  "Styles.Icon.command.assist": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "209,113,256,160",
+   "Color": null
+  },
+  "Styles.Icon.command.attack": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "65,401,112,448",
+   "Color": null
+  },
   "Styles.Icon.command.berserk1": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "209,17,256,64",
@@ -116,6 +126,11 @@
   "Styles.Icon.command.bleedingShot": {
    "Source": "ui_new_icons_temp5",
    "SourceRect": "256,160,304,208",
+   "Color": null
+  },
+  "Styles.Icon.command.bodyShot": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,17,448,64",
    "Color": null
   },
   "Styles.Icon.command.bodyShot1": {
@@ -136,6 +151,11 @@
   "Styles.Icon.command.boostMorale": {
    "Source": "ui_new_icons_temp2",
    "SourceRect": "161,305,208,352",
+   "Color": null
+  },
+  "Styles.Icon.command.burstRun": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "449,17,496,64",
    "Color": null
   },
   "Styles.Icon.command.burstShot1": {
@@ -163,6 +183,16 @@
    "SourceRect": "113,449,160,496",
    "Color": null
   },
+  "Styles.Icon.command.cityban": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "65,353,112,400",
+   "Color": null
+  },
+  "Styles.Icon.command.citypardon": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "65,353,112,400",
+   "Color": null
+  },
   "Styles.Icon.command.colorlights": {
    "Source": "ui_new_icons_temp2",
    "SourceRect": "401,161,448,208",
@@ -183,6 +213,21 @@
    "SourceRect": "257,353,304,400",
    "Color": null
   },
+  "Styles.Icon.command.consent": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "257,113,304,160",
+   "Color": null
+  },
+  "Styles.Icon.command.consider": {
+   "Source": "ui_new_icons_temp4",
+   "SourceRect": "65,353,112,400",
+   "Color": null
+  },
+  "Styles.Icon.command.corpse": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "352,160,400,208",
+   "Color": null
+  },
   "Styles.Icon.command.cripplingShot": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "113,401,160,448",
@@ -198,14 +243,29 @@
    "SourceRect": "352,64,400,112",
    "Color": null
   },
+  "Styles.Icon.command.customizeDroid": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "65,209,112,256",
+   "Color": null
+  },
   "Styles.Icon.command.dazzle": {
    "Source": "ui_new_icons_temp2",
    "SourceRect": "113,113,160,160",
    "Color": null
   },
+  "Styles.Icon.command.detonateDroid": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "401,113,448,160",
+   "Color": null
+  },
   "Styles.Icon.command.diagnose": {
    "Source": "ui_new_icons_temp2",
    "SourceRect": "113,17,160,64",
+   "Color": null
+  },
+  "Styles.Icon.command.disarmingShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "209,65,256,112",
    "Color": null
   },
   "Styles.Icon.command.disarmingShot1": {
@@ -216,6 +276,11 @@
   "Styles.Icon.command.disarmingShot2": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "209,65,256,112",
+   "Color": null
+  },
+  "Styles.Icon.command.dismount": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "65,161,112,208",
    "Color": null
   },
   "Styles.Icon.command.distract": {
@@ -238,9 +303,19 @@
    "SourceRect": "449,161,496,208",
    "Color": null
   },
+  "Styles.Icon.command.duel": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "17,161,64,208",
+   "Color": null
+  },
   "Styles.Icon.command.emboldenPets": {
    "Source": "ui_new_icons_temp2",
    "SourceRect": "65,257,112,304",
+   "Color": null
+  },
+  "Styles.Icon.command.endDuel": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "65,161,112,208",
    "Color": null
   },
   "Styles.Icon.command.enragePets": {
@@ -348,6 +423,11 @@
    "SourceRect": "256,352,304,400",
    "Color": null
   },
+  "Styles.Icon.command.flurryShot": {
+   "Source": "ui_new_icons_temp8_2",
+   "SourceRect": "256,448,304,495",
+   "Color": null
+  },
   "Styles.Icon.command.flurryShot1": {
    "Source": "ui_new_icons_temp8_2",
    "SourceRect": "256,448,304,495",
@@ -368,6 +448,11 @@
    "SourceRect": "160,160,208,208",
    "Color": null
   },
+  "Styles.Icon.command.follow": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "161,113,208,160",
+   "Color": null
+  },
   "Styles.Icon.command.forage": {
    "Source": "ui_new_icons_temp2",
    "SourceRect": "308,113,354,160",
@@ -383,6 +468,11 @@
    "SourceRect": "257,257,304,304",
    "Color": null
   },
+  "Styles.Icon.command.fullAutoArea": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "113,113,160,160",
+   "Color": null
+  },
   "Styles.Icon.command.fullAutoArea1": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "113,113,160,160",
@@ -390,6 +480,11 @@
   },
   "Styles.Icon.command.fullAutoArea2": {
    "Source": "ui_new_icons_temp",
+   "SourceRect": "113,113,160,160",
+   "Color": null
+  },
+  "Styles.Icon.command.fullAutoSingle": {
+   "Source": "ui_new_icons_temp_2",
    "SourceRect": "113,113,160,160",
    "Color": null
   },
@@ -403,9 +498,24 @@
    "SourceRect": "113,113,160,160",
    "Color": null
   },
+  "Styles.Icon.command.gallop": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "16,304,64,352",
+   "Color": null
+  },
+  "Styles.Icon.command.gallopStop": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "161,353,208,400",
+   "Color": null
+  },
   "Styles.Icon.command.grantZoningRights": {
    "Source": "ui_new_icons_temp4",
    "SourceRect": "113,353,160,400",
+   "Color": null
+  },
+  "Styles.Icon.command.haveConsent": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "257,113,304,160",
    "Color": null
   },
   "Styles.Icon.command.headShot1": {
@@ -458,6 +568,11 @@
    "SourceRect": "112,304,160,352",
    "Color": null
   },
+  "Styles.Icon.command.imageDesign": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "353,161,400,208",
+   "Color": null
+  },
   "Styles.Icon.command.intimidate1": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "257,113,304,160",
@@ -473,6 +588,11 @@
    "SourceRect": "64,256,112,304",
    "Color": null
   },
+  "Styles.Icon.command.kneel": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "305,257,352,304",
+   "Color": null
+  },
   "Styles.Icon.command.knockdownFire": {
    "Source": "ui_new_icons_temp5",
    "SourceRect": "112,112,160,160",
@@ -481,6 +601,11 @@
   "Styles.Icon.command.lastDitch": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "401,257,448,304",
+   "Color": null
+  },
+  "Styles.Icon.command.legShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,257,304,304",
    "Color": null
   },
   "Styles.Icon.command.legShot1": {
@@ -703,9 +828,19 @@
    "SourceRect": "400,112,448,160",
    "Color": null
   },
+  "Styles.Icon.command.mount": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "305,161,352,208",
+   "Color": null
+  },
   "Styles.Icon.command.multitargetPistolShot": {
    "Source": "ui_new_icons_temp5_2",
    "SourceRect": "257,352,304,400",
+   "Color": null
+  },
+  "Styles.Icon.command.onFire": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "209,17,256,64",
    "Color": null
   },
   "Styles.Icon.command.overchargeShot1": {
@@ -753,6 +888,11 @@
    "SourceRect": "353,161,400,208",
    "Color": null
   },
+  "Styles.Icon.command.poisoned": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "401,449,448,496",
+   "Color": null
+  },
   "Styles.Icon.command.polearmHit1": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "208,112,256,160",
@@ -761,6 +901,11 @@
   "Styles.Icon.command.polearmHit2": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "208,112,256,160",
+   "Color": null
+  },
+  "Styles.Icon.command.polearmLegHit": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "112,304,160,352",
    "Color": null
   },
   "Styles.Icon.command.polearmStun1": {
@@ -848,6 +993,11 @@
    "SourceRect": "448,160,495,208",
    "Color": null
   },
+  "Styles.Icon.command.quickDraw": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "353,305,400,352",
+   "Color": null
+  },
   "Styles.Icon.command.quickHeal": {
    "Source": "ui_new_icons_temp6",
    "SourceRect": "18,208,65,255",
@@ -873,6 +1023,11 @@
    "SourceRect": "448,64,495,112",
    "Color": null
   },
+  "Styles.Icon.command.resuscitate": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "305,65,352,112",
+   "Color": null
+  },
   "Styles.Icon.command.retreat": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "113,209,160,256",
@@ -896,6 +1051,11 @@
   "Styles.Icon.command.sampledna": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "209,209,256,256",
+   "Color": null
+  },
+  "Styles.Icon.command.scatterShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "65,305,112,352",
    "Color": null
   },
   "Styles.Icon.command.scatterShot1": {
@@ -933,6 +1093,11 @@
    "SourceRect": "161,209,208,256",
    "Color": null
   },
+  "Styles.Icon.command.startleShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,449,64,496",
+   "Color": null
+  },
   "Styles.Icon.command.startleShot1": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "17,449,64,496",
@@ -953,6 +1118,11 @@
    "SourceRect": "65,257,112,304",
    "Color": null
   },
+  "Styles.Icon.command.stopFollow": {
+   "Source": "ui_new_icons_temp2",
+   "SourceRect": "65,305,112,352",
+   "Color": null
+  },
   "Styles.Icon.command.stopdance": {
    "Source": "ui_new_icons_temp2",
    "SourceRect": "209,209,256,256",
@@ -968,6 +1138,11 @@
    "SourceRect": "449,401,496,448",
    "Color": null
   },
+  "Styles.Icon.command.strafeShot": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "64,352,112,400",
+   "Color": null
+  },
   "Styles.Icon.command.strafeshot1": {
    "Source": "ui_new_icons_temp5",
    "SourceRect": "64,352,112,400",
@@ -975,6 +1150,11 @@
   },
   "Styles.Icon.command.strafeshot2": {
    "Source": "ui_new_icons_temp5",
+   "SourceRect": "64,352,112,400",
+   "Color": null
+  },
+  "Styles.Icon.command.suppressionFire": {
+   "Source": "ui_new_icons_temp8",
    "SourceRect": "64,352,112,400",
    "Color": null
   },
@@ -1013,6 +1193,16 @@
    "SourceRect": "257,305,304,352",
    "Color": null
   },
+  "Styles.Icon.command.taunt1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,305,304,352",
+   "Color": null
+  },
+  "Styles.Icon.command.taunt2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "257,305,304,352",
+   "Color": null
+  },
   "Styles.Icon.command.tenddamage": {
    "Source": "ui_new_icons_temp5",
    "SourceRect": "304,256,352,304",
@@ -1028,9 +1218,24 @@
    "SourceRect": "16,160,64,208",
    "Color": null
   },
+  "Styles.Icon.command.throwGrenade": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "112,64,160,112",
+   "Color": null
+  },
   "Styles.Icon.command.torsoShot": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "17,401,64,448",
+   "Color": null
+  },
+  "Styles.Icon.command.twohandmeleeHit1": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,161,64,208",
+   "Color": null
+  },
+  "Styles.Icon.command.twohandmeleeHit2": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "17,161,64,208",
    "Color": null
   },
   "Styles.Icon.command.unarmedBlind1": {
@@ -1038,9 +1243,29 @@
    "SourceRect": "16,208,65,256",
    "Color": null
   },
+  "Styles.Icon.command.unarmedBlind2": {
+   "Source": "ui_new_icons_temp7",
+   "SourceRect": "16,208,65,256",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedBodyHit": {
+   "Source": "ui_new_icons_temp7",
+   "SourceRect": "448,160,496,207",
+   "Color": null
+  },
   "Styles.Icon.command.unarmedDizzy1": {
    "Source": "ui_new_icons_temp7",
    "SourceRect": "160,208,208,256",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedDizzy2": {
+   "Source": "ui_new_icons_temp7",
+   "SourceRect": "160,208,208,256",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedHeadHit": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "112,256,160,304",
    "Color": null
   },
   "Styles.Icon.command.unarmedHit1": {
@@ -1059,6 +1284,11 @@
    "Color": null
   },
   "Styles.Icon.command.unarmedStun1": {
+   "Source": "ui_new_icons_temp6",
+   "SourceRect": "208,256,256,304",
+   "Color": null
+  },
+  "Styles.Icon.command.unarmedStun2": {
    "Source": "ui_new_icons_temp6",
    "SourceRect": "208,256,256,304",
    "Color": null
@@ -1118,6 +1348,11 @@
    "SourceRect": "256,448,304,495",
    "Color": null
   },
+  "Styles.Icon.command.unconsent": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "305,113,352,160",
+   "Color": null
+  },
   "Styles.Icon.command.underHandShot": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "449,305,496,352",
@@ -1151,6 +1386,11 @@
   "Styles.Icon.command.warningShot": {
    "Source": "ui_new_icons_temp",
    "SourceRect": "305,305,352,352",
+   "Color": null
+  },
+  "Styles.Icon.command.wildShot": {
+   "Source": "ui_new_icons_temp",
+   "SourceRect": "16,304,64,352",
    "Color": null
   },
   "Styles.Icon.command.wildShot1": {
@@ -1361,6 +1601,11 @@
   "Styles.Icon.jedi.animalCalm": {
    "Source": "ui_new_icons_temp4",
    "SourceRect": "256,448,304,495",
+   "Color": null
+  },
+  "Styles.Icon.jedi.animalControl": {
+   "Source": "ui_new_icons_temp5",
+   "SourceRect": "16,16,64,64",
    "Color": null
   },
   "Styles.Icon.jedi.animalScare": {
@@ -1606,6 +1851,16 @@
   "Styles.Icon.jedi.healAllSelf2": {
    "Source": "ui_new_icons_temp3",
    "SourceRect": "400,64,448,112",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healBattleFatigueOther1": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "64,112,112,160",
+   "Color": null
+  },
+  "Styles.Icon.jedi.healBattleFatigueOther2": {
+   "Source": "ui_new_icons_temp3",
+   "SourceRect": "64,112,112,160",
    "Color": null
   },
   "Styles.Icon.jedi.healBattleFatigueSelf1": {

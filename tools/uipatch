@@ -200,6 +200,8 @@ def gen(pack):
         # music/state abilities that are a command of their own (aim, startdance, …) have a command entry
         ns = group if group in ("command", "jedi") else "command"
         targets.update(lower.get(("Styles.Icon.%s.%s" % (ns, key)).lower(), []))
+    # every other command and Jedi button the pack draws in colour (attack, burst run, mount, follow, …)
+    targets.update(p for p in mod if p.startswith(("Styles.Icon.command.", "Styles.Icon.jedi.")))
     targets.update(p for p in mod if p.startswith("Styles.Icon.music."))          # dances, songs, flourishes
     targets.update(("Styles.Icon.state.cover", "Styles.Icon.state.rallied", "Styles.Icon.state.aiming"))
 
@@ -252,6 +254,14 @@ STATE_ENTRY = {"takecover": "cover", "rally": "rallied", "aim": "aiming"}
 
 # what the check expects of the tint, on purpose not read from the list it checks
 BLUE = "#70E9FE"
+# the everyday commands that are not in the ability list but have colour art (Chuck asked for them too)
+EVERYDAY = ["command." + n for n in (
+    "assist attack bodyShot burstRun cityban citypardon consent consider corpse customizeDroid detonateDroid disarmingShot "
+    "dismount duel endDuel flurryShot follow fullAutoArea fullAutoSingle gallop gallopStop haveConsent imageDesign kneel "
+    "legShot mount onFire poisoned polearmLegHit quickDraw resuscitate scatterShot startleShot stopFollow strafeShot "
+    "suppressionFire taunt1 taunt2 throwGrenade twohandmeleeHit1 twohandmeleeHit2 unarmedBlind2 unarmedBodyHit "
+    "unarmedDizzy2 unarmedHeadHit unarmedStun2 unconsent wildShot").split()] + [
+    "jedi.animalControl", "jedi.healBattleFatigueOther1", "jedi.healBattleFatigueOther2"]
 BLUE_NAMESPACES = ["Styles.Icon.%s" % g for g in ("command", "jedi", "music", "social", "mood")]
 
 
@@ -296,6 +306,9 @@ def check(src):
             wrong.append(key)
     ok("every_ability_has_its_icon", len(spec["abilities"]) == 376 and not wrong,
        "%d abilities, %d without: %s" % (len(spec["abilities"]), len(wrong), wrong[:8]))
+
+    plain = [n for n in EVERYDAY if not after["Styles.Icon." + n].attrs.get("Source", "").startswith("ui_new_icons")]
+    ok("everyday_commands_have_colour", len(EVERYDAY) == 51 and not plain, "%d commands, %d without: %s" % (len(EVERYDAY), len(plain), plain[:8]))
 
     missing, outside = set(), []
     for p, n in after.items():

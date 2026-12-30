@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The colour ability icons (tools/uipatch, tre-src/ui/fb_icons.json) and the game folder switch: the patched
+# The colour ability and command icons (tools/uipatch, tre-src/ui/fb_icons.json) and the game folder switch: the patched
 # ui_styles.inc is checked against the stock one, then `swg live client` and `tre install` run against a
 # THROWAWAY game folder, archive and lab directory. Needs no server.
 # covers: tre-src/ui tools/uipatch tools/tre tools/swg
