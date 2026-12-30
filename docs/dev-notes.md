@@ -1833,5 +1833,7 @@ stock files, the client binary's strings and Chuck's saved window positions, the
   To run one without touching the server: `SWG=<a wrapper that swallows cmd> SWG_BOT_CHAR=none bash tools/scenarios/<x>.sh`.
 - `a | grep -q …` under `set -o pipefail` is not a test: grep -q stops at the first match, the writer dies of SIGPIPE on
   a long input and the pipeline reads as "no match". The production UI lock let an archive with 2000 ui files through
-  that way (QA, 2026-12-30). Capture the output and test that, or do the whole match in one awk. `tools/swg` still has
-  one outside the lock: `tasklist.exe | tr | grep -qi SWGEmu.exe` (is the game running).
+  that way (QA, 2026-12-30). Capture the output and test that, or do the whole match in one awk. The same shape sat in
+  "is the game running" (`tasklist.exe | tr | grep -qi`): now `game_running` in `tools/swg`, three answers (yes / no /
+  cannot tell); `swg live client` leaves the game's saved options file alone and fails on "cannot tell".
+  `SWG_TASKLIST` names a stand-in for tests.

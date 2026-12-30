@@ -1283,6 +1283,18 @@ live_tre_links() {
 	done
 }
 
+# Is the Windows game client running? 0 yes, 1 no, 2 cannot tell (no tasklist, it failed, or it printed no process
+# list): a caller that is about to write a file the game owns must stop on 2, never read it as "no". The list is
+# captured, not piped: under pipefail a `tasklist | grep -q` dies of SIGPIPE on a long list and reads as "not running".
+game_running() {
+	local out
+	out=$("${SWG_TASKLIST:-tasklist.exe}" 2>/dev/null) || return 2
+	out=${out,,}
+	[[ "$out" == *.exe* ]] || return 2
+	[[ "$out" == *swgemu.exe* ]] && return 0
+	return 1
+}
+
 # the archive live_sync_runtime copies
 live_archive_src() {
 	local src="$BENCH/MMOCoreORB/bin/tre/finalboss.tre"
@@ -1499,10 +1511,14 @@ cmd_live() {
 			fi
 			# the "(118) oid - name" labels: the client keeps drawNetworkIds in its SAVED machine options (an IFF it rewrites at
 			# exit and reloads over user.cfg), so the saved value is what counts — patched only while the game is closed
-			local mopt="$dir/swgemu_machineoptions.iff"
+			local mopt="$dir/swgemu_machineoptions.iff" mopt_unknown=""
 			if [ -f "$mopt" ]; then
-				if tasklist.exe 2>/dev/null | tr -d '\r' | grep -qi 'SWGEmu.exe'; then
+				local game=0; game_running || game=$?
+				if [ $game = 0 ]; then
 					warn "$mopt: the game is running — close it and run 'swg live client$( [ "$port" = 44453 ] && echo ' --bench')' again to switch the floating ids"
+				elif [ $game != 1 ]; then
+					mopt_unknown=1
+					warn "$mopt: cannot tell whether the game is running (${SWG_TASKLIST:-tasklist.exe} did not answer) — the file is left alone"
 				else
 					python3 - "$mopt" "$( [ "$port" = 44453 ] && echo 1 || echo 0 )" <<'PY'
 import struct, sys
@@ -1517,6 +1533,7 @@ PY
 			fi
 			say "$cfg: loginServerPort0=$port ($( [ "$port" = 44453 ] && echo 'the bench' || echo 'the live instance')); restart the game client (the Launchpad rewrites the port from its own server list: pick the server there too)"
 			[ $rc = 0 ] || die "port and finalboss.tre are switched, but swgemu_live.cfg could not be patched: the game will not load the archive until it lists it"
+			[ -z "${mopt_unknown:-}" ] || die "port and finalboss.tre are switched, but the floating ids are not: nothing said whether the game is running, and it rewrites that file when it exits. Close the game and run 'swg live client$( [ "$port" = 44453 ] && echo ' --bench')' again"
 			;;
 		status|"")
 			say "bench  $( is_running && echo "RUNNING pid $(core3_pid)" || echo STOPPED )  $BENCH @ $(git -C "$BENCH" rev-parse --short HEAD) ($(git -C "$BENCH" rev-parse --abbrev-ref HEAD))  login 44453"

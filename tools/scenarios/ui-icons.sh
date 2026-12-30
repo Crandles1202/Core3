@@ -49,6 +49,35 @@ out=$(sandbox "$SWG" live client 2>&1); rc=$?
 rmdir "$T/client/swgemu_live.cfg"
 check "failed_cfg_patch_is_reported_as_switched" "$( (( rc != 0 )) && grep -q 'are switched, but' <<<"$out" && [ "$(client)|$(port)" = "live-archive|45453" ] && echo 1 || echo 0)"
 
+# "is the game running" before the game's saved options file is rewritten: a stubbed tasklist that says yes, says no,
+# fails, is missing, or lists thousands of processes first. Only "no" may touch the file; "cannot tell" must fail.
+mkdir -p "$T/stub"
+mopt="$T/client/swgemu_machineoptions.iff"
+ids() { python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(); i=d.find(b"drawNetworkIds"); print(struct.unpack("<i", d[i-24:i-20])[0])' "$mopt"; }
+fresh() { python3 -c 'import struct,sys; k=b"ClientUserInterface\0drawNetworkIds\0"; open(sys.argv[1],"wb").write(b"FORM\0\0\0\0OPTN"+b"INT "+struct.pack(">I",4+len(k))+struct.pack("<i",int(sys.argv[2]))+k)' "$mopt" "$1"; }
+stub() { printf '#!/bin/sh\n%s\n' "$2" > "$T/stub/$1"; chmod +x "$T/stub/$1"; }
+stub no      "printf 'Image Name   PID\\r\\nSystem   4\\r\\nexplorer.exe   812\\r\\n'"
+stub yes     "printf 'Image Name   PID\\r\\nexplorer.exe   812\\r\\nSWGEmu.exe   4242\\r\\n'"
+stub yesbig  "printf 'Image Name   PID\\r\\nswgemu.EXE   4242\\r\\n'; i=0; while [ \$i -lt 20000 ]; do echo \"svchost.exe   \$i Services 0 12,345 K\"; i=\$((i+1)); done"
+stub fails   "echo 'ERROR: access denied' >&2; exit 1"
+stub empty   "exit 0"
+stub garbage "echo 'wsl: interop is disabled'"
+rm -rf "$T/client/swgemu_live.cfg"; sandbox "$SWG" live client --bench >/dev/null 2>&1   # a clean bench-pointed folder to start from
+tasklist_case() {   # <check name> <stub> <want: ids after | rc 0 or fail>
+	fresh 1
+	local out rc=0; out=$(sandbox env SWG_TASKLIST="$T/stub/$2" "$SWG" live client 2>&1) || rc=$?
+	check_eq "$1" "$(ids)|$( (( rc == 0 )) && echo ok || echo fail )" "$3" "$(grep -i 'running\|floating' <<<"$out" | head -1 | cut -c1-160)"
+	sandbox env SWG_TASKLIST="$T/stub/no" "$SWG" live client --bench >/dev/null 2>&1
+}
+tasklist_case "game_closed_switches_the_ids"           no      "0|ok"
+tasklist_case "game_running_leaves_the_file"           yes     "1|ok"
+tasklist_case "game_running_in_a_long_list_is_seen"    yesbig  "1|ok"
+tasklist_case "tasklist_failing_is_cannot_tell"        fails   "1|fail"
+tasklist_case "tasklist_missing_is_cannot_tell"        nowhere "1|fail"
+tasklist_case "tasklist_silent_is_cannot_tell"         empty   "1|fail"
+tasklist_case "tasklist_garbage_is_cannot_tell"        garbage "1|fail"
+rm -f "$mopt"; sandbox "$SWG" live client >/dev/null 2>&1   # back to the live-pointed folder the next block expects
+
 # the deploy side (swg live sync runs the same step as deploy), in a throwaway copy of the tools with a fake bench, so
 # nothing real is read or written
 F="$T/repo"; mkdir -p "$F/tools" "$F/MMOCoreORB/bin/scripts" "$F/MMOCoreORB/bin/conf" "$F/MMOCoreORB/bin/tre" "$T/live/bin" "$T/home"
