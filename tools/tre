@@ -21,7 +21,8 @@ Source layout (tre-src/): paths mirror the archive.  string/<lang>/<name>.stf.tx
 into .stf string tables ("key = text" per line, "#" comments, "\\n" for a newline); everything else is
 packed as-is.  ui/fb_icons.json is not packed: it is the list of changes tools/uipatch makes to the stock
 ui/ui_styles.inc, with the icon sheets it names (from ~/.swg-lab/ui-assets/); ui/fb_layout.json likewise is the
-list of changes it makes to the stock ground HUD files.  install leaves the game folder
+list of changes it makes to the stock ground HUD files, and ui/fb_palettes.json the three theme palettes it writes into
+ui/ui_styles.inc.  install leaves the game folder
 alone while its swgemu_login.cfg points at the production server.  The built file is deterministic: the same sources give byte-identical output.
 
 Formats (confirmed against the stock patch_*.tre files and MMOCoreORB/src/tre3, templates/string):
@@ -251,7 +252,7 @@ def collect_sources(src):
                 continue
             full = os.path.join(root, n)
             rel = os.path.relpath(full, src).replace(os.sep, "/")
-            if rel in ("ui/fb_icons.json", "ui/fb_layout.json"):
+            if rel in ("ui/fb_icons.json", "ui/fb_layout.json", "ui/fb_palettes.json"):
                 continue   # the lists tools/uipatch applies below
             if rel.startswith("world/"):
                 continue   # world edits are data for tools/worldedit, which turns them into snapshot/<planet>.ws below

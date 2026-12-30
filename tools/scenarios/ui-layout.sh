@@ -33,7 +33,7 @@ list=$("$REPO/tools/tre" list "$T/built.tre" 2>/dev/null)
 check_eq "archive_has_the_nine_hud_files" "$(grep -c '^ui/ui_\(ground_hud\|pda\)' <<<"$list")" "9"
 check_eq "and_the_icon_file" "$(grep -c '^ui/ui_styles\.inc ' <<<"$list")" "1"
 check_eq "and_no_other_ui_file" "$(grep -c '^ui/' <<<"$list")" "10"
-check_eq "the_lists_are_not_packed" "$(grep -c 'fb_layout\|fb_icons' <<<"$list")" "0"
+check_eq "the_lists_are_not_packed" "$(grep -c 'fb_layout\|fb_icons\|fb_palettes' <<<"$list")" "0"
 "$REPO/tools/tre" extract "$T/built.tre" ui/ui_ground_hud_toolbar.inc --out "$T/toolbar.inc" >/dev/null 2>&1
 check "toolbar_sits_bottom_centre_in_the_archive" "$(grep -q "PackLocation='cfc,fff'" "$T/toolbar.inc" && grep -q "CellSize='56,56'" "$T/toolbar.inc" && echo 1 || echo 0)"
 # the packed files themselves, read back: what the game will be given
@@ -125,18 +125,22 @@ done
 
 # the production lock (swg live sync runs the same step as deploy), in a throwaway copy of the tools with a fake bench
 F="$T/repo"; mkdir -p "$F/tools" "$F/MMOCoreORB/bin/scripts" "$F/MMOCoreORB/bin/conf" "$F/MMOCoreORB/bin/tre" "$T/live/bin" "$T/live/tre" "$T/home" "$T/lab" "$T/client"
-cp "$REPO/tools/swg" "$REPO/tools/tre" "$F/tools/"; printf 'x' > "$F/MMOCoreORB/bin/core3"
+# the lock judges ui/ui_styles.inc by its bytes, so the fake bench has the tools and lists that rebuild it, and a
+# ui/ui_styles.inc packed here IS the colour-icon file of this checkout (the palettes have their own cases in ui-palettes)
+fake_ui_tools "$F"; ui_styles_kinds "$T"; printf 'x' > "$F/MMOCoreORB/bin/core3"
 printf '%s\n' "$T/client" > "$T/lab/client-dir"
 printf '[ClientGame]\r\nloginServerPort0=44453\r\n' > "$T/client/swgemu_login.cfg"
 SRC="$F/MMOCoreORB/bin/tre/finalboss.tre"; DST="$T/live/tre/finalboss.tre"
-pack() { python3 - "$F/tools/tre" "$SRC" "$@" <<'PY'
+pack() { python3 - "$T/tre.real" "$SRC" "$T/styles.icons" "$@" <<'PY'
 import importlib.machinery, importlib.util, sys
 sys.dont_write_bytecode = True
 ld = importlib.machinery.SourceFileLoader("tre", sys.argv[1]); tre = importlib.util.module_from_spec(importlib.util.spec_from_loader("tre", ld)); ld.exec_module(tre)
-open(sys.argv[2], "wb").write(tre.tre_write({n: (n * 8).encode() for n in sys.argv[3:]}))
+styles = open(sys.argv[3], "rb").read()
+open(sys.argv[2], "wb").write(tre.tre_write({n: styles if n.lower() == "ui/ui_styles.inc" else (n * 8).encode() for n in sys.argv[4:]}))
 PY
 }
-sync() { env -u SWG_INSTANCE -u SWG_ICONS_APPROVED -u SWG_LAYOUT_APPROVED SWG_LABDIR="$T/lab" SWG_LIVE_ROOT="$T/live" HOME="$T/home" "$@" "$F/tools/swg" live sync 2>&1; }
+cp "$F/tools/tre" "$T/tre.real"
+sync() { env -u SWG_INSTANCE -u SWG_ICONS_APPROVED -u SWG_LAYOUT_APPROVED -u SWG_PALETTES_APPROVED SWG_LABDIR="$T/lab" SWG_LIVE_ROOT="$T/live" HOME="$T/home" "$@" "$F/tools/swg" live sync 2>&1; }
 went() { cmp -s "$SRC" "$DST" && echo 1 || echo 0; }
 # try <name> <expect went 0|1> <env...> -- <files...>
 try() {
@@ -158,6 +162,7 @@ try pda_file_is_refused          0 SWG_ICONS_APPROVED=1 -- ui/ui_pda.inc
 try icons_alone_still_refused    0 -- ui/ui_styles.inc
 try layout_yes_does_not_cover_icons 0 SWG_LAYOUT_APPROVED=1 -- ui/ui_styles.inc
 try icons_yes_deploys_icons      1 SWG_ICONS_APPROVED=1 -- ui/ui_styles.inc
+try palettes_yes_does_not_cover_icons 0 SWG_PALETTES_APPROVED=1 -- ui/ui_styles.inc
 try both_need_both__none         0 -- ui/ui_styles.inc ui/ui_ground_hud.inc
 check "lock.refusal_names_both" "$(grep -q 'colour icons' <<<"$LAST" && grep -q 'HUD layout' <<<"$LAST" && echo 1 || echo 0)"
 try both_need_both__icons_only   0 SWG_ICONS_APPROVED=1 -- ui/ui_styles.inc ui/ui_ground_hud.inc
@@ -176,7 +181,6 @@ try uppercase_icon_file_with_icons_yes 1 SWG_ICONS_APPROVED=1 -- UI/UI_STYLES.IN
 # backslashes: tools/tre cannot pack such a path (tre_write refuses it, and the broken archive that leaves is turned
 # away as unreadable whatever the lock does with slashes), so these go through a stand-in `tre list` that prints the
 # paths as an archive made elsewhere would list them. With the folding taken out of the lock, each "refused" here deploys.
-cp "$F/tools/tre" "$T/tre.real"
 cat > "$T/tre.stub" <<EOF
 #!/usr/bin/env bash
 if [ "\$1" = list ]; then
@@ -207,7 +211,9 @@ trylist backslash_dot_folder_is_refused    0 -- '.\ui\ui_ground_hud_toolbar.inc'
 trylist backslash_with_layout_yes_deploys  1 SWG_LAYOUT_APPROVED=1 -- 'ui\ui_ground_hud.inc'
 trylist backslash_icon_file_is_icons       0 SWG_LAYOUT_APPROVED=1 -- 'ui\ui_styles.inc'
 check "lock.backslash_refusal_names_the_icons" "$(grep -q 'colour icons' <<<"$LAST" && echo 1 || echo 0)"
-trylist backslash_icon_file_with_icons_yes 1 SWG_ICONS_APPROVED=1 -- 'UI\UI_STYLES.INC'
+# a listed ui_styles.inc whose bytes cannot be read (the stand-in list names a file the archive does not hold) is not
+# "the icons": nothing can say what it is, so no approval lets it through
+trylist backslash_icon_file_nobody_can_read_is_refused 0 SWG_ICONS_APPROVED=1 SWG_PALETTES_APPROVED=1 SWG_LAYOUT_APPROVED=1 -- 'UI\UI_STYLES.INC'
 trylist backslash_ui_art_is_refused        0 SWG_ICONS_APPROVED=1 -- 'Texture\UI_Rebel_Final.DDS'
 trylist backslash_icon_sheet_is_refused    0 SWG_LAYOUT_APPROVED=1 -- 'texture\ui_new_icons_temp.dds'
 trylist backslash_other_texture_deploys    1 -- 'texture\fb_poster.dds'
@@ -224,4 +230,6 @@ check_eq "lock.unreadable_archive_is_refused" "$(went)" "0"
 # the real archive of this branch: refused until both are approved
 cp "$T/built.tre" "$SRC"; rm -f "$DST"; sync env SWG_ICONS_APPROVED=1 >/dev/null
 check_eq "lock.this_branchs_archive_is_refused_with_icons_only" "$(went)" "0"
+rm -f "$DST"; out=$(sync env SWG_ICONS_APPROVED=1 SWG_PALETTES_APPROVED=1)
+check_eq "lock.this_branchs_archive_is_refused_without_the_layout_yes" "$(went)|$(grep -c 'HUD layout' <<<"$out")" "0|1" "$(tail -1 <<<"$out" | cut -c1-200)"
 finish

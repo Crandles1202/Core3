@@ -19,6 +19,16 @@ over it and the target's beside them, the modifiers right of it, the combat queu
 right, group top left, chat bottom left with its typing line only while the chat is active. The modifiers window and
 the waypoint list draw nothing while they are empty.
 
+and the three theme palettes: tre-src/ui/fb_palettes.json, the Imperial, Rebel and Pirate palettes written into the same
+ui/ui_styles.inc after the icons (Imperial and Rebel recolour the stock palettes of those names, Pirate is new; ground
+and space). Looks only: nothing reads or sets a character's faction.
+
+  uipatch palette-gen     write tre-src/ui/fb_palettes.json from PALETTE_PLAN below and the stock file
+  uipatch check-palettes  build the file in memory and hold it to the stock one and to the colour rules
+  uipatch palette-table   the colour of every key, by group
+  uipatch styles-kind ARCHIVE [SRC]   what the archive's ui/ui_styles.inc holds, by its bytes: none | stock | icons |
+                          palettes | icons+palettes | unknown (the production lock asks this; each kind has its own yes)
+
 Positions are the DEFAULTS of a character that has no saved window positions: the client keeps every HUD window's
 place per character (profiles/<account>/<galaxy>/<oid>.uis) and those win; /ui hudReset in game drops them.
 
@@ -198,10 +208,456 @@ def apply(src, files):
 
 
 def apply_all(src, files):
-    """tools/tre's hook: the colour icons, then the HUD layout."""
+    """tools/tre's hook: the colour icons, then the theme palettes, then the HUD layout."""
     apply(src, files)
+    palettes_apply(src, files)
     layout_apply(src, files)
     return files
+
+
+# ------------------------------------------------------------------ palettes (the three themes)
+
+PALETTES = "ui/fb_palettes.json"
+PAL_SPACES = collections.OrderedDict((("ground", "Styles.palette"), ("space", "Styles.space.palette")))
+HEX = re.compile(r"#[0-9a-fA-F]{6}$")
+# The numbers to tune. A theme is a look only: nothing here reads or sets a character's faction, and no server file
+# knows the palettes exist. Every key takes its colour from the stock Protean palette's value for it, by role:
+#   kept     the same in every stock palette of that namespace, or it means something (health, action, mind, damage)
+#   dim_text / focus / owned / on_owned / trough   the named groups below, so each tunes on its own
+#   text     a key with "text" in its name that Protean keeps light -> the theme's text colour
+#   darkest  Protean has it black
+#   tone     everything else: Protean's lightness for the key, read off the theme's ramp ("stops")
+# focus and owned keys that Protean keeps dark (they carry light text) take the theme's focus_dim / owned_dim.
+# Pirate: the edges are the darker brass (#C08C38, the flat part of its ramp), the highlight is brighter than Chuck's
+# #E3AD45 so it stands out from them, and the pale gold #F6DD96 is not used at all (it reads as text).
+PALETTE_PLAN = {
+    "template": "Protean",
+    "after": "Alpha_Blue",          # a new palette is written after this one (the last of the stock list)
+    "themes": collections.OrderedDict((
+        ("Imperial", {"mode": "replace", "text": "#EEF4F6", "darkest": "#0A0E10", "panel": "#1E2529", "focus": "#EE3D33",
+                      "focus_dim": "#9E2D27", "owned": "#AAB3B8", "owned_dim": "#565E62", "dim": "#8A949A",
+                      "stops": [[0, "#0A0E10"], [0.22, "#1E2529"], [0.62, "#7B858B"], [0.80, "#AAB3B8"], [1, "#EEF4F6"]]}),
+        ("Rebel", {"mode": "replace", "text": "#F7EEDA", "darkest": "#14140C", "panel": "#434630", "focus": "#F58A34",
+                   "focus_dim": "#A66126", "owned": "#B9B58F", "owned_dim": "#727256", "dim": "#9D9A85",
+                   "stops": [[0, "#14140C"], [0.45, "#434630"], [0.68, "#6F7352"], [0.85, "#B9B58F"], [1, "#D8D2B4"]]}),
+        ("Pirate", {"mode": "add", "text": "#F8E6BD", "darkest": "#1D0D15", "panel": "#3F2030", "focus": "#FFC83D",
+                    "focus_dim": "#7A5A12", "owned": "#C7A794", "owned_dim": "#755658", "dim": "#9C8377",
+                    "stops": [[0, "#1D0D15"], [0.30, "#3F2030"], [0.55, "#6B3148"], [0.70, "#C08C38"], [0.86, "#C08C38"],
+                              [1, "#D9A94F"]]}),
+    )),
+    "groups": collections.OrderedDict((
+        # selection and focus: the theme's highlight
+        ("focus", ["Highlight", "selected", "skillselected", "scrollselected", "arrowSelected", "hudSelected", "radactivated",
+                   "arrowActivated", "scrollactivated", "contrast1", "gamblingActivated", "gamblingPlayerBet",
+                   "gamblingJackpot", "gamblingLights"]),
+        # owned and on states: a light neutral, never the highlight
+        ("owned", ["iconactivated", "skillactivated", "skillAcquiredDefault", "skillAcquiredActivated",
+                   "skillAcquiredSelected", "skillAcquiredHover", "Activated", "numActivated", "exp"]),
+        # the text that sits on a light owned box: the theme's darkest
+        ("on_owned", ["skillAcquiredTextDefault", "skillAcquiredTextActivated", "skillAcquiredTextHover", "skillTextActivated"]),
+        # disabled text: a mid tone, clearly dimmer than text
+        ("dim_text", ["textDisabled", "tableHeaderTextDisabled", "spaceTextDisabled"]),
+        # the part of a health / action / mind bar past its current maximum (the only piece of the bars a palette colours)
+        ("trough", ["AccentDark"]),
+        ("text", ["carat"]),
+        ("kept", ["health", "stamina", "mind", "dmg", "disabledObject", "IconPositive", "IconNegative", "textMagic",
+                  "textskill", "textinsured"]),
+    )),
+    # what the checks hold the result to
+    "brass": "#C08C38",
+    "grounds": ["back1", "back2", "back3", "back4", "back5", "listback", "backDrop"],     # small text sits on these
+    "edges": ["line1", "line2", "line3", "line4", "line5", "outline1", "outline2", "outline3", "outline4", "outline5"],
+    "bars": {"health": "#FF0000", "stamina": "#00FA00", "mind": "#0000FA"},
+}
+
+
+def _rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _hex(c):
+    return "#%02X%02X%02X" % tuple(max(0, min(255, int(round(v)))) for v in c)
+
+
+def _mix(a, b, t):
+    return _hex(tuple(x + (y - x) * t for x, y in zip(_rgb(a), _rgb(b))))
+
+
+def lightness(h):
+    r, g, b = _rgb(h)
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255
+
+
+def contrast(a, b):
+    """The WCAG contrast ratio of two colours (1 = the same, 21 = black on white)."""
+    def lum(h):
+        return sum(w * ((v / 255 / 12.92) if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4)
+                   for w, v in zip((0.2126, 0.7152, 0.0722), _rgb(h)))
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def distance(a, b):
+    return sum((x - y) ** 2 for x, y in zip(_rgb(a), _rgb(b))) ** 0.5
+
+
+def _ramp(stops, at):
+    for (l0, c0), (l1, c1) in zip(stops, stops[1:]):
+        if at <= l1:
+            return _mix(c0, c1, (at - l0) / (l1 - l0) if l1 > l0 else 0)
+    return stops[-1][1].upper()
+
+
+def palette_elements(text):
+    """{namespace: {palette name: Node}} of a ui_styles.inc, in file order."""
+    nodes, out = parse(text), collections.OrderedDict((ns, collections.OrderedDict()) for ns in PAL_SPACES)
+    for path, found in nodes.items():
+        for ns, where in PAL_SPACES.items():
+            if path.rsplit(".", 1)[0] == where and found[-1].tag == "Palette":
+                if len(found) != 1:
+                    raise ValueError("%s: %d palettes of that name" % (path, len(found)))
+                out[ns][found[0].attrs["Name"]] = found[0]
+    return out
+
+
+def palette_spec(text):
+    """The list: for each theme and namespace every key any stock palette of that namespace has, with its colour."""
+    P = PALETTE_PLAN
+    stock = palette_elements(text)
+    group_of = {}
+    for g, keys in P["groups"].items():
+        for k in keys:
+            if k.lower() in group_of:
+                raise ValueError("%s is in two groups" % k)
+            group_of[k.lower()] = g
+    spec = {"_comment": "Written by tools/uipatch palette-gen from PALETTE_PLAN: the three theme palettes of ui/ui_styles.inc "
+                        "(Imperial and Rebel replace the stock palettes of those names, Pirate is added), ground and space. "
+                        "Edit the plan, not this file.",
+            "base_sha256": hashlib.sha256(text.encode("latin-1")).hexdigest(), "after": P["after"],
+            "themes": collections.OrderedDict(), "roles": {}}
+    for ns, pals in stock.items():
+        template = {k: v for k, v in pals[P["template"]].attrs.items() if k != "Name"}
+        spelled = collections.OrderedDict((k.lower(), k) for k in template)
+        for pal in pals.values():
+            for k in pal.attrs:
+                if k != "Name":
+                    spelled.setdefault(k.lower(), k)
+        same = {k for k in spelled if len(pals) == sum(k in {a.lower() for a in pal.attrs} for pal in pals.values())
+                and len({v.lower() for pal in pals.values() for a, v in pal.attrs.items() if a.lower() == k}) == 1}
+        roles = {}
+        for low, key in spelled.items():
+            value = template.get(key)
+            if value is None:      # only arrrowHover: one stock palette misspells arrowHover and so owns a key of its own
+                value = template.get(key.replace("rrr", "rr"))
+                if value is None:
+                    raise ValueError("%s: %s has no value in %s" % (ns, key, P["template"]))
+            g = group_of.get(low)
+            if g == "kept" or low in same or low.startswith("notcolor_") or not HEX.match(value):
+                role = "kept"
+            elif g:
+                role = g
+            elif "text" in low and lightness(value) > 0.5:
+                role = "text"
+            elif max(_rgb(value)) <= 16:
+                role = "darkest"
+            else:
+                role = "tone"
+            roles[key] = role
+            for name, theme in P["themes"].items():
+                dim = lightness(value) < 0.5 if HEX.match(value) else False
+                if role == "kept":
+                    out = value
+                elif role in ("focus", "owned"):
+                    out = theme[role + "_dim" if dim else role]
+                elif role in ("text",):
+                    out = theme["text"]
+                elif role == "dim_text":
+                    out = theme["dim"]
+                elif role in ("darkest", "trough", "on_owned"):
+                    out = theme["darkest"]
+                else:
+                    out = _ramp(theme["stops"], lightness(value))
+                spec["themes"].setdefault(name, collections.OrderedDict((("mode", theme["mode"]),)))
+                spec["themes"][name].setdefault(ns, collections.OrderedDict())[key] = out.upper() if role != "kept" else out
+        spec["roles"][ns] = roles
+    for name, theme in P["themes"].items():
+        have = [name in pals for pals in stock.values()]
+        if (theme["mode"] == "replace") != all(have) or (theme["mode"] == "add") != (not any(have)):
+            raise ValueError("%s: mode %s does not fit the stock file" % (name, theme["mode"]))
+    return spec
+
+
+def palettes_load(src):
+    path = os.path.join(src, PALETTES)
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh, object_pairs_hook=collections.OrderedDict)
+
+
+def palette_patch(text, spec):
+    """Rewrite the themes' Palette elements and nothing else."""
+    stock, edits = palette_elements(text), []
+    nl = "\r\n" if "\r\n" in text else "\n"
+    for ns in PAL_SPACES:
+        pals, added = stock[ns], ""
+        last = pals.get(spec["after"])
+        if last is None or list(pals)[-1] != spec["after"]:
+            raise SystemExit("%s: the %s palettes do not end with %s; finalboss.tre NOT BUILT" % (TARGET, ns, spec["after"]))
+        for name, theme in spec["themes"].items():
+            if ns not in theme or any(k.lower() == "name" or not v for k, v in theme[ns].items()):
+                raise SystemExit("%s: %s %s is missing, or has an empty or reserved key; finalboss.tre NOT BUILT" % (PALETTES, name, ns))
+            if (theme["mode"] == "replace") != (name in pals):
+                raise SystemExit("%s: %s is %s but the game's file says otherwise; finalboss.tre NOT BUILT" % (PALETTES, name, theme["mode"]))
+            node = pals[name] if name in pals else last
+            own = {k.lower(): k for k in node.attrs}
+            # every key of the element must come from the list: one it leaves out would keep the stock palette's colour
+            # (or, for a new palette, the colour of the palette it is written after) without anybody having chosen it
+            unset = sorted(set(own) - {"name"} - {k.lower() for k in theme[ns]})
+            if unset:
+                raise SystemExit("%s: %s %s leaves out %s; finalboss.tre NOT BUILT" % (PALETTES, name, ns, ", ".join(unset[:5])))
+            changes = collections.OrderedDict((own.get(k.lower(), k), v) for k, v in theme[ns].items())
+            if name in pals:
+                edits.append((node.start, node.end, set_attrs(text[node.start:node.end], changes)))
+            else:
+                changes["Name"] = name
+                line = text.rfind("\n", 0, node.start) + 1
+                added += text[line:node.start] + set_attrs(text[node.start:node.end], changes) + nl
+        if added:
+            end = text.index("\n", last.end) + 1
+            edits.append((end, end, added))
+    for start, end, rep in sorted(edits, reverse=True):
+        text = text[:start] + rep + text[end:]
+    return text
+
+
+def palettes_apply(src, files):
+    """The themes: patch the palettes of ui_styles.inc (after the colour icons, when they are there). No list, nothing."""
+    spec = palettes_load(src)
+    if spec is None:
+        return files
+    if TARGET in files:
+        base = files[TARGET].decode("latin-1")
+    else:
+        base = stock_vfs().read(TARGET).decode("latin-1")
+        if hashlib.sha256(base.encode("latin-1")).hexdigest() != spec["base_sha256"]:
+            raise SystemExit("the game's %s is not the one %s was written for; finalboss.tre NOT BUILT" % (TARGET, PALETTES))
+    files[TARGET] = palette_patch(base, spec).encode("latin-1")
+    return files
+
+
+def palette_gen(src):
+    spec = palette_spec(stock_vfs().read(TARGET).decode("latin-1"))
+    out = os.path.join(src, PALETTES)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(spec, fh, indent=1)
+        fh.write("\n")
+    print("wrote %s: %s" % (out, ", ".join("%s (%s, %d ground + %d space keys)" % (n, t["mode"], len(t["ground"]), len(t["space"]))
+                                           for n, t in spec["themes"].items())))
+    return 0
+
+
+def palette_groups(spec, ns="ground"):
+    """[(role, [colour per theme], [keys])] of one namespace, for a short table."""
+    rows = collections.OrderedDict()
+    for key, role in spec["roles"][ns].items():
+        rows.setdefault((role, tuple(t[ns][key] for t in spec["themes"].values())), []).append(key)
+    order = ["text", "dim_text", "focus", "owned", "on_owned", "trough", "darkest", "tone", "kept"]
+    return sorted(((r, list(c), k) for (r, c), k in rows.items()), key=lambda row: (order.index(row[0]), -lightness(row[1][0]) if HEX.match(row[1][0]) else 0))
+
+
+def palette_table(src):
+    spec = palettes_load(src)
+    print("%-9s %s" % ("role", "  ".join(spec["themes"])))
+    for ns in PAL_SPACES:
+        print("-- %s" % ns)
+        for role, colours, keys in palette_groups(spec, ns):
+            print("%-9s %s  %s" % (role, " ".join("%-8s" % c for c in colours), " ".join(keys)))
+    return 0
+
+
+def styles_variants(src):
+    """{kind: text} — the ui_styles.inc this checkout builds with the colour icons, the palettes, both, or neither."""
+    stock = stock_vfs().read(TARGET).decode("latin-1")
+    out = {"stock": stock}
+    ipath, pal = os.path.join(src, LIST), palettes_load(src)
+    if os.path.exists(ipath):
+        with open(ipath, encoding="utf-8") as fh:
+            icons = json.load(fh)
+        if hashlib.sha256(stock.encode("latin-1")).hexdigest() == icons["base_sha256"]:
+            out["icons"] = patch(stock, icons)
+    if pal is not None and hashlib.sha256(stock.encode("latin-1")).hexdigest() == pal["base_sha256"]:
+        out["palettes"] = palette_patch(stock, pal)
+        if "icons" in out:
+            out["icons+palettes"] = palette_patch(out["icons"], pal)
+    return out
+
+
+def styles_kind(blob, variants):
+    for kind, text in variants.items():
+        if blob == text.encode("latin-1"):
+            return kind
+    return "unknown"
+
+
+def styles_kind_cmd(archive, src):
+    """Prints what the archive's ui/ui_styles.inc is, by its bytes: none (no such file), stock, icons, palettes,
+    icons+palettes, or unknown (anything else: nothing this checkout builds). The production lock asks this."""
+    try:
+        loader = importlib.machinery.SourceFileLoader("fbtre_ui", os.path.join(HERE, "tre"))
+        tre = importlib.util.module_from_spec(importlib.util.spec_from_loader("fbtre_ui", loader))
+        loader.exec_module(tre)
+        with open(archive, "rb") as fh:
+            recs = tre.tre_read(fh.read())
+        blobs = [r.data() for r in recs if re.sub(r"^(\.?/)+", "", r.name.lower().replace("\\", "/")) == TARGET]
+        if not blobs:
+            print("none")
+            return 0
+        kinds = {styles_kind(b, styles_variants(src)) for b in blobs}
+        print(kinds.pop() if len(kinds) == 1 else "unknown")
+        return 0
+    except Exception as e:   # noqa: BLE001 — whatever went wrong, the lock must read it as "not known"
+        print("unknown")
+        print("styles-kind: %s" % e, file=sys.stderr)
+        return 1
+
+
+# ------------------------------------------------------------------ check-palettes
+
+def palette_check(src):
+    fails = []
+
+    def ok(name, cond, detail=""):
+        print("%s ui-palettes.%s%s" % ("PASS" if cond else "FAIL", name, " — " + str(detail) if detail else ""))
+        if not cond:
+            fails.append(name)
+
+    P = PALETTE_PLAN
+    spec = palettes_load(src)
+    ok("list_exists", spec is not None)
+    if spec is None:
+        return 1
+    stock = stock_vfs().read(TARGET).decode("latin-1")
+    ok("list_is_what_the_generator_writes", json.loads(json.dumps(palette_spec(stock))) == json.loads(json.dumps(spec)),
+       "tools/uipatch palette-gen")
+    before = apply(src, {}).get(TARGET, stock.encode("latin-1")).decode("latin-1")      # the colour icons, when they are there
+    built = palettes_apply(src, {TARGET: before.encode("latin-1")})[TARGET].decode("latin-1")
+    was, now = palette_elements(before), palette_elements(built)
+    themes = list(spec["themes"])
+    ok("three_themes", themes == ["Imperial", "Rebel", "Pirate"], themes)
+    ok("imperial_and_rebel_replace_the_stock_ones_and_pirate_is_new",
+       [spec["themes"][t]["mode"] for t in themes] == ["replace", "replace", "add"]
+       and all("Pirate" not in was[ns] and "Imperial" in was[ns] and "Rebel" in was[ns] for ns in PAL_SPACES))
+
+    # nothing but the three palettes changes: put the stock elements back, take the new one out, and it is the file
+    # it was built from
+    back, edits = built, []
+    for ns in PAL_SPACES:
+        for t in themes:
+            n = now[ns][t]
+            if t in was[ns]:
+                edits.append((n.start, n.end, before[was[ns][t].start:was[ns][t].end]))
+            else:
+                edits.append((built.rfind("\n", 0, n.start) + 1, built.index("\n", n.end) + 1, ""))
+    for a, b, text in sorted(edits, reverse=True):
+        back = back[:a] + text + back[b:]
+    ok("the_rest_of_the_file_is_untouched", back == before and len(edits) == 6, "%d bytes built, %d with the palettes put back, %d before"
+       % (len(built), len(back), len(before)))
+    for ns in PAL_SPACES:
+        others = [n for n in was[ns] if n not in themes]
+        ok("%s.the_other_%d_stock_palettes_are_byte_identical" % (ns, len(others)), len(others) == 13 and all(
+            before[was[ns][n].start:was[ns][n].end] == built[now[ns][n].start:now[ns][n].end] for n in others))
+        ok("%s.sixteen_palettes_with_pirate_last" % ns, list(now[ns]) == list(was[ns]) + ["Pirate"], list(now[ns])[-3:])
+    ok("without_the_list_the_file_is_the_icons_one", palettes_apply(os.path.join(src, "no-such-folder"), {TARGET: before.encode("latin-1")})[TARGET]
+       == before.encode("latin-1") and built != before)
+    variants = styles_variants(src)
+    ok("the_built_file_is_known_as_icons_and_palettes", styles_kind(built.encode("latin-1"), variants) == ("icons+palettes" if "icons" in variants else "palettes")
+       and styles_kind(before.encode("latin-1"), variants) == ("icons" if "icons" in variants else "stock"))
+    ok("a_changed_file_is_not_known", styles_kind(built.replace("#EE3D33", "#EE3D34", 1).encode("latin-1"), variants) == "unknown"
+       and styles_kind(before.replace("Name='Protean'", "Name='Protean2'", 1).encode("latin-1"), variants) == "unknown")
+
+    grp = {g: [k.lower() for k in keys] for g, keys in P["groups"].items()}
+    for ns in PAL_SPACES:
+        union = set()
+        for pal in was[ns].values():
+            union |= {k.lower() for k in pal.attrs}
+        for t in themes:
+            el = {k.lower(): v for k, v in now[ns][t].attrs.items()}
+            plan, th = P["themes"][t], lambda k: el[k.lower()]
+            name = "%s.%s" % (t.lower(), ns)
+            dup = len(now[ns][t].attrs) != len(el) or len(ATTR.findall(built[now[ns][t].start:now[ns][t].end])) != len(el)
+            ok("%s.every_key_is_filled" % name, set(el) == union and not dup and all(el.values()) and el["name"] == t,
+               "%d keys, missing %s, extra %s" % (len(el) - 1, sorted(union - set(el))[:5], sorted(set(el) - union)[:5]))
+            roles = {k.lower(): r for k, r in spec["roles"][ns].items()}
+            odd = sorted(k for k, v in el.items() if k != "name" and not HEX.match(v) and not (roles[k] == "kept" and v == was[ns][P["template"]].attrs.get(
+                next(a for a in was[ns][P["template"]].attrs if a.lower() == k))))
+            ok("%s.every_colour_is_a_colour" % name, not odd, odd[:5])
+            ok("%s.health_is_red_action_green_mind_blue" % name, all(th(k).upper() == v for k, v in P["bars"].items())
+               and all(th(k) == was[ns][o].attrs[k] for k in P["bars"] for o in was[ns]), [th(k) for k in P["bars"]])
+            kept = sorted(k for k, r in roles.items() if r == "kept" and el[k] != {a.lower(): v for a, v in was[ns][P["template"]].attrs.items()}.get(k, el[k]))
+            ok("%s.kept_keys_are_the_stock_values" % name, not kept, kept[:5])
+            agreed = {}
+            for k in union - {"name"}:
+                vals = [v for pal in was[ns].values() for a, v in pal.attrs.items() if a.lower() == k]
+                if len(vals) == len(was[ns]) and len({v.lower() for v in vals}) == 1:
+                    agreed[k] = vals[0]
+            moved = sorted(k for k, v in agreed.items() if el[k].lower() != v.lower())
+            ok("%s.what_every_stock_palette_agrees_on_is_kept" % name, not moved and len(agreed) >= 5, "%d keys, changed %s" % (len(agreed), moved[:5]))
+
+            # the two named groups: selection and focus take the highlight, owned and on states the light neutral
+            focus = {th(k) for k in grp["focus"] if k in el}
+            owned = {th(k) for k in grp["owned"] if k in el}
+            ok("%s.focus_keys_take_the_highlight" % name, focus <= {plan["focus"].upper(), plan["focus_dim"].upper()} and th("Highlight") == plan["focus"].upper()
+               and th("selected") in focus, sorted(focus))
+            ok("%s.owned_keys_take_the_light_neutral" % name, owned <= {plan["owned"].upper(), plan["owned_dim"].upper()}
+               and th("iconactivated") == th("skillAcquiredDefault") == th("skillactivated") == plan["owned"].upper(), sorted(owned))
+            ok("%s.owned_is_never_the_highlight" % name, not (focus & owned) and all(distance(f, o) >= 60 for f in focus for o in owned)
+               and not set(grp["focus"]) & set(grp["owned"]) and min(len(focus), len(owned)) >= 1)
+            ok("%s.text_on_an_owned_box_is_readable" % name, min(contrast(th("skillAcquiredDefault"), th("skillAcquiredTextDefault")),
+               contrast(th("skillactivated"), th("skillTextActivated")), contrast(th("skillAcquiredHover"), th("skillAcquiredTextHover"))) >= 4.5
+               and min(contrast(th("Activated"), th("textActivated")), contrast(th("selected"), th("textSelected")),
+                       contrast(th("numActivated"), th("numTextActivated"))) >= 3,
+               "%.1f dark on light, %.1f light on dark" % (contrast(th("skillAcquiredDefault"), th("skillAcquiredTextDefault")), contrast(th("selected"), th("textSelected"))))
+
+            # text
+            text = plan["text"].upper()
+            ok("%s.text_is_the_theme_text" % name, th("text1") == th("textdefault") == th("listtext") == text, th("text1"))
+            dim = {th(k) for k in grp["dim_text"] if k in el}
+            named = ["textdisabled", "tableheadertextdisabled"] + (["spacetextdisabled"] if ns == "space" else [])
+            ok("%s.disabled_text_is_a_mid_tone" % name, dim == {plan["dim"].upper()} == {el[k] for k in named} and contrast(text, plan["dim"]) >= 1.8
+               and contrast(plan["dim"], th("back3")) >= 3 and "textdisabled" in el and "tableheadertextdisabled" in el,
+               "%s: %.1f under text, %.1f over the panel" % (sorted(dim), contrast(text, plan["dim"]), contrast(plan["dim"], th("back3"))))
+            low = min((contrast(text, th(k)), k) for k in P["grounds"])
+            ok("%s.small_text_is_readable_on_its_grounds" % name, low[0] >= 4.5, "least %.1f on %s" % low)
+            ok("%s.buttons_and_list_lines_are_not_text" % name, roles["button5"] == roles["listline"] == "tone"
+               and all(r != "text" or "text" in k or k in grp["text"] for k, r in roles.items()))
+            ok("%s.bar_trough_is_near_black" % name, th("AccentDark") == plan["darkest"].upper() and roles["accentdark"] == "trough", th("AccentDark"))
+            if ns == "space":
+                tpl = {a.lower(): v for a, v in was[ns][P["template"]].attrs.items()}
+                left = [k for k in ("runnerdark", "spaceglow", "zoneback") if el[k] == tpl[k] or roles[k] == "kept"]
+                ok("%s.no_key_is_left_at_the_template_colour" % name, not left and all(roles[k] == "kept" for k in ("dmg", "disabledobject"))
+                   and not [k for k, r in roles.items() if r not in ("kept",) and el[k].upper() == tpl.get(k, "").upper() and el[k].upper() not in
+                            {v.upper() for v in plan.values() if isinstance(v, str)}], left)
+    # the theme notes of the review
+    pg = {k.lower(): v for k, v in now["ground"]["Pirate"].attrs.items()}
+    pp = P["themes"]["Pirate"]
+    edges = {pg[k.lower()] for k in P["edges"]}
+    ok("pirate.edges_are_the_darker_brass", edges == {P["brass"]}, sorted(edges))
+    ok("pirate.highlight_stands_out_from_the_edges", contrast(pp["focus"], P["brass"]) >= 1.8 and contrast(pp["focus_dim"], P["brass"]) >= 1.8
+       and contrast("#E3AD45", P["brass"]) < 1.8,
+       "%.2f, dim %.2f (Chuck's #E3AD45 would be %.2f)" % (contrast(pp["focus"], P["brass"]), contrast(pp["focus_dim"], P["brass"]), contrast("#E3AD45", P["brass"])))
+    roles = {k.lower(): r for k, r in spec["roles"]["ground"].items()}
+    pale = sorted(k for k, v in pg.items() if HEX.match(v) and roles[k] != "kept" and (v.upper() == "#F6DD96" or (
+        roles[k] not in ("text", "focus") and lightness(v) > lightness(pp["owned"]))))
+    ok("pirate.pale_gold_is_kept_off_everything_but_text", not pale, pale[:6])
+    ok("pirate.stays_dusky", max(lightness(pg[k.lower()]) for k in P["grounds"]) <= 0.30 and lightness(pp["panel"]) <= 0.2,
+       "lightest ground %.2f" % max(lightness(pg[k.lower()]) for k in P["grounds"]))
+    rg = {k.lower(): v for k, v in now["ground"]["Rebel"].attrs.items()}
+    ok("rebel.small_text_sits_on_the_dark_base", all(lightness(rg[k.lower()]) <= lightness(P["themes"]["Rebel"]["panel"]) + 0.005 for k in P["grounds"]),
+       "lightest ground %s, the panel is %s" % (max((rg[k.lower()] for k in P["grounds"]), key=lightness), P["themes"]["Rebel"]["panel"]))
+    ok("themes_are_looks_only", not re.search(r"faction|rebel_overt|imperial_overt", json.dumps(spec).lower().replace('"rebel"', "").replace('"imperial"', "")))
+    return 1 if fails else 0
 
 
 # ------------------------------------------------------------------ gen
@@ -941,7 +1397,7 @@ def layout_check(src):
 
     # the colour icons' file is not ours to touch, and comes out the same with and without the layout
     with_layout = apply_all(src, {})
-    icons_only = apply(src, {})
+    icons_only = palettes_apply(src, apply(src, {}))      # everything that is built before the layout step
     ok("icon_file_is_byte_identical", with_layout[TARGET] == icons_only[TARGET] and TARGET not in spec["files"])
     ok("only_ground_hud_files", all(re.match(r"ui/ui_(ground_hud|pda)[a-z_]*\.inc$", p) and "space" not in p for p in spec["files"]),
        ", ".join(sorted(p[6:] for p in spec["files"])))
@@ -1151,6 +1607,14 @@ def main(argv):
         return check(os.path.join(REPO, "tre-src"))
     if argv == ["layout-gen"]:
         return layout_gen(os.path.join(REPO, "tre-src"))
+    if argv == ["palette-gen"]:
+        return palette_gen(os.path.join(REPO, "tre-src"))
+    if argv == ["palette-table"]:
+        return palette_table(os.path.join(REPO, "tre-src"))
+    if argv == ["check-palettes"]:
+        return palette_check(os.path.join(REPO, "tre-src"))
+    if len(argv) in (2, 3) and argv[0] == "styles-kind":
+        return styles_kind_cmd(argv[1], argv[2] if len(argv) == 3 else os.path.join(REPO, "tre-src"))
     if argv == ["check-layout"]:
         return layout_check(os.path.join(REPO, "tre-src"))
     print(__doc__, file=sys.stderr)

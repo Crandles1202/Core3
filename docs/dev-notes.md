@@ -1869,3 +1869,41 @@ stock files, the client binary's strings and Chuck's saved window positions, the
   "is the game running" (`tasklist.exe | tr | grep -qi`): now `game_running` in `tools/swg`, three answers (yes / no /
   cannot tell); `swg live client` leaves the game's saved options file alone and fails on "cannot tell".
   `SWG_TASKLIST` names a stand-in for tests.
+
+## Theme palettes: Imperial, Rebel, Pirate (feature/hudlayout, 2026-12-30)
+
+- **What a palette is.** `ui/ui_styles.inc` holds 15 ground palettes (`Styles.palette`) and 15 space palettes of the same
+  names (`Styles.space.palette`), one `<Palette>` element each, 215 keys on the ground and 227 in space (one of them,
+  `arrrowHover`, exists only because stock Imperial misspells `arrowHover`). A value is a tint multiplied over grey art,
+  not the colour on the screen: what a theme looks like can only be judged in the client.
+- **Which elements follow a palette** (the client's own table, read from the binary at 0x115cae0: type id, `Pal*`
+  attribute, the property it drives): widgets `PalColor` / `PalBgColor` / `PalBgTint`; RectangleStyle `PalColor`;
+  ButtonStyle the ten `Pal<State>Icon` / `Pal<State>Text`; TextboxStyle, text, tooltip, list, table and tree styles
+  their text / grid / selection colours; pies `PalPie`; ColorEffector `PalTarget`. **ImageStyle is not in it.** The
+  twelve stock ImageStyles that carry `PalColor` hold colour literals (`#FDDD00`), not key names: dead data. So an
+  icon image cannot follow the palette on its own; stock tinted icons through the button style (`PalNormalIcon='icon'`),
+  which the colour-icon patch took off so the colour icons are not tinted, and the 252 outline icons keep their fixed
+  `#70E9FE` in every theme.
+- **The health / action / mind bars** are not palette-coloured: the fills carry literal `Color` (`#FF0000`, `#00FF00`,
+  `#0000FF`), and the trough behind them (`…ham.h.NormalMax`) is a texture pixel with no `Pal*` attribute. The only
+  piece a palette reaches is the stretch past the current maximum (`CurrentMax`, `PalBgTint='accentdark'`): the themes
+  set `AccentDark` to their near-black. A palette-coloured trough would take one attribute on the eight `NormalMax`
+  pages in `ui_ground_hud.inc` (a layout-file change; not made). The palette keys `health` / `stamina` / `mind` are the
+  same in every stock palette and are kept.
+- **Where the choice lives.** Per character (`profiles/…/<oid>.opt`, `ClientUserInterface paletteName`); the Options
+  list is filled by code from the palettes in the file; `/ui` has a palette subcommand; the default for a character
+  that never chose is the config key `[ClientUserInterface] paletteName` (code default `alpha_blue`). An archive cannot
+  set a default. Recolouring `Imperial` and `Rebel` in place means a character that had picked the stock one gets the
+  new look.
+- **One file, two approvals.** The icons and the palettes both live in `ui_styles.inc`, so the production lock cannot
+  go by the file name: `uipatch styles-kind` rebuilds the file from the stock one and the bench's lists and compares
+  bytes. Lesson for every later change to that file: teach `styles_variants` the new kind, or the lock refuses the
+  archive with every flag given (which is the safe way to be wrong).
+- **A list that leaves a key out is refused at build time.** The first version of the patch cloned the element the new
+  palette is written after, so a key missing from the list silently kept Alpha_Blue's colour and "every key is filled"
+  passed (mutation run). Now every key of the element must come from the list.
+- **Guesses in this build:** how dark or light any of it draws (tints over art); that dark text on the light owned
+  boxes (acquired skills) is the readable way round; which keys are "selection" and which "owned" (by name:
+  `focus` / `owned` in `PALETTE_PLAN`); that `user.cfg` feeds the same config store the binary reads `paletteName`
+  from, and that a character's saved choice wins over it; that the Options list shows `Pirate` (a `force_` prefix
+  string beside the palette paths suggests some names are filtered); that the names show raw.

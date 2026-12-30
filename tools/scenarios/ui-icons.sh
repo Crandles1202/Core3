@@ -81,24 +81,30 @@ rm -f "$mopt"; sandbox "$SWG" live client >/dev/null 2>&1   # back to the live-p
 # the deploy side (swg live sync runs the same step as deploy), in a throwaway copy of the tools with a fake bench, so
 # nothing real is read or written
 F="$T/repo"; mkdir -p "$F/tools" "$F/MMOCoreORB/bin/scripts" "$F/MMOCoreORB/bin/conf" "$F/MMOCoreORB/bin/tre" "$T/live/bin" "$T/home"
-cp "$REPO/tools/swg" "$REPO/tools/tre" "$F/tools/"; printf 'x' > "$F/MMOCoreORB/bin/core3"
-fake() { sandbox env -u SWG_ICONS_APPROVED -u SWG_LAYOUT_APPROVED HOME="$T/home" "$@"; }
+# the lock reads ui/ui_styles.inc by its bytes: the fake bench has the tools and lists that rebuild it, and the file
+# packed below is the colour-icon file of this checkout
+fake_ui_tools "$F"; ui_styles_kinds "$T"; printf 'x' > "$F/MMOCoreORB/bin/core3"
+fake() { sandbox env -u SWG_ICONS_APPROVED -u SWG_LAYOUT_APPROVED -u SWG_PALETTES_APPROVED HOME="$T/home" "$@"; }
 printf 'deployed-archive-not-a-tre' > "$F/MMOCoreORB/bin/tre/finalboss.tre"
-pack() { python3 - "$F/tools/tre" "$F/MMOCoreORB/bin/tre/finalboss.tre" "$1" <<'PY'
+pack() { python3 - "$F/tools/tre" "$F/MMOCoreORB/bin/tre/finalboss.tre" "$1" "${2:-}" <<'PY'
 import importlib.machinery, importlib.util, sys
 sys.dont_write_bytecode = True
 ld = importlib.machinery.SourceFileLoader("tre", sys.argv[1]); tre = importlib.util.module_from_spec(importlib.util.spec_from_loader("tre", ld)); ld.exec_module(tre)
-open(sys.argv[2], "wb").write(tre.tre_write({sys.argv[3]: b"x" * 64}))
+open(sys.argv[2], "wb").write(tre.tre_write({sys.argv[3]: open(sys.argv[4], "rb").read() if sys.argv[4] else b"x" * 64}))
 PY
 }
 pack string/fb_probe.stf
 fake "$F/tools/swg" live sync >/dev/null 2>&1
 check "deploy_updates_a_live_pointed_client" "$(cmp -s "$F/MMOCoreORB/bin/tre/finalboss.tre" "$T/client/finalboss.tre" && echo 1 || echo 0)"
-pack ui/ui_styles.inc
+pack ui/ui_styles.inc "$T/styles.icons"
 out=$(fake "$F/tools/swg" live sync 2>&1); rc=$?
 check "deploy_refuses_unapproved_ui" "$( (( rc != 0 )) && grep -q 'not approved' <<<"$out" && ! cmp -s "$F/MMOCoreORB/bin/tre/finalboss.tre" "$T/live/tre/finalboss.tre" && echo 1 || echo 0)"
 fake env SWG_ICONS_APPROVED=1 "$F/tools/swg" live sync >/dev/null 2>&1
 check "approved_ui_deploys" "$(cmp -s "$F/MMOCoreORB/bin/tre/finalboss.tre" "$T/live/tre/finalboss.tre" && echo 1 || echo 0)"
+# the yes is for the icons, not for the file name: a ui_styles.inc that is not the icon file stays out even with it
+pack ui/ui_styles.inc; rm -f "$T/live/tre/finalboss.tre"
+out=$(fake env SWG_ICONS_APPROVED=1 "$F/tools/swg" live sync 2>&1); rc=$?
+check "icons_yes_does_not_cover_another_styles_file" "$( (( rc != 0 )) && grep -q 'judged by what it holds' <<<"$out" && [ ! -e "$T/live/tre/finalboss.tre" ] && echo 1 || echo 0)"
 
 # a build without the icon sheets fails and writes no archive
 msg=$(SWG_UI_ASSETS="$T/assets" "$REPO/tools/tre" build --out "$T/none.tre" 2>&1); rc=$?

@@ -15,6 +15,12 @@ Everything under this folder is packed into `MMOCoreORB/bin/tre/finalboss.tre` b
   game's own ground HUD files (toolbar, bars, radar, chat, ...). It is generated: change `LAYOUT_PLAN` in
   `tools/uipatch`, run `tools/uipatch layout-gen`, verify with `tools/uipatch check-layout`. The one hand edit that is
   meant: `"chat"` (`enter` | `collapsed` | `fade` | `stock`).
+- `ui/fb_palettes.json` is not packed either: the three theme palettes (Imperial and Rebel recolour the stock palettes
+  of those names, Pirate is new; ground and space) that `tools/uipatch` writes into the same `ui/ui_styles.inc`, after
+  the icons. It is generated: change `PALETTE_PLAN` in `tools/uipatch` (a theme's ramp and its named colours, the
+  `focus` / `owned` / `dim_text` / `trough` key groups), run `tools/uipatch palette-gen`, verify with `tools/uipatch
+  check-palettes`; `tools/uipatch palette-table` prints the colour of every key by group. Themes are looks only:
+  nothing reads or sets a character's faction.
 - Keep file names `fb_*` so they never shadow a stock file by accident. A path that exists in a stock
   tre **replaces** it everywhere (the server and the client both take the first archive that has it).
 
