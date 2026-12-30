@@ -1822,13 +1822,45 @@ stock files, the client binary's strings and Chuck's saved window positions, the
   `showSystemMessages`, `systemMessageDuration` are per machine (`swgemu_machineoptions.iff`), `useExpMonitor` and
   `modalChat` per character (`.opt`).
 - **Known.** The toolbar is one grid with one `CellSize` (two rows cannot differ) and the client has 24 slot actions a
-  pane (`toolbarSlot00..23`), twelve a row. The chat window is two parts, `collapsing` (tabs + text) and `persistent`
+  pane (`toolbarSlot00..23`); twelve a row is the stock file, not the code (second pass below). The chat window is two parts, `collapsing` (tabs + text) and `persistent`
   (the typing line, the only command line there is); its collapse state is not saved, so it starts as the file says.
   The bars in the status windows are 115 px wide whatever the window's width (`ham` is fixed).
 - **Guess.** Icons stretch to a bigger cell (`IconStretch` is on the sample button); the client honours `collapsing`
   starting hidden and the expand button brings it back at a sensible size; the radar's `square` (no pack rule) is
   sized by code when the window is resized, so the file gives it the disc size outright; status windows and the
   waypoint list grow downward, the experience monitor upward.
+- **Stage 1, second pass (2026-12-30, after Chuck looked at it on a new character at 2560 wide).** Still offline only.
+  What follows was read from the client binary (`SWGEmu.exe`, objdump on a copy; no symbols, found through the property
+  name strings and the type names), not seen on screen:
+  - **A grid (`VolumePage`) places only its visible children**, in file order: x starts at the cell padding, steps one
+    cell + padding, and wraps when the next cell would pass the page's width (with `CellCountFixed` it does not wrap).
+    `CellCount` in the file is not what decides the row length. `uipatch` `grid_cells` is that rule; the check proves it
+    against the stock toolbar (14 across, two rows).
+  - **The toolbar's slots are data.** The 24 slots and the four separators are the grid's children in the file; the
+    code finds a slot by Name (`"%d"`, 0..23), swaps it for a copy of `sampleItemPage`, and reads a clicked widget's
+    slot as its place among the children that take input (`GetsInput`; the separators have it off). So hidden separators
+    close the gaps, the width sets the row length, and the order 0..23 must stay. What is code: 24 slots a pane and six
+    panes (constants in the constructor), one cell size for the whole grid, every button a copy of one sample — two rows
+    cannot differ in size or brightness.
+  - **Widget flags** (`+0x7c`): `0x1` Visible, `0x4` Enabled, `0x100` GetsInput, `0x200` Activated. `Activated` is a
+    pressed button, a selected grid cell or tab; a text box getting the keyboard does not set it, so `OnActivate` on the
+    chat input never runs. There is no data event for keyboard focus.
+  - **Enter and the chat window.** `startChat` sends `ChatStartInput`; the chat window's handler refuses input when the
+    window's own page is invisible (hidden children do not matter), then calls the window's `setEnabled(true)` — which
+    runs the page's `OnEnable` script — and only then gives the text box the keyboard. When input ends it calls
+    `setEnabled` with the workspace's pointer state, normally false: `OnDisable`. Scripts are `path.property=value`
+    statements separated by two carriage returns; `parent.` and child paths work (stock uses both). Chat variant
+    `enter` hangs `persistent.visible=true/false` on them. With non-modal chat (typing goes straight to the chat line)
+    input never ends, so the line stays.
+  - The **modifiers window** (`ui_ground_hud_attribmod.inc`, buff and state icons) is pinned at x 957 of the 1024 frame
+    with no anchor and a proportional size, and always draws its `back` frame: on a 2560 screen an empty blue box
+    163x258 at (957, 373), left of the middle. Stage 1 had not touched it. The **waypoint list** (`PDA.waypointMon`)
+    draws its own frame with no waypoints: the strip stage 1 put under the radar.
+  - **Guesses in this pass:** the two empty boxes are named by elimination from the files and the arithmetic, not from
+    a picture; a page clips children that lie outside it (the stock one-row toolbar relies on it for its second row;
+    the third row of four and nothing else depends on it here); a 48 px icon stretches to the 56 px button; the bar
+    textures stretch to 200 px; the target window is not drawn without a target; `BackgroundOpacity` 0 and no
+    `RStyleDefault` leave a page with nothing to draw.
 - Sourcing `tools/scenarios/lib.sh` sends `weatherSet` to the running server, also for scenarios that "need no server".
   To run one without touching the server: `SWG=<a wrapper that swallows cmd> SWG_BOT_CHAR=none bash tools/scenarios/<x>.sh`.
 - `a | grep -q …` under `set -o pipefail` is not a test: grep -q stops at the first match, the writer dies of SIGPIPE on

@@ -14,7 +14,7 @@ Everything under this folder is packed into `MMOCoreORB/bin/tre/finalboss.tre` b
 - `ui/fb_layout.json` is not packed either: the HUD layout, a list of attribute changes `tools/uipatch` makes to the
   game's own ground HUD files (toolbar, bars, radar, chat, ...). It is generated: change `LAYOUT_PLAN` in
   `tools/uipatch`, run `tools/uipatch layout-gen`, verify with `tools/uipatch check-layout`. The one hand edit that is
-  meant: `"chat"` (`collapsed` | `fade` | `stock`).
+  meant: `"chat"` (`enter` | `collapsed` | `fade` | `stock`).
 - Keep file names `fb_*` so they never shadow a stock file by accident. A path that exists in a stock
   tre **replaces** it everywhere (the server and the client both take the first archive that has it).
 

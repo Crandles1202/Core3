@@ -1,9 +1,26 @@
 {
- "_comment": "written by tools/uipatch layout-gen from LAYOUT_PLAN: the Center stage HUD, stage 1 (stock pieces moved). Defaults only: a character's saved window positions win until /ui hudReset. To try another chat, change \"chat\" here (collapsed | fade | stock) and rebuild.",
- "chat": "collapsed",
+ "_comment": "written by tools/uipatch layout-gen from LAYOUT_PLAN: the Center stage HUD, stage 1 (stock pieces moved). Defaults only: a character's saved window positions win until /ui hudReset. To try another chat, change \"chat\" here (enter | collapsed | fade | stock) and rebuild.",
+ "chat": "enter",
  "chat_variants": {
   "collapsed": {
    "ui/ui_ground_hud_chat_window.inc": {
+    "ChatWindow.collapsing": {
+     "Visible": "false"
+    },
+    "ChatWindow.persistent.buttons.collapse": {
+     "Visible": "false"
+    },
+    "ChatWindow.persistent.buttons.expand": {
+     "Visible": "true"
+    }
+   }
+  },
+  "enter": {
+   "ui/ui_ground_hud_chat_window.inc": {
+    "ChatWindow": {
+     "OnDisable": "collapsing.floater.enabled=false\r\rbuttons.enabled=false\r\rmmc.enabled=false\r\rcorner_TL.enabled=false\r\rpersistent.visible=false",
+     "OnEnable": "collapsing.floater.enabled=true\r\rbuttons.enabled=true\r\rmmc.enabled=true\r\rcorner_TL.enabled=true\r\rpersistent.visible=true"
+    },
     "ChatWindow.collapsing": {
      "Visible": "false"
     },
@@ -30,14 +47,295 @@
    "base_sha256": "97bd1f9871e7f4567601e241570317ce9b718c75d05dbd754d60e8d16519b1c8",
    "set": {
     "GroundHUD.MFDStatus": {
-     "Location": "255,574",
+     "Location": "342,554",
      "PackLocation": "cfc,fff",
-     "PackSize": "f,f"
+     "PackSize": "f,f",
+     "ScrollExtent": "340,46",
+     "Size": "340,46"
+    },
+    "GroundHUD.MFDStatus.back": {
+     "ScrollExtent": "322,46",
+     "Size": "322,46"
+    },
+    "GroundHUD.MFDStatus.composite": {
+     "ScrollExtent": "315,26",
+     "Size": "315,26"
+    },
+    "GroundHUD.MFDStatus.composite.ham": {
+     "ScrollExtent": "200,25",
+     "Size": "200,25"
+    },
+    "GroundHUD.MFDStatus.composite.ham.a": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.a.NormalMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.a.NormalMax.inner": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.a.NormalMax.inner.Current": {
+     "ScrollExtent": "144,6",
+     "Size": "144,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.a.NormalMax.inner.CurrentMax": {
+     "Location": "176,0",
+     "ScrollExtent": "24,6",
+     "Size": "24,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.a.NormalMax.inner.RecentCurrent": {
+     "ScrollExtent": "16,6",
+     "Size": "16,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.a.NormalMax.inner.RecentMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.f": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.f.NormalMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.f.NormalMax.inner": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.f.NormalMax.inner.Current": {
+     "ScrollExtent": "144,6",
+     "Size": "144,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.f.NormalMax.inner.RecentCurrent": {
+     "ScrollExtent": "16,6",
+     "Size": "16,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.h": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.h.NormalMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.h.NormalMax.inner": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.h.NormalMax.inner.Current": {
+     "ScrollExtent": "144,6",
+     "Size": "144,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.h.NormalMax.inner.CurrentMax": {
+     "Location": "176,0",
+     "ScrollExtent": "24,6",
+     "Size": "24,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.h.NormalMax.inner.RecentCurrent": {
+     "ScrollExtent": "16,6",
+     "Size": "16,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.h.NormalMax.inner.RecentMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.m": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.m.NormalMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.m.NormalMax.inner": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.m.NormalMax.inner.Current": {
+     "ScrollExtent": "144,6",
+     "Size": "144,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.m.NormalMax.inner.CurrentMax": {
+     "Location": "176,0",
+     "ScrollExtent": "24,6",
+     "Size": "24,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.m.NormalMax.inner.RecentCurrent": {
+     "ScrollExtent": "16,6",
+     "Size": "16,6"
+    },
+    "GroundHUD.MFDStatus.composite.ham.m.NormalMax.inner.RecentMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.MFDStatus.composite.vs": {
+     "Location": "200,3"
+    },
+    "GroundHUD.MFDStatus.corner_TL": {
+     "Location": "313,-1"
+    },
+    "GroundHUD.MFDStatus.textName": {
+     "ScrollExtent": "300,19",
+     "Size": "300,19"
+    },
+    "GroundHUD.MFDStatus.vsp": {
+     "ScrollExtent": "341,47",
+     "Size": "341,47"
     },
     "GroundHUD.Target": {
-     "Location": "514,574",
+     "Location": "686,554",
      "PackLocation": "cfc,fff",
-     "PackSize": "f,f"
+     "PackSize": "f,f",
+     "ScrollExtent": "340,38",
+     "Size": "340,38"
+    },
+    "GroundHUD.Target.status": {
+     "ScrollExtent": "340,38",
+     "Size": "340,38"
+    },
+    "GroundHUD.Target.status.back": {
+     "ScrollExtent": "322,38",
+     "Size": "322,38"
+    },
+    "GroundHUD.Target.status.composite": {
+     "ScrollExtent": "314,20",
+     "Size": "314,20"
+    },
+    "GroundHUD.Target.status.composite.ham": {
+     "ScrollExtent": "200,20",
+     "Size": "200,20"
+    },
+    "GroundHUD.Target.status.composite.ham.a": {
+     "ScrollExtent": "198,6",
+     "Size": "198,6"
+    },
+    "GroundHUD.Target.status.composite.ham.a.NormalMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.Target.status.composite.ham.a.NormalMax.inner": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.Target.status.composite.ham.a.NormalMax.inner.Current": {
+     "ScrollExtent": "146,6",
+     "Size": "146,6"
+    },
+    "GroundHUD.Target.status.composite.ham.a.NormalMax.inner.CurrentMax": {
+     "Location": "175,0",
+     "ScrollExtent": "25,8",
+     "Size": "25,8"
+    },
+    "GroundHUD.Target.status.composite.ham.a.NormalMax.inner.RecentCurrent": {
+     "ScrollExtent": "16,6",
+     "Size": "16,6"
+    },
+    "GroundHUD.Target.status.composite.ham.a.NormalMax.inner.RecentMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.Target.status.composite.ham.h": {
+     "ScrollExtent": "198,6",
+     "Size": "198,6"
+    },
+    "GroundHUD.Target.status.composite.ham.h.NormalMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.Target.status.composite.ham.h.NormalMax.inner": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.Target.status.composite.ham.h.NormalMax.inner.Current": {
+     "ScrollExtent": "146,6",
+     "Size": "146,6"
+    },
+    "GroundHUD.Target.status.composite.ham.h.NormalMax.inner.CurrentMax": {
+     "Location": "175,0",
+     "ScrollExtent": "25,8",
+     "Size": "25,8"
+    },
+    "GroundHUD.Target.status.composite.ham.h.NormalMax.inner.RecentCurrent": {
+     "ScrollExtent": "16,6",
+     "Size": "16,6"
+    },
+    "GroundHUD.Target.status.composite.ham.h.NormalMax.inner.RecentMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.Target.status.composite.ham.m": {
+     "ScrollExtent": "198,6",
+     "Size": "198,6"
+    },
+    "GroundHUD.Target.status.composite.ham.m.NormalMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.Target.status.composite.ham.m.NormalMax.inner": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.Target.status.composite.ham.m.NormalMax.inner.Current": {
+     "ScrollExtent": "146,6",
+     "Size": "146,6"
+    },
+    "GroundHUD.Target.status.composite.ham.m.NormalMax.inner.CurrentMax": {
+     "Location": "175,0",
+     "ScrollExtent": "25,8",
+     "Size": "25,8"
+    },
+    "GroundHUD.Target.status.composite.ham.m.NormalMax.inner.RecentCurrent": {
+     "ScrollExtent": "16,6",
+     "Size": "16,6"
+    },
+    "GroundHUD.Target.status.composite.ham.m.NormalMax.inner.RecentMax": {
+     "ScrollExtent": "200,6",
+     "Size": "200,6"
+    },
+    "GroundHUD.Target.status.textName": {
+     "ScrollExtent": "264,18",
+     "Size": "264,18"
+    },
+    "GroundHUD.Target.status.vsp": {
+     "ScrollExtent": "340,38",
+     "Size": "340,38"
+    },
+    "GroundHUD.Target.status.vsp.posture": {
+     "Location": "315,0"
+    }
+   }
+  },
+  "ui/ui_ground_hud_attribmod.inc": {
+   "base_sha256": "378a901adf00ba77b1bf4a022c11c5026f03b3572e61ff46e69836c3d766cda1",
+   "set": {
+    "AttribMod": {
+     "Location": "824,669",
+     "PackLocation": "cfc,fff",
+     "PackSize": "f,f",
+     "ScrollExtent": "164,91",
+     "Size": "164,91"
+    },
+    "AttribMod.Scroll": {
+     "Location": "145,18",
+     "ScrollExtent": "12,50",
+     "Size": "12,50",
+     "Visible": "false"
+    },
+    "AttribMod.back": {
+     "ScrollExtent": "164,89",
+     "Size": "164,89",
+     "Visible": "false"
+    },
+    "AttribMod.mmc": {
+     "Location": "148,0",
+     "Visible": "false"
+    },
+    "AttribMod.mods": {
+     "Size": "148,74"
     }
    }
   },
@@ -45,7 +343,7 @@
    "base_sha256": "0760ec8ff442de5c0534be80ef36fe2a5ddd6e30adb58eb9cd8bb505dcaede68",
    "set": {
     "ChatWindow": {
-     "Location": "4,425",
+     "Location": "4,405",
      "PackLocation": "nfn,fff",
      "PackSize": "f,f"
     }
@@ -55,7 +353,7 @@
    "base_sha256": "93f251502f6eed32a44ab1d273323f19c4a2ef46f5490c7df84eb98d6dbc7de5",
    "set": {
     "CombatQueue": {
-     "Location": "-13,602",
+     "Location": "47,602",
      "PackLocation": "cfc,fff",
      "PackSize": "f,f"
     }
@@ -158,346 +456,327 @@
    "base_sha256": "708753bff3d586c846071fac1bf1e703db2680722e825c22ec42528167b17331",
    "set": {
     "Toolbar": {
-     "Location": "148,640",
-     "MaximumSize": "728,120",
-     "MinimumSize": "628,70",
+     "Location": "208,620",
+     "MaximumSize": "608,198",
+     "MinimumSize": "608,82",
      "PackLocation": "cfc,fff",
-     "ScrollExtent": "728,120",
-     "Size": "728,120",
-     "SizeIncrement": "100,50"
+     "ScrollExtent": "608,140",
+     "Size": "608,140",
+     "SizeIncrement": "58,58"
     },
     "Toolbar.corner_TR": {
-     "Location": "695,0"
+     "Location": "575,0"
     },
     "Toolbar.mmc": {
-     "Location": "677,5"
+     "Location": "557,5"
     },
     "Toolbar.sampleItemButton": {
-     "ScrollExtent": "46,47",
-     "Size": "46,47"
+     "ScrollExtent": "54,55",
+     "Size": "54,55"
     },
     "Toolbar.sampleItemPage": {
-     "MaximumSize": "46,47",
-     "MinimumSize": "46,47",
-     "ScrollExtent": "46,47",
-     "Size": "46,47"
+     "MaximumSize": "54,55",
+     "MinimumSize": "54,55",
+     "ScrollExtent": "54,55",
+     "Size": "54,55"
     },
     "Toolbar.sampleSeparatorWidget": {
-     "MaximumSize": "38,38",
-     "MinimumSize": "38,38",
-     "ScrollExtent": "38,38",
-     "Size": "38,38"
+     "MaximumSize": "44,44",
+     "MinimumSize": "44,44",
+     "ScrollExtent": "44,44",
+     "Size": "44,44"
     },
     "Toolbar.tabs": {
-     "ScrollExtent": "595,12",
-     "Size": "595,12"
+     "ScrollExtent": "475,12",
+     "Size": "475,12"
     },
     "Toolbar.volume": {
-     "CellSize": "48,48",
-     "MinimumScrollExtent": "702,102",
-     "ScrollExtent": "702,102",
-     "Size": "702,102"
+     "CellCount": "10,3",
+     "CellSize": "56,56",
+     "Location": "21,18",
+     "MinimumScrollExtent": "582,176",
+     "ScrollExtent": "582,176",
+     "Size": "582,118"
     },
     "Toolbar.volume.0": {
      "Location": "2,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.1": {
-     "Location": "52,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "60,2",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.10": {
-     "Location": "602,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "2,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.11": {
-     "Location": "652,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "60,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.12": {
-     "Location": "2,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "118,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.13": {
-     "Location": "52,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "176,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.14": {
-     "Location": "102,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "234,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.15": {
-     "Location": "152,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "292,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.16": {
-     "Location": "252,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "350,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.17": {
-     "Location": "302,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "408,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.18": {
-     "Location": "352,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "466,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.19": {
-     "Location": "402,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "524,60",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.2": {
-     "Location": "102,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "118,2",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.20": {
-     "Location": "502,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "2,118",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.21": {
-     "Location": "552,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "60,118",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.22": {
-     "Location": "602,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "118,118",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.23": {
-     "Location": "652,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "176,118",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.3": {
-     "Location": "152,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "176,2",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.4": {
-     "Location": "252,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "234,2",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.5": {
-     "Location": "302,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "292,2",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.6": {
-     "Location": "352,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "350,2",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.7": {
-     "Location": "402,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "408,2",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.8": {
-     "Location": "502,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "466,2",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.9": {
-     "Location": "552,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Location": "524,2",
+     "MaximumSize": "56,56",
+     "MinimumSize": "56,56",
+     "ScrollExtent": "56,56",
+     "Size": "56,56"
     },
     "Toolbar.volume.sampleSeparatorWidget#0": {
-     "Location": "202,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Visible": "false"
     },
     "Toolbar.volume.sampleSeparatorWidget#1": {
-     "Location": "452,2",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Visible": "false"
     },
     "Toolbar.volume.sampleSeparatorWidget#2": {
-     "Location": "202,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Visible": "false"
     },
     "Toolbar.volume.sampleSeparatorWidget#3": {
-     "Location": "452,52",
-     "MaximumSize": "48,48",
-     "MinimumSize": "48,48",
-     "ScrollExtent": "48,48",
-     "Size": "48,48"
+     "Visible": "false"
     },
     "Toolbar.volumeKeyBindings": {
-     "CellSize": "48,14",
-     "Location": "20,106",
-     "MinimumScrollExtent": "702,14",
-     "ScrollExtent": "703,14",
-     "Size": "703,14"
+     "CellSize": "56,14",
+     "Location": "20,2",
+     "MinimumScrollExtent": "582,14",
+     "PackLocation": "nfn,nfn",
+     "ScrollExtent": "583,14",
+     "Size": "583,14"
     },
     "Toolbar.volumeKeyBindings.blank#0": {
-     "Location": "202,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Visible": "false"
     },
     "Toolbar.volumeKeyBindings.blank#1": {
-     "Location": "452,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Visible": "false"
     },
     "Toolbar.volumeKeyBindings.t#0": {
      "Location": "2,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     },
     "Toolbar.volumeKeyBindings.t#1": {
-     "Location": "52,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "60,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     },
     "Toolbar.volumeKeyBindings.t#10": {
-     "Location": "602,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "582,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14",
+     "Visible": "false"
     },
     "Toolbar.volumeKeyBindings.t#11": {
-     "Location": "652,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "640,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14",
+     "Visible": "false"
     },
     "Toolbar.volumeKeyBindings.t#2": {
-     "Location": "102,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "118,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     },
     "Toolbar.volumeKeyBindings.t#3": {
-     "Location": "152,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "176,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     },
     "Toolbar.volumeKeyBindings.t#4": {
-     "Location": "252,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "234,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     },
     "Toolbar.volumeKeyBindings.t#5": {
-     "Location": "302,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "292,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     },
     "Toolbar.volumeKeyBindings.t#6": {
-     "Location": "352,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "350,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     },
     "Toolbar.volumeKeyBindings.t#7": {
-     "Location": "402,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "408,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     },
     "Toolbar.volumeKeyBindings.t#8": {
-     "Location": "502,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "466,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     },
     "Toolbar.volumeKeyBindings.t#9": {
-     "Location": "552,0",
-     "MaximumSize": "48,14",
-     "MinimumSize": "48,14",
-     "ScrollExtent": "48,14",
-     "Size": "48,14"
+     "Location": "524,0",
+     "MaximumSize": "56,14",
+     "MinimumSize": "56,14",
+     "ScrollExtent": "56,14",
+     "Size": "56,14"
     }
    }
   },
@@ -505,8 +784,13 @@
    "base_sha256": "7a0f01d740fe2a13344909eedbd5c9077a5656f099839f7f665bab5b977e5c64",
    "set": {
     "PDA.waypointMon": {
+     "BackgroundOpacity": "0.00",
      "Location": "770,275",
-     "PackLocation": "fff,nfn"
+     "PackLocation": "fff,nfn",
+     "RStyleDefault": null
+    },
+    "PDA.waypointMon.mmc": {
+     "Visible": "false"
     }
    }
   },
@@ -521,11 +805,18 @@
   }
  },
  "plan": {
-  "cell": 48,
+  "bar": 200,
+  "cell": 56,
+  "columns": 10,
   "corner": 4,
   "edge": 8,
   "gap": 4,
-  "radar_inner": 256
+  "mods": [
+   6,
+   3
+  ],
+  "radar_inner": 256,
+  "rows": 2
  },
  "screen": "2560x1440"
 }

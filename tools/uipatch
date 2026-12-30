@@ -14,6 +14,11 @@ a list of attribute changes to the stock ground HUD files, applied the same way.
   uipatch check-layout  build the patched HUD files in memory, compare them with the stock ones and do the screen
                         arithmetic (nothing overlaps or leaves the screen at 2560x1440, 1920x1080, 1600x900)
 
+What the layout is: the toolbar bottom centre in rows of ten with no gaps (two rows showing), the player's bars centred
+over it and the target's beside them, the modifiers right of it, the combat queue left of it, radar and waypoints top
+right, group top left, chat bottom left with its typing line only while the chat is active. The modifiers window and
+the waypoint list draw nothing while they are empty.
+
 Positions are the DEFAULTS of a character that has no saved window positions: the client keeps every HUD window's
 place per character (profiles/<account>/<galaxy>/<oid>.uis) and those win; /ui hudReset in game drops them.
 
@@ -384,19 +389,41 @@ SCREENS = ((2560, 1440), (1920, 1080), (1600, 900))  # authored for the first, m
 HUD = "ui/ui_ground_hud.inc"
 F_TOOLBAR, F_CHAT, F_RADAR = HUD[:-4] + "_toolbar.inc", HUD[:-4] + "_chat_window.inc", HUD[:-4] + "_radar.inc"
 F_GROUP, F_QUEUE, F_PDA, F_EXP = HUD[:-4] + "_group.inc", HUD[:-4] + "_combat_queue.inc", "ui/ui_pda.inc", "ui/ui_pda_exp_mon.inc"
+F_MODS = HUD[:-4] + "_attribmod.inc"
 
 # The numbers. Pixels on the real screen: the client scales nothing, only anchors (to an edge or to the centre).
 LAYOUT_PLAN = {
-    "cell": 48,          # toolbar button (stock 30): the colour icons are drawn at 48
+    "cell": 56,          # toolbar button (stock 30; the colour icons are drawn at 48)
+    "columns": 10,       # buttons in a row (stock 12 in three groups of four): the grid wraps by its width
+    "rows": 2,           # rows shown; the last four of the 24 buttons are a third row the player can drag open
+    "bar": 200,          # health / action / mind bars, the player's and the target's (stock 115)
+    "mods": [6, 3],      # the modifiers (buff and state icons) window: icons across, rows
     "edge": 8,           # the centre block's distance from the bottom edge, and the queue's from the block
     "corner": 4,         # corner pieces' distance from the screen edges
     "gap": 4,            # between pieces of the centre block
     "radar_inner": 256,  # the radar disc (stock 128); 128 leaves the radar its stock size
-    "chat": "collapsed", # collapsed (typing line only) | fade (invisible until active) | stock (as the game ships it)
+    "chat": "enter",     # enter (typing line only while the chat is active: after Enter) | collapsed (typing line
+                         # always) | fade (the whole chat invisible until active) | stock (as the game ships it)
 }
-CHAT_CHOICES = ("collapsed", "fade", "stock")
+CHAT_CHOICES = ("enter", "collapsed", "fade", "stock")
 LAYOUT_ATTRS = {"Location", "Size", "PackLocation", "PackSize", "ScrollExtent", "MinimumScrollExtent", "MinimumSize",
-                "MaximumSize", "SizeIncrement", "CellSize", "Visible", "OnDisableEffector", "TextOpacityRelativeMin"}
+                "MaximumSize", "SizeIncrement", "CellSize", "CellCount", "Visible", "OnDisableEffector", "TextOpacityRelativeMin",
+                "BackgroundOpacity", "RStyleDefault", "OnEnable", "OnDisable"}
+SCRIPT_SEP = "\r\r"     # between the statements of an OnEnable / OnDisable script, as the stock files write them
+
+
+def grid_cells(width, cell, pad, count):
+    """Where a VolumePage puts its visible children, as (column, row) in order: the client starts at the padding, steps
+    one cell + padding, and wraps when the next cell would pass the page's width (read from the client's layout code:
+    only visible children are counted and placed)."""
+    out, x, row, col = [], pad, 0, 0
+    for _ in range(count):
+        out.append((col, row))
+        x += cell + pad
+        col += 1
+        if x + cell + pad > width:
+            x, col, row = pad, 0, row + 1
+    return out
 
 
 class El(object):
@@ -525,46 +552,86 @@ def layout_spec(read):
     def size_of(path, key):
         return _ints(els(path)[key].attrs["Size"])
 
-    # --- the toolbar: bottom centre, both rows shown, 12 + 12 buttons of `cell` pixels
+    # --- the toolbar: bottom centre, rows of `columns` buttons of `cell` pixels with no gaps, `rows` rows shown.
+    # The grid lays out its VISIBLE children in file order and wraps by its width, and the client finds a slot by its
+    # name ("0".."23") and by its place among the children that take input: so the four separators are hidden (they
+    # never took input), the order stays, and the width decides the row length. All 24 buttons are copies of one
+    # sample and the grid has one cell size: the second row cannot be smaller or dimmer than the first.
     t = els(F_TOOLBAR)
-    stock = size_of(F_TOOLBAR, "Toolbar")                                # 476 x 52: 14 cells of 32 + 28, one row
-    tb = (stock[0] + 14 * (cell - 30), 4 + 2 * pitch + 2 + 14)           # 728 x 120 at 48
-    _resize(t["Toolbar"], tb, sets[F_TOOLBAR])
-    put(F_TOOLBAR, "Toolbar", dict(_place(tb, ("c", 0), ("f", edge)), MaximumSize="%d,%d" % tb,
-                                   MinimumSize="%d,%d" % (tb[0] - 2 * pitch, tb[1] - pitch),
-                                   SizeIncrement="%d,%d" % (2 * pitch, pitch)))
-    vol = (14 * pitch + 2, 2 * pitch + 2)
-    if size_of(F_TOOLBAR, "Toolbar.volume") != (450, 34) or _ints(sets[F_TOOLBAR]["Toolbar.volume"]["Size"]) != vol:
+    cols, rows = P["columns"], P["rows"]
+    all_rows = -(-24 // cols)
+    if size_of(F_TOOLBAR, "Toolbar") != (476, 52) or size_of(F_TOOLBAR, "Toolbar.volume") != (450, 34) \
+            or _ints(t["Toolbar.volume"].attrs["Location"]) != (21, 4):
         raise ValueError("the toolbar's button grid is not the one this was written for")
-    put(F_TOOLBAR, "Toolbar.volume", {"CellSize": "%d,%d" % (cell, cell), "ScrollExtent": "%d,%d" % vol,
-                                      "MinimumScrollExtent": "%d,%d" % vol})
-    put(F_TOOLBAR, "Toolbar.volumeKeyBindings", {"CellSize": "%d,14" % cell, "MinimumScrollExtent": "%d,14" % (vol[0],)})
-    whole = "%d,%d" % (cell, cell)
-    for key, e in sorted(t.items()):
-        if not key.startswith(("Toolbar.volume.", "Toolbar.volumeKeyBindings.")):
-            continue
-        x, y = _ints(e.attrs.get("Location"))
-        col, row = (x - 2) // 32, (y - 2) // 32
-        if e.path.startswith("Toolbar.volume."):                         # the 24 slots and 4 separators
+    vol = (cols * pitch + 2, rows * pitch + 2)
+    keys_h, top = 14, 2                                                  # the key names: a strip above the first row
+    tb = (21 + vol[0] + 5, top + keys_h + 2 + vol[1] + 4)
+    _resize(t["Toolbar"], tb, sets[F_TOOLBAR])
+    put(F_TOOLBAR, "Toolbar", dict(_place(tb, ("c", 0), ("f", edge)), MaximumSize="%d,%d" % (tb[0], tb[1] + (all_rows - rows) * pitch),
+                                   MinimumSize="%d,%d" % (tb[0], tb[1] - (rows - 1) * pitch),
+                                   SizeIncrement="%d,%d" % (pitch, pitch)))
+    whole_grid = "%d,%d" % (vol[0], all_rows * pitch + 2)
+    put(F_TOOLBAR, "Toolbar.volume", {"CellSize": "%d,%d" % (cell, cell), "CellCount": "%d,%d" % (cols, all_rows),
+                                      "Location": "21,%d" % (top + keys_h + 2), "Size": "%d,%d" % vol,
+                                      "ScrollExtent": whole_grid, "MinimumScrollExtent": whole_grid})
+    put(F_TOOLBAR, "Toolbar.volumeKeyBindings", {"CellSize": "%d,%d" % (cell, keys_h), "Location": "20,%d" % top,
+                                                 "PackLocation": "nfn,nfn", "MinimumScrollExtent": "%d,%d" % (vol[0], keys_h)})
+    whole, label = "%d,%d" % (cell, cell), "%d,%d" % (cell, keys_h)
+    spots = grid_cells(vol[0], cell, 2, 24)
+    slots = labels = 0
+    for key, e in t.items():                                             # file order
+        if e.path == "Toolbar.volume.sampleSeparatorWidget" or e.path == "Toolbar.volumeKeyBindings.blank":
+            put(F_TOOLBAR, key, {"Visible": "false"})
+        elif re.match(r"Toolbar\.volume\.\d+$", e.path):                # the 24 slots
+            if e.path != "Toolbar.volume.%d" % slots:
+                raise ValueError("the toolbar's slots are not in order")
+            col, row = spots[slots]
+            slots += 1
             put(F_TOOLBAR, key, {"Location": "%d,%d" % (2 + col * pitch, 2 + row * pitch), "Size": whole,
                                  "ScrollExtent": whole, "MinimumSize": whole, "MaximumSize": whole})
-        else:                                                            # the key names under the buttons
-            label = "%d,14" % cell
-            put(F_TOOLBAR, key, {"Location": "%d,0" % (2 + col * pitch), "Size": label, "ScrollExtent": label,
+        elif e.path == "Toolbar.volumeKeyBindings.t":                    # the key names of the first row
+            put(F_TOOLBAR, key, {"Location": "%d,0" % (2 + labels * pitch), "Size": label, "ScrollExtent": label,
                                  "MinimumSize": label, "MaximumSize": label})
+            if labels >= cols:
+                put(F_TOOLBAR, key, {"Visible": "false"})
+            labels += 1
+    if (slots, labels) != (24, 12):
+        raise ValueError("the toolbar has %d slots and %d key names, not 24 and 12" % (slots, labels))
     inner = "%d,%d" % (cell - 2, cell - 1)                               # stock 28,29 in a 30 cell
     put(F_TOOLBAR, "Toolbar.sampleItemPage", {"Size": inner, "ScrollExtent": inner, "MinimumSize": inner, "MaximumSize": inner})
     put(F_TOOLBAR, "Toolbar.sampleItemButton", {"Size": inner, "ScrollExtent": inner})
     sep = "%d,%d" % ((cell * 24 // 30,) * 2)                             # stock 24 in a 30 cell
     put(F_TOOLBAR, "Toolbar.sampleSeparatorWidget", {"Size": sep, "ScrollExtent": sep, "MinimumSize": sep, "MaximumSize": sep})
 
-    # --- the player's bars and the target's, side by side above it (their own size; room left for both to open to
-    # their full height, which the client grows downward)
+    # --- the player's bars centred over it, the target's beside them on the right; both with bars of `bar` pixels.
+    # The bars sit in a fixed-width box (`ham`) inside a container that lays itself out, so the box and everything in
+    # it is given the new width outright. Room is left for both windows to open to their full height (downward).
     above = edge + tb[1] + gap
-    for key, side in (("GroundHUD.MFDStatus", -1), ("GroundHUD.Target", 1)):
+    widths = []
+    for key, ham in (("GroundHUD.MFDStatus", "GroundHUD.MFDStatus.composite.ham"), ("GroundHUD.Target", "GroundHUD.Target.status.composite.ham")):
+        e, box = els(HUD)[key], els(HUD)[ham]
         w, h = size_of(HUD, key)
-        tall = _ints(els(HUD)[key].attrs["MaximumSize"])[1]
-        put(HUD, key, dict(_place((w, h), ("c", side * (gap + w) / 2.0), ("f", above + tall - h)), PackSize="f,f"))
+        bw, bh = size_of(HUD, ham)
+        grow = P["bar"] - bw
+        if box.tag != "Composite" or _pack(box)[1][0] != "f" or grow < 0:
+            raise ValueError("%s is not the fixed box of bars this was written for" % ham)
+        _resize(e, (w + grow, h), sets[HUD])
+        put(HUD, ham, {"Size": "%d,%d" % (bw + grow, bh)})
+        if box.attrs.get("ScrollExtent") == box.attrs["Size"]:
+            put(HUD, ham, {"ScrollExtent": "%d,%d" % (bw + grow, bh)})
+        for bar in box.kids:
+            if "Size" in bar.attrs:
+                if _pack(bar)[1][0] != "a":
+                    raise ValueError("%s does not grow with its box" % bar.key)
+                _resize(bar, (_ints(bar.attrs["Size"])[0] + grow, _ints(bar.attrs["Size"])[1]), sets[HUD])
+        widths.append(w + grow)
+        tall = _ints(e.attrs["MaximumSize"])[1]
+        off = 0 if not widths[1:] else widths[0] / 2.0 + gap + widths[1] / 2.0
+        put(HUD, key, dict(_place((w + grow, h), ("c", off), ("f", above + tall - h)), PackSize="f,f"))
+    icons = els(HUD)["GroundHUD.MFDStatus.composite.vs"]                 # the state icons, right of the player's bars
+    if _ints(icons.attrs["Location"])[0] != size_of(HUD, "GroundHUD.MFDStatus.composite.ham")[0]:
+        raise ValueError("the player's state icons are not where this was written for")
+    put(HUD, icons.key, {"Location": "%d,%d" % (P["bar"], _ints(icons.attrs["Location"])[1])})
     top_of_block = above + 62
 
     # --- the combat queue leaves the top right corner (the radar's now): left of the block, on the bottom edge
@@ -581,6 +648,24 @@ def layout_spec(read):
         _resize(r["radar.inner.square"], (disc, disc), sets[F_RADAR])     # no rule of its own: the client's code sizes it
     put(F_RADAR, "radar", _place(rsize, ("f", corner), ("n", corner)))
     put(F_PDA, "PDA.waypointMon", _place(size_of(F_PDA, "PDA.waypointMon"), ("f", corner), ("n", corner + rsize[1] + 6)))
+    # with no active waypoint the list was an empty framed strip under the radar: the list's own frame and its close
+    # button go (each waypoint row has a frame of its own, and the options switch the list off)
+    put(F_PDA, "PDA.waypointMon", {"BackgroundOpacity": "0.00", "RStyleDefault": None})
+    put(F_PDA, "PDA.waypointMon.mmc", {"Visible": "false"})
+
+    # --- the modifiers (buff and state icons): the stock window is pinned to x 957 of a 1024 screen and grows with
+    # the screen, so on a wide screen it is an empty framed box left of the middle. Now a fixed grid of icons right of
+    # the toolbar, with no frame, scroll bar or close button: nothing shows until there is an icon.
+    m = els(F_MODS)
+    across, down = P["mods"]
+    grid = size_of(F_MODS, "AttribMod.mods")
+    icon = _ints(m["AttribMod.mods"].attrs["CellSize"])
+    msize = size_of(F_MODS, "AttribMod")
+    msize = (msize[0] + across * icon[0] + 4 - grid[0], msize[1] + down * icon[1] + 2 - grid[1])
+    _resize(m["AttribMod"], msize, sets[F_MODS])
+    put(F_MODS, "AttribMod", dict(_place(msize, ("c", (tb[0] + msize[0]) / 2.0 + edge), ("f", edge)), PackSize="f,f"))
+    for part in ("back", "Scroll", "mmc"):
+        put(F_MODS, "AttribMod." + part, {"Visible": "false"})
 
     # --- group (and pets) top left, experience monitor bottom left
     put(F_GROUP, "group", dict(_place(size_of(F_GROUP, "group"), ("n", corner), ("n", corner)), PackSize="f,f"))
@@ -588,10 +673,19 @@ def layout_spec(read):
 
     # --- chat: its own size, on the left edge above the block's top line; what shows of it is the variant
     put(F_CHAT, "ChatWindow", dict(_place(size_of(F_CHAT, "ChatWindow"), ("n", corner), ("f", top_of_block + gap)), PackSize="f,f"))
+    collapsed = {"ChatWindow.collapsing": {"Visible": "false"},
+                 "ChatWindow.persistent.buttons.collapse": {"Visible": "false"},
+                 "ChatWindow.persistent.buttons.expand": {"Visible": "true"}}
+    # "enter": the client enables the chat window when chat input starts (the startChat action: Enter) and whenever
+    # the pointer makes it the active window, and disables it when input ends; a window's OnEnable / OnDisable are
+    # scripts that set properties. So the typing line is shown by the one and hidden by the other. It is not hidden in
+    # the file: a window that starts enabled gets no OnEnable.
+    cw = els(F_CHAT)["ChatWindow"].attrs
+    enter = dict(collapsed, ChatWindow={"OnEnable": cw["OnEnable"] + SCRIPT_SEP + "persistent.visible=true",
+                                        "OnDisable": cw["OnDisable"] + SCRIPT_SEP + "persistent.visible=false"})
     variants = {
-        "collapsed": {F_CHAT: {"ChatWindow.collapsing": {"Visible": "false"},
-                               "ChatWindow.persistent.buttons.collapse": {"Visible": "false"},
-                               "ChatWindow.persistent.buttons.expand": {"Visible": "true"}}},
+        "enter": {F_CHAT: enter},
+        "collapsed": {F_CHAT: collapsed},
         "fade": {F_CHAT: {"ChatWindow": {"OnDisableEffector": "/effectors.fadeout", "TextOpacityRelativeMin": "0.00"}}},
         "stock": {},
     }
@@ -603,7 +697,7 @@ def layout_spec(read):
     return {
         "_comment": "written by tools/uipatch layout-gen from LAYOUT_PLAN: the Center stage HUD, stage 1 (stock pieces "
                     "moved). Defaults only: a character's saved window positions win until /ui hudReset. To try another "
-                    "chat, change \"chat\" here (collapsed | fade | stock) and rebuild.",
+                    "chat, change \"chat\" here (enter | collapsed | fade | stock) and rebuild.",
         "screen": "%dx%d" % SCREENS[0],
         "plan": {k: P[k] for k in sorted(P) if k != "chat"},
         "chat": P["chat"],
@@ -831,8 +925,13 @@ def layout_check(src):
         ok("%s.nothing_overlaps" % tag, not hits, str(hits) if hits else "%d pieces" % len(rects))
         tb, me, him = rects["toolbar"], rects["player bars"], rects["target bars"]
         mid = screen[0] / 2.0
-        ok("%s.block_is_centred" % tag, tb[0] + tb[2] / 2.0 == mid and me[0] + me[2] <= mid <= him[0]
-           and mid - (me[0] + me[2]) == him[0] - mid, "toolbar x %d..%d, bars %d..%d | %d..%d" % (tb[0], tb[0] + tb[2], me[0], me[0] + me[2], him[0], him[0] + him[2]))
+        ok("%s.toolbar_and_player_bars_are_centred" % tag, tb[0] + tb[2] / 2.0 == mid and me[0] + me[2] / 2.0 == mid,
+           "toolbar x %d..%d, player bars %d..%d" % (tb[0], tb[0] + tb[2], me[0], me[0] + me[2]))
+        ok("%s.target_bars_are_beside_them" % tag, 0 <= him[0] - (me[0] + me[2]) <= 8 and him[1] == me[1] and him[2] == me[2],
+           "player bars end x %d, target bars %d..%d" % (me[0] + me[2], him[0], him[0] + him[2]))
+        mods = rects["modifiers"]
+        ok("%s.modifiers_sit_right_of_the_toolbar" % tag, 0 <= mods[0] - (tb[0] + tb[2]) <= 16 and mods[1] >= tb[1]
+           and mods[1] + mods[3] == tb[1] + tb[3], "modifiers %s" % (mods,))
         ok("%s.bars_sit_on_the_toolbar" % tag, me[1] + me[3] <= tb[1] and him[1] + him[3] <= tb[1] and tb[1] - (me[1] + me[3]) <= 8
            and tb[1] + tb[3] <= screen[1], "bars end y %d, toolbar y %d..%d" % (me[1] + me[3], tb[1], tb[1] + tb[3]))
         r, wp, grp, exp, menu, msg = (rects[n] for n in ("radar", "waypoints", "group", "experience monitor", "menu buttons", "system messages"))
@@ -842,27 +941,98 @@ def layout_check(src):
            and abs(msg[0] + msg[2] / 2.0 - mid) <= 1 and msg[1] < screen[1] / 4,
            "radar %s, waypoints %s, group %s, experience %s, menu %s, messages %s" % (r, wp, grp, exp, menu, msg))
 
-    # the toolbar keeps its 24 buttons and its keys; the chat keeps its typing line
+    # the toolbar: one grid, rows of ten with no gaps, two rows showing, the 24 slots in order; worked out the way the
+    # client lays a grid out (visible children, in file order, wrapped by the grid's width)
     tool = after[F_TOOLBAR]
-    slots = [k for k in tool if re.match(r"Toolbar\.volume\.\d+$", k)]
-    cell = spec["plan"]["cell"]
-    ok("toolbar_has_24_buttons_of_one_size", len(slots) == 24 and tool["Toolbar.volume"].attrs["CellCount"] == "14,2"
-       and {tool[k].attrs["Size"] for k in slots} == {"%d,%d" % (cell, cell)} and tool["Toolbar.volume"].attrs["CellSize"] == "%d,%d" % (cell, cell),
-       "%d slots of %s" % (len(slots), cell))
-    grid = _ints(tool["Toolbar.volume"].attrs["Size"])
-    spots = sorted(_ints(e.attrs["Location"]) for k, e in tool.items() if k.startswith("Toolbar.volume."))
-    apart = all(abs(a[0] - b[0]) >= cell or abs(a[1] - b[1]) >= cell for i, a in enumerate(spots) for b in spots[i + 1:])
-    ok("toolbar_buttons_fill_the_grid", len(spots) == 28 and apart and len({y for _, y in spots}) == 2
-       and all(0 <= x and x + cell <= grid[0] and 0 <= y and y + cell <= grid[1] for x, y in spots), "28 cells in a %dx%d grid" % grid)
+    P = spec["plan"]
+    cell, cols, rows = P["cell"], P["columns"], P["rows"]
+    vol = tool["Toolbar.volume"]
+    kids = [e for k, e in tool.items() if e.path.startswith("Toolbar.volume.")]
+    shown = [e for e in kids if e.attrs.get("Visible", "true") != "false"]
+    names = [e.attrs["Name"] for e in shown]
+    takes_input = [e.attrs["Name"] for e in kids if e.attrs.get("GetsInput", "true") != "false"]
+    ok("toolbar_has_24_buttons_of_one_size", names == [str(i) for i in range(24)] and takes_input == names
+       and {e.attrs["Size"] for e in shown} == {"%d,%d" % (cell, cell)} and vol.attrs["CellSize"] == "%d,%d" % (cell, cell),
+       "%d buttons of %s, in slot order" % (len(shown), cell))
+    ok("toolbar_buttons_are_big", (cell, cols, rows) == (56, 10, 2) and cell >= 48, "%d px (stock 30)" % cell)
+    grid = _ints(vol.attrs["Size"])
+    spots = grid_cells(grid[0], cell, 2, len(shown))
+    per_row = collections.Counter(r for _, r in spots)
+    stock_spots = grid_cells(450, 30, 2, 28)             # the rule itself, against the stock file: 14 across, two rows
+    ok("grid_rule_matches_the_stock_toolbar", [c for c, r in stock_spots] == list(range(14)) * 2
+       and all(_ints(e.attrs["Location"]) == (2 + c * 32, 2 + r * 32) for e, (c, r) in
+               zip([e for k, e in tree(read(F_TOOLBAR).decode("latin-1"))[1].items() if e.path.startswith("Toolbar.volume.")], stock_spots)))
+    ok("toolbar_rows_are_ten_with_no_gaps", [per_row[r] for r in sorted(per_row)] == [10, 10, 4]
+       and len(kids) - len(shown) == 4 and all(e.attrs["Name"] == "sampleSeparatorWidget" for e in kids if e not in shown)
+       and all(_ints(e.attrs["Location"]) == (2 + c * (cell + 2), 2 + r * (cell + 2)) for e, (c, r) in zip(shown, spots)),
+       "rows of %s in a %d px grid, %d separators hidden" % ([per_row[r] for r in sorted(per_row)], grid[0], len(kids) - len(shown)))
+    row_h = cell + 2
+    tbsize = _ints(tool["Toolbar"].attrs["Size"])
+    ok("toolbar_shows_two_rows", rows * row_h <= grid[1] < (rows + 1) * row_h - cell + 2
+       and _ints(tool["Toolbar"].attrs["MaximumSize"])[1] - tbsize[1] == row_h and _ints(vol.attrs["ScrollExtent"])[1] >= 3 * row_h,
+       "grid %d px high, a row is %d; the third row opens by dragging" % (grid[1], row_h))
+    labels = [e for k, e in tool.items() if e.path.startswith("Toolbar.volumeKeyBindings.")]
+    seen = [e for e in labels if e.attrs.get("Visible", "true") != "false"]
+    strip = tool["Toolbar.volumeKeyBindings"]
+    ok("key_names_sit_over_the_first_row", len(seen) == cols and all(e.tag == "Text" for e in seen)
+       and [_ints(e.attrs["Location"])[0] for e in seen] == [2 + i * row_h for i in range(cols)]
+       and _ints(strip.attrs["Location"])[1] + _ints(strip.attrs["Size"])[1] <= _ints(vol.attrs["Location"])[1]
+       and strip.attrs["PackLocation"] == "nfn,nfn" and _ints(strip.attrs["Location"])[0] + 1 == _ints(vol.attrs["Location"])[0],
+       "%d names above the grid" % len(seen))
+
+    # the bars: wider, the same in both windows, everything inside them as wide as its box
+    hud, stock_hud = after[HUD], tree(read(HUD).decode("latin-1"))[1]
+    for name, ham in (("player", "GroundHUD.MFDStatus.composite.ham"), ("target", "GroundHUD.Target.status.composite.ham")):
+        box, was = hud[ham], _ints(stock_hud[ham].attrs["Size"])[0]
+        w = _ints(box.attrs["Size"])[0]
+        inside = [e for k, e in hud.items() if k.startswith(ham + ".") and e.attrs.get("Name") in ("h", "a", "m", "f", "NormalMax", "inner")]
+        narrow = [e.key for e in inside if not w - 2 <= _ints(e.attrs["Size"])[0] <= w]
+        win = hud[ham.split(".composite")[0].replace(".status", "")]
+        ok("%s_bars_are_wider" % name, w == P["bar"] and w >= 1.5 * was and len(inside) >= 9 and not narrow
+           and _ints(win.attrs["Size"])[0] - _ints(stock_hud[win.key].attrs["Size"])[0] == w - was,
+           "%d px (stock %d), %d parts %s" % (w, was, len(inside), narrow[:3]))
+
+    # the two boxes that showed empty: nothing of them draws until they hold something
+    mods = after[F_MODS]
+    across, down = P["mods"]
+    mgrid = _ints(mods["AttribMod.mods"].attrs["Size"])
+    icon = _ints(mods["AttribMod.mods"].attrs["CellSize"])
+    holds = collections.Counter(r for _, r in grid_cells(mgrid[0], icon[0], 0, 60))
+    drawn = [k for k, e in mods.items() if e.attrs.get("Visible", "true") != "false" and k.count(".") == 1
+             and (e.attrs.get("RStyleDefault") or e.tag in ("Scrollbar", "Button") or k == "AttribMod.mmc")]
+    ok("modifiers_draw_nothing_when_empty", not drawn and "RStyleDefault" not in mods["AttribMod"].attrs
+       and mods["AttribMod.back"].attrs.get("Visible") == "false", str(drawn))
+    ok("modifiers_hold_%d_icons" % (across * down), holds[0] == across and mgrid[1] // icon[1] == down and across * down >= 18
+       and mods["AttribMod"].attrs["PackSize"] == "f,f", "%d across, %d rows, window %s" % (holds[0], mgrid[1] // icon[1], mods["AttribMod"].attrs["Size"]))
+    wp = after[F_PDA]["PDA.waypointMon"]
+    row = after[F_PDA]["PDA.waypointMon.comp.sample"]
+    ok("waypoint_list_draws_nothing_when_empty", "RStyleDefault" not in wp.attrs and float(wp.attrs["BackgroundOpacity"]) == 0
+       and after[F_PDA]["PDA.waypointMon.mmc"].attrs.get("Visible") == "false" and "RStyleDefault" not in after[F_PDA]["PDA.waypointMon.bg"].attrs)
+    ok("a_waypoint_row_keeps_its_frame", row.attrs.get("RStyleDefault", "").endswith("tool_TL_in.rs_default") and row.attrs.get("Visible", "true") != "false")
+
+    # the chat keeps its typing line
     for chat in CHAT_CHOICES:
         c = tree(layout_apply(src, {}, chat, read)[F_CHAT].decode("latin-1"))[1]
         line = ["ChatWindow", "ChatWindow.persistent", "ChatWindow.persistent.body", "ChatWindow.persistent.body.Input"]
         ok("%s.typing_line_is_there" % chat, all(c[k].attrs.get("Visible", "true") != "false" for k in line)
            and c["ChatWindow.CodeData"].attrs.get("input") == "persistent.body.input")
-    c = tree(layout_apply(src, {}, "collapsed", read)[F_CHAT].decode("latin-1"))[1]
-    ok("collapsed.only_the_typing_line_shows", c["ChatWindow.collapsing"].attrs.get("Visible") == "false"
-       and c["ChatWindow.persistent.buttons.expand"].attrs.get("Visible") == "true"
-       and c["ChatWindow.persistent.buttons.collapse"].attrs.get("Visible") == "false")
+    stock_chat = tree(read(F_CHAT).decode("latin-1"))[1]["ChatWindow"].attrs
+    for chat in ("collapsed", "enter"):
+        c = tree(layout_apply(src, {}, chat, read)[F_CHAT].decode("latin-1"))[1]
+        ok("%s.only_the_typing_line_shows" % chat, c["ChatWindow.collapsing"].attrs.get("Visible") == "false"
+           and c["ChatWindow.persistent.buttons.expand"].attrs.get("Visible") == "true"
+           and c["ChatWindow.persistent.buttons.collapse"].attrs.get("Visible") == "false")
+        on, off = (c["ChatWindow"].attrs[k].split(SCRIPT_SEP) for k in ("OnEnable", "OnDisable"))
+        own = (on[-1], off[-1]) == ("persistent.visible=true", "persistent.visible=false")
+        kept = (on[:-1] if own else on, off[:-1] if own else off) == tuple(stock_chat[k].split(SCRIPT_SEP) for k in ("OnEnable", "OnDisable"))
+        if chat == "enter":
+            # shown when the chat window is enabled (chat input starts), hidden when it is disabled; the stock
+            # statements stay, and the line is not hidden in the file (a window that starts enabled gets no OnEnable)
+            ok("enter.typing_line_follows_the_chat_being_active", own and kept and len(stock_chat["OnEnable"].split(SCRIPT_SEP)) == 4
+               and "Visible" not in c["ChatWindow.persistent"].attrs and c["ChatWindow"].attrs.get("Visible", "true") != "false")
+        else:
+            ok("collapsed.typing_line_always_shows", not own and kept)
+    ok("chat_default_is_enter", spec["chat"] == "enter", spec["chat"])
     return 1 if fails else 0
 
 
