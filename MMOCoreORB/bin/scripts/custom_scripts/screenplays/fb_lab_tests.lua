@@ -2458,21 +2458,23 @@ function FbLabTests:gotoNpc(charName, filter)
 	if e == nil then print("ERROR no live spawn matches " .. tostring(filter)); return "none" end
 	local pNpc = e.pObj
 	-- in front of the NPC, in its own (cell-local) coordinates; a cramped shop can put "2 m ahead"
-	-- behind a counter or through a portal, so try a few spots and keep the first the NPC can see
-	local a = SceneObject(pNpc):getDirectionAngle()
+	-- behind a counter or through a portal, so try a few spots and keep the first the NPC can see.
+	-- los=false: none could, and a conversation from here will be refused without a word
+	local a = math.rad(SceneObject(pNpc):getDirectionAngle())   -- an NPC turns to whoever talked to it last
 	local lx, ly, lz = SceneObject(pNpc):getPositionX(), SceneObject(pNpc):getPositionY(), SceneObject(pNpc):getPositionZ()
 	local cell = SceneObject(pNpc):getParentID()
 	local zone = SceneObject(pNpc):getZoneName()
 	local tries = { { 1.5, 0 }, { 2.5, 0 }, { 1.5, math.pi / 2 }, { 1.5, -math.pi / 2 }, { 1.5, math.pi }, { 1.0, 0 } }
-	local spot = "?"
+	local spot, los = "?", false
 	for i, t in ipairs(tries) do
 		local tx, ty = lx + t[1] * math.sin(a + t[2]), ly + t[1] * math.cos(a + t[2])
 		SceneObject(pPlayer):switchZone(zone, tx, lz, ty, cell)
 		spot = string.format("try=%d d=%.1f", i, t[1])
-		if not SceneObject(pNpc):isAiAgent() or AiAgent(pNpc):checkLineOfSight(pPlayer) then break end
+		los = not SceneObject(pNpc):isAiAgent() or AiAgent(pNpc):checkLineOfSight(pPlayer)
+		if los then break end
 	end
 	SceneObject(pPlayer):faceObject(pNpc, true)
-	print(string.format("INFO gotoNpc char=%s %s %s", charName, spot, (spawnLine(e))))
+	print(string.format("INFO gotoNpc char=%s %s los=%s %s", charName, spot, tostring(los), (spawnLine(e))))
 	return "ok"
 end
 
