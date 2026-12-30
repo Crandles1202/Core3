@@ -11,6 +11,10 @@ Everything under this folder is packed into `MMOCoreORB/bin/tre/finalboss.tre` b
   icons) and adds the icon sheets it lists. The sheets are third-party art and stay out of git, in
   `~/.swg-lab/ui-assets/cu-icons/` (the pack's zip is beside it; neither is in the nightly backup). Without them
   the build fails. Regenerate the list with `tools/uipatch gen <extracted pack>`; verify with `tools/uipatch check`.
+- `ui/fb_layout.json` is not packed either: the HUD layout, a list of attribute changes `tools/uipatch` makes to the
+  game's own ground HUD files (toolbar, bars, radar, chat, ...). It is generated: change `LAYOUT_PLAN` in
+  `tools/uipatch`, run `tools/uipatch layout-gen`, verify with `tools/uipatch check-layout`. The one hand edit that is
+  meant: `"chat"` (`collapsed` | `fade` | `stock`).
 - Keep file names `fb_*` so they never shadow a stock file by accident. A path that exists in a stock
   tre **replaces** it everywhere (the server and the client both take the first archive that has it).
 

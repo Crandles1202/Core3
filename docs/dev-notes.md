@@ -1799,3 +1799,35 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   longer follow a changed UI palette.
 - `Styles.Icon.state.cover` / `rallied` / `aiming` are both toolbar icons and HUD status indicators.
 - A game folder pointed at production keeps its archive: `tools/tre install` reads `loginServerPort0` there.
+
+## HUD layout, stage 1 (feature/hudlayout, 2026-12-30)
+
+Built and checked offline only. Nothing here has been seen in the game client yet; the "known" lines are read from the
+stock files, the client binary's strings and Chuck's saved window positions, the "guess" lines are not.
+
+- **Known.** Every HUD window's default place and size is data in `ui/ui_ground_hud*.inc` / `ui_pda*.inc`: `Location`,
+  `Size` (drawn for 1024x768), `PackLocation` (`nfn` near edge, `fff` far edge, `cfc` centre, each keeping a fixed pixel
+  distance; a middle `p` makes the distance proportional) and `PackSize` (`f` fixed, `a` grows by the parent's change,
+  `p` proportional). Nothing scales: sizes are real pixels. A proportional size is cut to whole pixels and to the
+  window's `SizeIncrement` steps counted from its file size, and the place is worked out from the cut size.
+  `uipatch check-layout` proves this arithmetic against eight stock windows as the game saved them at 2560x1440.
+- **Known.** The file's numbers are literal: children are only re-packed when the parent is resized later. A window
+  given a new default size needs every descendant rewritten the way the client would have moved it (`_resize`).
+  `VolumePage` and `Composite` lay their own children out.
+- **Known.** The client saves SIZE and LOCA of every HUD window per character in
+  `profiles/<account>/<galaxy>/<oid>.uis`, also for windows never dragged, together with the toolbar's contents and the
+  chat tabs. New defaults therefore show on a new character only. `/ui hudReset` is in the binary ("Reset hud positions
+  & sizes (not toolbar etc...)"); so is a reset on a screen-resolution change. Deleting a `.uis` loses the toolbar.
+- **Known.** Option switches are not in the archive: `useWaypointMonitor`, `showWaypointArrowsOnscreen`,
+  `showSystemMessages`, `systemMessageDuration` are per machine (`swgemu_machineoptions.iff`), `useExpMonitor` and
+  `modalChat` per character (`.opt`).
+- **Known.** The toolbar is one grid with one `CellSize` (two rows cannot differ) and the client has 24 slot actions a
+  pane (`toolbarSlot00..23`), twelve a row. The chat window is two parts, `collapsing` (tabs + text) and `persistent`
+  (the typing line, the only command line there is); its collapse state is not saved, so it starts as the file says.
+  The bars in the status windows are 115 px wide whatever the window's width (`ham` is fixed).
+- **Guess.** Icons stretch to a bigger cell (`IconStretch` is on the sample button); the client honours `collapsing`
+  starting hidden and the expand button brings it back at a sensible size; the radar's `square` (no pack rule) is
+  sized by code when the window is resized, so the file gives it the disc size outright; status windows and the
+  waypoint list grow downward, the experience monitor upward.
+- Sourcing `tools/scenarios/lib.sh` sends `weatherSet` to the running server, also for scenarios that "need no server".
+  To run one without touching the server: `SWG=<a wrapper that swallows cmd> SWG_BOT_CHAR=none bash tools/scenarios/<x>.sh`.

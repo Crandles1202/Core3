@@ -28,6 +28,7 @@ borrowing with a lock; this file carries the intent.
 | claude | `feature/enclave2` | the enclave rooms set up at boot with the ranking system off (the inner doors were shut) | coding | — | 2026-11-03 |
 | claude | `feature/jedixp` | Jedi experience x5 (own rate beside crafting) | coding | — | 2026-11-03 |
 | claude | `feature/buffs` | the medical droid's buffs refresh on a second visit and last eight hours | coding | — | 2026-11-03 |
+| architect | `feature/hudlayout` | the new game screen, stage 1 of 5: the stock HUD pieces moved to the Center stage layout (test only; production lock widened to any ui file) | built, offline checks only; not on a bench, not seen in the client | — | 2026-12-30 |
 | claude | `feature/lanlogin` | a laptop on the network can play: the login server announces the host's LAN address to a remote client | coding | — | 2026-11-04 |
 | sysmap | `feature/sysmap` | docs/System-Map.md: how the systems connect (docs only) | ready to merge | — | 2026-12-21 |
 | claude | `feature/petgroup` | /invite on your own pet groups it (group XP with a droid) | coding | — | 2026-11-04 |

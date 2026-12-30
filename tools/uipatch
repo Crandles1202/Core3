@@ -7,6 +7,16 @@ finalboss.tre is built (tools/tre). We ship no copy of the stock file and never 
                       ability-to-icon.json, texture/) — DIR is only read
   uipatch check       build the patched file in memory and verify it against the stock one (no server, no install)
 
+and the HUD layout ("Center stage", stage 1: the game's own pieces moved, nothing redrawn): tre-src/ui/fb_layout.json,
+a list of attribute changes to the stock ground HUD files, applied the same way.
+
+  uipatch layout-gen    write tre-src/ui/fb_layout.json from the numbers in LAYOUT_PLAN below and the stock files
+  uipatch check-layout  build the patched HUD files in memory, compare them with the stock ones and do the screen
+                        arithmetic (nothing overlaps or leaves the screen at 2560x1440, 1920x1080, 1600x900)
+
+Positions are the DEFAULTS of a character that has no saved window positions: the client keeps every HUD window's
+place per character (profiles/<account>/<galaxy>/<oid>.uis) and those win; /ui hudReset in game drops them.
+
 The icon sheets are third-party art and are NOT in git (the repo is a public fork): they live in
 ~/.swg-lab/ui-assets/<assets>/ (or $SWG_UI_ASSETS) and the list carries their checksums. A build without them, or
 with different ones, fails.
@@ -168,7 +178,7 @@ def stock_text(spec):
 
 
 def apply(src, files):
-    """tools/tre's hook: add the patched ui file and the sheets to {path: bytes}. No list, nothing happens."""
+    """The colour icons: add the patched ui file and the sheets to {path: bytes}. No list, nothing happens."""
     path = os.path.join(src, LIST)
     if not os.path.exists(path):
         return files
@@ -179,6 +189,13 @@ def apply(src, files):
     base = files[TARGET].decode("latin-1") if TARGET in files else stock_text(spec)
     files[TARGET] = patch(base, spec).encode("latin-1")
     files.update(art)
+    return files
+
+
+def apply_all(src, files):
+    """tools/tre's hook: the colour icons, then the HUD layout."""
+    apply(src, files)
+    layout_apply(src, files)
     return files
 
 
@@ -359,11 +376,505 @@ def check(src):
     return 1 if fails else 0
 
 
+# ------------------------------------------------------------------ HUD layout (stage 1: the stock pieces, moved)
+
+LAYOUT = "ui/fb_layout.json"
+BASE = (1024, 768)                                   # the screen the stock HUD files are drawn for
+SCREENS = ((2560, 1440), (1920, 1080), (1600, 900))  # authored for the first, must also hold on the others
+HUD = "ui/ui_ground_hud.inc"
+F_TOOLBAR, F_CHAT, F_RADAR = HUD[:-4] + "_toolbar.inc", HUD[:-4] + "_chat_window.inc", HUD[:-4] + "_radar.inc"
+F_GROUP, F_QUEUE, F_PDA, F_EXP = HUD[:-4] + "_group.inc", HUD[:-4] + "_combat_queue.inc", "ui/ui_pda.inc", "ui/ui_pda_exp_mon.inc"
+
+# The numbers. Pixels on the real screen: the client scales nothing, only anchors (to an edge or to the centre).
+LAYOUT_PLAN = {
+    "cell": 48,          # toolbar button (stock 30): the colour icons are drawn at 48
+    "edge": 8,           # the centre block's distance from the bottom edge, and the queue's from the block
+    "corner": 4,         # corner pieces' distance from the screen edges
+    "gap": 4,            # between pieces of the centre block
+    "radar_inner": 256,  # the radar disc (stock 128); 128 leaves the radar its stock size
+    "chat": "collapsed", # collapsed (typing line only) | fade (invisible until active) | stock (as the game ships it)
+}
+CHAT_CHOICES = ("collapsed", "fade", "stock")
+LAYOUT_ATTRS = {"Location", "Size", "PackLocation", "PackSize", "ScrollExtent", "MinimumScrollExtent", "MinimumSize",
+                "MaximumSize", "SizeIncrement", "CellSize", "Visible", "OnDisableEffector", "TextOpacityRelativeMin"}
+
+
+class El(object):
+    __slots__ = ("tag", "attrs", "kids", "path", "index", "key")
+
+
+def tree(text):
+    """The elements of a ui file as a tree, each with the key the layout list names it by: its dotted Name path, plus
+    #n (file order, from 0) where several elements share one."""
+    roots, stack, seen, every = [], [], collections.Counter(), []
+    for m in TAG.finditer(text):
+        closing, tag, attrs, selfc = m.groups()
+        if closing:
+            stack.pop()
+            continue
+        e = El()
+        e.tag, e.attrs, e.kids = tag, dict(ATTR.findall(attrs)), []
+        e.path = ".".join([x.attrs.get("Name", "?") for x in stack] + [e.attrs.get("Name", "?")])
+        e.index = seen[e.path]
+        seen[e.path] += 1
+        (stack[-1].kids if stack else roots).append(e)
+        every.append(e)
+        if not selfc:
+            stack.append(e)
+    for e in every:
+        e.key = e.path if seen[e.path] == 1 else "%s#%d" % (e.path, e.index)
+    return roots, {e.key: e for e in every}
+
+
+def _ints(v, default=(0, 0)):
+    return tuple(int(x) for x in v.split(",")) if v else default
+
+
+def _pack(e):
+    """((x anchor, y anchor), (x size rule, y size rule)) with the client's defaults: near and fixed."""
+    loc = (e.attrs.get("PackLocation", "nfn").lower().split(",") + ["nfn"])[:2]
+    size = (e.attrs.get("PackSize", "f").lower().split(",") + ["f"])[:2]
+    return loc, size
+
+
+def _fit(pos, size, old, new, anchor, rule, where):
+    """One axis of what the client does to a child when its parent goes from old to new. Anchors: near / centre / far
+    with a fixed distance (nfn, cfc, fff) or a proportional one (npn, cpc, fpf). Sizes: f fixed, a the parent's change
+    added, p proportional, 1 the parent's whole size."""
+    if rule == "f":
+        size2 = size
+    elif rule == "a":
+        size2 = size + new - old
+    elif rule == "p":
+        size2 = size * new / float(old)
+    elif rule == "1" and size == old:
+        size2 = new
+    else:
+        raise ValueError("%s: size rule %r not understood" % (where, rule))
+    if len(anchor) != 3 or anchor[0] != anchor[2] or anchor[0] not in "ncf" or anchor[1] not in "fp":
+        raise ValueError("%s: anchor %r not understood" % (where, anchor))
+    k = new / float(old) if anchor[1] == "p" else 1
+    if anchor[0] == "n":
+        pos2 = pos * k
+    elif anchor[0] == "f":
+        pos2 = new - (old - pos - size) * k - size2
+    else:
+        pos2 = new / 2.0 + (pos + size / 2.0 - old / 2.0) * k - size2 / 2.0
+    return pos2, size2
+
+
+def _resize(e, new, out):
+    """Give e the size new and move its descendants the way the client would on that resize, as attribute changes in
+    out. The file's numbers are literal: the client only re-packs children when a parent is resized later, so a window
+    given a new default size needs its inside rewritten to match."""
+    old = _ints(e.attrs.get("Size"))
+    if new == old:
+        return
+    ch = out.setdefault(e.key, {})
+    ch["Size"] = "%d,%d" % new
+    if e.attrs.get("ScrollExtent") == e.attrs.get("Size"):
+        ch["ScrollExtent"] = ch["Size"]
+    if e.tag in ("VolumePage", "Composite"):
+        return          # these lay their own children out
+    for k in e.kids:
+        if "Size" not in k.attrs:
+            continue    # data, styles, effectors
+        loc, size = _ints(k.attrs.get("Location")), _ints(k.attrs["Size"])
+        anchors, rules = _pack(k)
+        fitted = [_fit(loc[i], size[i], old[i], new[i], anchors[i], rules[i], k.key) if new[i] != old[i]
+                  else (loc[i], size[i]) for i in (0, 1)]
+        loc2 = tuple(int(round(f[0])) for f in fitted)
+        size2 = tuple(int(round(f[1])) for f in fitted)
+        if loc2 != loc:
+            out.setdefault(k.key, {})["Location"] = "%d,%d" % loc2
+        _resize(k, size2, out)
+
+
+def _place(size, x, y):
+    """Location + PackLocation (in the stock 1024x768 frame) of a window of that size: each axis ("n", gap) from the
+    near edge, ("f", gap) from the far edge, or ("c", offset) of its centre from the screen centre."""
+    loc, pack = [], []
+    for i, (how, d) in enumerate((x, y)):
+        v = {"n": d, "f": BASE[i] - d - size[i], "c": BASE[i] / 2.0 + d - size[i] / 2.0}[how]
+        if v != int(v):
+            raise ValueError("placement lands on half a pixel: %r %r" % (size, (x, y)))
+        loc.append(int(v))
+        pack.append({"n": "nfn", "f": "fff", "c": "cfc"}[how])
+    return {"Location": "%d,%d" % tuple(loc), "PackLocation": ",".join(pack)}
+
+
+def layout_spec(read):
+    """The layout list, from LAYOUT_PLAN and the stock files (read(path) -> bytes)."""
+    P = LAYOUT_PLAN
+    cell, edge, corner, gap = P["cell"], P["edge"], P["corner"], P["gap"]
+    pitch = cell + 2
+    sets, blobs, trees = {}, {}, {}
+
+    def els(path):
+        if path not in trees:
+            blobs[path] = read(path)
+            trees[path] = tree(blobs[path].decode("latin-1"))[1]
+            sets[path] = {}
+        return trees[path]
+
+    def put(path, key, attrs):
+        if key not in els(path):
+            raise ValueError("%s has no element %s" % (path, key))
+        sets[path].setdefault(key, {}).update(attrs)
+
+    def size_of(path, key):
+        return _ints(els(path)[key].attrs["Size"])
+
+    # --- the toolbar: bottom centre, both rows shown, 12 + 12 buttons of `cell` pixels
+    t = els(F_TOOLBAR)
+    stock = size_of(F_TOOLBAR, "Toolbar")                                # 476 x 52: 14 cells of 32 + 28, one row
+    tb = (stock[0] + 14 * (cell - 30), 4 + 2 * pitch + 2 + 14)           # 728 x 120 at 48
+    _resize(t["Toolbar"], tb, sets[F_TOOLBAR])
+    put(F_TOOLBAR, "Toolbar", dict(_place(tb, ("c", 0), ("f", edge)), MaximumSize="%d,%d" % tb,
+                                   MinimumSize="%d,%d" % (tb[0] - 2 * pitch, tb[1] - pitch),
+                                   SizeIncrement="%d,%d" % (2 * pitch, pitch)))
+    vol = (14 * pitch + 2, 2 * pitch + 2)
+    if size_of(F_TOOLBAR, "Toolbar.volume") != (450, 34) or _ints(sets[F_TOOLBAR]["Toolbar.volume"]["Size"]) != vol:
+        raise ValueError("the toolbar's button grid is not the one this was written for")
+    put(F_TOOLBAR, "Toolbar.volume", {"CellSize": "%d,%d" % (cell, cell), "ScrollExtent": "%d,%d" % vol,
+                                      "MinimumScrollExtent": "%d,%d" % vol})
+    put(F_TOOLBAR, "Toolbar.volumeKeyBindings", {"CellSize": "%d,14" % cell, "MinimumScrollExtent": "%d,14" % (vol[0],)})
+    whole = "%d,%d" % (cell, cell)
+    for key, e in sorted(t.items()):
+        if not key.startswith(("Toolbar.volume.", "Toolbar.volumeKeyBindings.")):
+            continue
+        x, y = _ints(e.attrs.get("Location"))
+        col, row = (x - 2) // 32, (y - 2) // 32
+        if e.path.startswith("Toolbar.volume."):                         # the 24 slots and 4 separators
+            put(F_TOOLBAR, key, {"Location": "%d,%d" % (2 + col * pitch, 2 + row * pitch), "Size": whole,
+                                 "ScrollExtent": whole, "MinimumSize": whole, "MaximumSize": whole})
+        else:                                                            # the key names under the buttons
+            label = "%d,14" % cell
+            put(F_TOOLBAR, key, {"Location": "%d,0" % (2 + col * pitch), "Size": label, "ScrollExtent": label,
+                                 "MinimumSize": label, "MaximumSize": label})
+    inner = "%d,%d" % (cell - 2, cell - 1)                               # stock 28,29 in a 30 cell
+    put(F_TOOLBAR, "Toolbar.sampleItemPage", {"Size": inner, "ScrollExtent": inner, "MinimumSize": inner, "MaximumSize": inner})
+    put(F_TOOLBAR, "Toolbar.sampleItemButton", {"Size": inner, "ScrollExtent": inner})
+    sep = "%d,%d" % ((cell * 24 // 30,) * 2)                             # stock 24 in a 30 cell
+    put(F_TOOLBAR, "Toolbar.sampleSeparatorWidget", {"Size": sep, "ScrollExtent": sep, "MinimumSize": sep, "MaximumSize": sep})
+
+    # --- the player's bars and the target's, side by side above it (their own size; room left for both to open to
+    # their full height, which the client grows downward)
+    above = edge + tb[1] + gap
+    for key, side in (("GroundHUD.MFDStatus", -1), ("GroundHUD.Target", 1)):
+        w, h = size_of(HUD, key)
+        tall = _ints(els(HUD)[key].attrs["MaximumSize"])[1]
+        put(HUD, key, dict(_place((w, h), ("c", side * (gap + w) / 2.0), ("f", above + tall - h)), PackSize="f,f"))
+    top_of_block = above + 62
+
+    # --- the combat queue leaves the top right corner (the radar's now): left of the block, on the bottom edge
+    q = size_of(F_QUEUE, "CombatQueue")
+    put(F_QUEUE, "CombatQueue", dict(_place(q, ("c", -(tb[0] + q[0]) / 2.0 - edge), ("f", edge)), PackSize="f,f"))
+
+    # --- radar top right, the active waypoints under it
+    r = els(F_RADAR)
+    disc = P["radar_inner"]
+    rsize = size_of(F_RADAR, "radar")
+    rsize = (rsize[0] + disc - 128, rsize[1] + disc - 128)
+    _resize(r["radar"], rsize, sets[F_RADAR])
+    if disc != 128:
+        _resize(r["radar.inner.square"], (disc, disc), sets[F_RADAR])     # no rule of its own: the client's code sizes it
+    put(F_RADAR, "radar", _place(rsize, ("f", corner), ("n", corner)))
+    put(F_PDA, "PDA.waypointMon", _place(size_of(F_PDA, "PDA.waypointMon"), ("f", corner), ("n", corner + rsize[1] + 6)))
+
+    # --- group (and pets) top left, experience monitor bottom left
+    put(F_GROUP, "group", dict(_place(size_of(F_GROUP, "group"), ("n", corner), ("n", corner)), PackSize="f,f"))
+    put(F_EXP, "expMon", _place(size_of(F_EXP, "expMon"), ("n", corner), ("f", edge)))
+
+    # --- chat: its own size, on the left edge above the block's top line; what shows of it is the variant
+    put(F_CHAT, "ChatWindow", dict(_place(size_of(F_CHAT, "ChatWindow"), ("n", corner), ("f", top_of_block + gap)), PackSize="f,f"))
+    variants = {
+        "collapsed": {F_CHAT: {"ChatWindow.collapsing": {"Visible": "false"},
+                               "ChatWindow.persistent.buttons.collapse": {"Visible": "false"},
+                               "ChatWindow.persistent.buttons.expand": {"Visible": "true"}}},
+        "fade": {F_CHAT: {"ChatWindow": {"OnDisableEffector": "/effectors.fadeout", "TextOpacityRelativeMin": "0.00"}}},
+        "stock": {},
+    }
+    for v in variants.values():
+        for path, keys in v.items():
+            for key in keys:
+                if key not in els(path):
+                    raise ValueError("%s has no element %s" % (path, key))
+    return {
+        "_comment": "written by tools/uipatch layout-gen from LAYOUT_PLAN: the Center stage HUD, stage 1 (stock pieces "
+                    "moved). Defaults only: a character's saved window positions win until /ui hudReset. To try another "
+                    "chat, change \"chat\" here (collapsed | fade | stock) and rebuild.",
+        "screen": "%dx%d" % SCREENS[0],
+        "plan": {k: P[k] for k in sorted(P) if k != "chat"},
+        "chat": P["chat"],
+        "files": {p: {"base_sha256": hashlib.sha256(blobs[p]).hexdigest(), "set": sets[p]} for p in sorted(sets)},
+        "chat_variants": variants,
+    }
+
+
+def layout_load(src):
+    path = os.path.join(src, LAYOUT)
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def layout_changes(spec, path, chat=None):
+    """{element key: {attribute: value}} for one file: its placements plus the chosen chat variant's entries."""
+    chat = chat or spec["chat"]
+    if chat not in spec["chat_variants"]:
+        raise SystemExit("%s: chat is %r, not one of %s; finalboss.tre NOT BUILT" % (LAYOUT, chat, sorted(spec["chat_variants"])))
+    out = {k: dict(v) for k, v in spec["files"][path]["set"].items()}
+    for key, attrs in spec["chat_variants"][chat].get(path, {}).items():
+        out.setdefault(key, {}).update(attrs)
+    return out
+
+
+def layout_patch(text, changes, where):
+    nodes, edits = parse(text), []
+    for key, attrs in changes.items():
+        path, _, n = key.partition("#")
+        found = nodes.get(path, [])
+        if (not n and len(found) != 1) or (n and int(n) >= len(found)):
+            raise SystemExit("%s: %s names %d elements; finalboss.tre NOT BUILT" % (where, key, len(found)))
+        node = found[int(n or 0)]
+        edits.append((node.start, node.end, set_attrs(text[node.start:node.end], attrs)))
+    for start, end, rep in sorted(edits, reverse=True):
+        text = text[:start] + rep + text[end:]
+    return text
+
+
+def layout_apply(src, files, chat=None, read=None):
+    """Add the patched HUD files to {path: bytes}. No list, nothing happens. A HUD file under tre-src is patched, not
+    shadowed; the stock one must be the file the list was written for."""
+    spec = layout_load(src)
+    if spec is None:
+        return files
+    read = read or stock_vfs().read
+    for path in sorted(spec["files"]):
+        if path == TARGET or not re.match(r"ui/ui_(ground_hud|pda)[a-z_]*\.inc$", path) or "space" in path:
+            raise SystemExit("%s may not change %s; finalboss.tre NOT BUILT" % (LAYOUT, path))
+        if path in files:
+            base = files[path]
+        else:
+            base = read(path)
+            if hashlib.sha256(base).hexdigest() != spec["files"][path]["base_sha256"]:
+                raise SystemExit("the game's %s is not the one %s was written for; finalboss.tre NOT BUILT" % (path, LAYOUT))
+        files[path] = layout_patch(base.decode("latin-1"), layout_changes(spec, path, chat), path).encode("latin-1")
+    return files
+
+
+def layout_gen(src):
+    spec = layout_spec(stock_vfs().read)
+    out = os.path.join(src, LAYOUT)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(spec, fh, indent=1, sort_keys=True)
+        fh.write("\n")
+    print("wrote %s: %d files, %d elements placed, chat %s" % (out, len(spec["files"]),
+                                                              sum(len(f["set"]) for f in spec["files"].values()), spec["chat"]))
+    return 0
+
+
+# ------------------------------------------------------------------ check-layout
+
+# Where the client put the STOCK windows on a 2560x1440 screen, read from characters whose windows were never moved
+# (their saved positions): what the anchor arithmetic below must reproduce before it is trusted with ours.
+SEEN_AT_2560 = {
+    (F_TOOLBAR, "Toolbar"): (1042, 1, 476, 52),
+    (F_CHAT, "ChatWindow"): (552, 1169, 1307, 271),
+    (HUD[:-4] + "_buttonbar.inc", "ButtonBar"): (2263, 1406, 294, 30),
+    (HUD, "GroundHUD.Target"): (1923, 0, 637, 38),
+    (F_RADAR, "radar"): (1, 1301, 166, 137),
+    (F_QUEUE, "CombatQueue"): (2177, 39, 382, 284),
+    (F_PDA, "PDA.waypointMon"): (2310, 657, 250, 26),
+    (HUD[:-4] + "_attribmod.inc", "AttribMod"): (957, 373, 163, 258),
+}
+# every piece that is on the ground screen, with the height it can open to and the way it grows: (file, element, name,
+# full height or None, "down" | "up")
+PIECES = [
+    (F_TOOLBAR, "Toolbar", "toolbar", None, "down"),
+    (HUD, "GroundHUD.MFDStatus", "player bars", 62, "down"),
+    (HUD, "GroundHUD.Target", "target bars", 62, "down"),
+    (F_QUEUE, "CombatQueue", "combat queue", None, "down"),
+    (F_RADAR, "radar", "radar", None, "down"),
+    (F_PDA, "PDA.waypointMon", "waypoints", 150, "down"),
+    (F_GROUP, "group", "group", None, "down"),
+    (F_EXP, "expMon", "experience monitor", 150, "up"),
+    (F_CHAT, "ChatWindow", "chat", None, "down"),
+    (HUD[:-4] + "_buttonbar.inc", "ButtonBar", "menu buttons", None, "down"),
+    (HUD, "GroundHUD.SystemMessage", "system messages", None, "down"),
+    (HUD[:-4] + "_attribmod.inc", "AttribMod", "modifiers", None, "down"),
+    (HUD[:-4] + "_incap.inc", "incap", "incapacitation timer", None, "down"),
+]
+
+
+def on_screen(e, screen):
+    """(x, y, w, h) of a top-level HUD window on a screen: the client's resize from the stock frame."""
+    loc, size = _ints(e.attrs.get("Location")), _ints(e.attrs["Size"])
+    anchors, rules = _pack(e)
+    step = _ints(e.attrs.get("SizeIncrement"), (1, 1))
+    pos, dim = [], []
+    for i in (0, 1):
+        # the size first, cut to whole pixels and to the window's size steps, then the place from that size
+        w = int(_fit(loc[i], size[i], BASE[i], screen[i], anchors[i], rules[i], e.key)[1])
+        if step[i] > 1:
+            w = size[i] + (w - size[i]) // step[i] * step[i]
+        x = _fit(loc[i], size[i], BASE[i], screen[i], anchors[i], "f", e.key)[0] - (w - size[i]) * {"n": 0, "c": 0.5, "f": 1}[anchors[i][0]]
+        pos.append(int(x))
+        dim.append(w)
+    return tuple(pos) + tuple(dim)
+
+
+def layout_check(src):
+    fails = []
+
+    def ok(name, cond, detail=""):
+        print("%s ui-layout.%s%s" % ("PASS" if cond else "FAIL", name, " — " + detail if detail else ""))
+        if not cond:
+            fails.append(name)
+
+    spec = layout_load(src)
+    ok("list_exists", spec is not None)
+    if spec is None:
+        return 1
+    vfs = stock_vfs()
+    cache = {}
+
+    def read(path):
+        if path not in cache:
+            cache[path] = vfs.read(path)
+        return cache[path]
+
+    fresh = json.loads(json.dumps(layout_spec(read)))
+    ok("list_is_what_the_generator_writes", {k: v for k, v in fresh.items() if k != "chat"} == {k: v for k, v in spec.items() if k != "chat"},
+       "tools/uipatch layout-gen")
+    ok("chat_choice_is_known", spec["chat"] in CHAT_CHOICES and sorted(spec["chat_variants"]) == sorted(CHAT_CHOICES), spec["chat"])
+
+    # the colour icons' file is not ours to touch, and comes out the same with and without the layout
+    with_layout = apply_all(src, {})
+    icons_only = apply(src, {})
+    ok("icon_file_is_byte_identical", with_layout[TARGET] == icons_only[TARGET] and TARGET not in spec["files"])
+    ok("only_ground_hud_files", all(re.match(r"ui/ui_(ground_hud|pda)[a-z_]*\.inc$", p) and "space" not in p for p in spec["files"]),
+       ", ".join(sorted(p[6:] for p in spec["files"])))
+    added = sorted(set(with_layout) - set(icons_only))
+    ok("archive_gains_exactly_those_files", added == sorted(spec["files"]), "%d files" % len(added))
+
+    # each variant: the same elements as stock, only the listed attributes differ, the rest of the text identical
+    for chat in CHAT_CHOICES:
+        built = layout_apply(src, {}, chat, read)
+        shape, stray, text_same, unlisted, n = [], [], True, [], 0
+        for path in sorted(spec["files"]):
+            old, new = read(path).decode("latin-1"), built[path].decode("latin-1")
+            try:
+                (_, a), (_, b) = tree(old), tree(new)
+                pa, pb = parse(old), parse(new)
+            except (ValueError, IndexError) as e:
+                shape.append("%s: %s" % (path, e))
+                continue
+            if [(k, e.tag) for k, e in a.items()] != [(k, e.tag) for k, e in b.items()]:
+                shape.append(path)
+                continue
+            want = layout_changes(spec, path, chat)
+            for key in a:
+                diff = {k: b[key].attrs.get(k) for k in set(a[key].attrs) | set(b[key].attrs) if a[key].attrs.get(k) != b[key].attrs.get(k)}
+                listed = {k: v for k, v in want.get(key, {}).items() if a[key].attrs.get(k) != v}
+                n += len(diff)
+                if diff != listed:
+                    stray.append("%s %s" % (path[6:], key))
+                unlisted += [k for k in diff if k not in LAYOUT_ATTRS]
+            # cut every changed tag out of both: what is left must be the same bytes
+            def cut(text, nodes):
+                spans = []
+                for key in want:
+                    p, _, i = key.partition("#")
+                    node = nodes[p][int(i or 0)]
+                    spans.append((node.start, node.end))
+                for s, e2 in sorted(spans, reverse=True):
+                    text = text[:s] + "<>" + text[e2:]
+                return text
+            text_same = text_same and cut(old, pa) == cut(new, pb)
+        ok("%s.same_elements_as_stock" % chat, not shape, str(shape[:3]))
+        ok("%s.only_listed_attributes_differ" % chat, not stray and n > 0, "%d attribute values changed %s" % (n, stray[:3]))
+        ok("%s.only_placement_attributes" % chat, not unlisted, str(sorted(set(unlisted))))
+        ok("%s.rest_of_the_files_untouched" % chat, text_same)
+
+    built = layout_apply(src, {}, None, read)
+    after = {p: tree(built[p].decode("latin-1"))[1] for p in spec["files"]}
+
+    def el(path, key, stock=False):
+        if stock or path not in after:
+            return tree(read(path).decode("latin-1"))[1][key]
+        return after[path][key]
+
+    # the arithmetic reproduces what the client really did with the stock files
+    off = ["%s %s != %s" % (k, on_screen(el(p, k, True), SCREENS[0]), want) for (p, k), want in sorted(SEEN_AT_2560.items())
+           if on_screen(el(p, k, True), SCREENS[0]) != want]
+    ok("anchor_arithmetic_matches_the_client", not off, "; ".join(off) or "%d stock windows as saved by the game at 2560x1440" % len(SEEN_AT_2560))
+
+    # the screens: on screen, nothing overlapping, the block centred
+    for screen in SCREENS:
+        tag = "%dx%d" % screen
+        rects = {}
+        for path, key, name, full, grows in PIECES:
+            x, y, w, h = on_screen(el(path, key), screen)
+            if full and full > h:
+                y, h = (y - (full - h), full) if grows == "up" else (y, full)
+            rects[name] = (x, y, w, h)
+        outside = [n for n, (x, y, w, h) in rects.items() if x < 0 or y < 0 or x + w > screen[0] or y + h > screen[1]]
+        ok("%s.everything_on_screen" % tag, not outside, str(outside))
+        names = sorted(rects)
+        hits = [(a, b) for i, a in enumerate(names) for b in names[i + 1:]
+                if rects[a][0] < rects[b][0] + rects[b][2] and rects[b][0] < rects[a][0] + rects[a][2]
+                and rects[a][1] < rects[b][1] + rects[b][3] and rects[b][1] < rects[a][1] + rects[a][3]]
+        ok("%s.nothing_overlaps" % tag, not hits, str(hits) if hits else "%d pieces" % len(rects))
+        tb, me, him = rects["toolbar"], rects["player bars"], rects["target bars"]
+        mid = screen[0] / 2.0
+        ok("%s.block_is_centred" % tag, tb[0] + tb[2] / 2.0 == mid and me[0] + me[2] <= mid <= him[0]
+           and mid - (me[0] + me[2]) == him[0] - mid, "toolbar x %d..%d, bars %d..%d | %d..%d" % (tb[0], tb[0] + tb[2], me[0], me[0] + me[2], him[0], him[0] + him[2]))
+        ok("%s.bars_sit_on_the_toolbar" % tag, me[1] + me[3] <= tb[1] and him[1] + him[3] <= tb[1] and tb[1] - (me[1] + me[3]) <= 8
+           and tb[1] + tb[3] <= screen[1], "bars end y %d, toolbar y %d..%d" % (me[1] + me[3], tb[1], tb[1] + tb[3]))
+        r, wp, grp, exp, menu, msg = (rects[n] for n in ("radar", "waypoints", "group", "experience monitor", "menu buttons", "system messages"))
+        ok("%s.corners" % tag, r[0] + r[2] > screen[0] - 16 and r[1] < 16 and wp[1] >= r[1] + r[3] and wp[0] + wp[2] > screen[0] - 16
+           and grp[0] < 16 and grp[1] < 16 and exp[0] < 16 and exp[1] + exp[3] > screen[1] - 16
+           and menu[0] + menu[2] > screen[0] - 16 and menu[1] + menu[3] > screen[1] - 16
+           and abs(msg[0] + msg[2] / 2.0 - mid) <= 1 and msg[1] < screen[1] / 4,
+           "radar %s, waypoints %s, group %s, experience %s, menu %s, messages %s" % (r, wp, grp, exp, menu, msg))
+
+    # the toolbar keeps its 24 buttons and its keys; the chat keeps its typing line
+    tool = after[F_TOOLBAR]
+    slots = [k for k in tool if re.match(r"Toolbar\.volume\.\d+$", k)]
+    cell = spec["plan"]["cell"]
+    ok("toolbar_has_24_buttons_of_one_size", len(slots) == 24 and tool["Toolbar.volume"].attrs["CellCount"] == "14,2"
+       and {tool[k].attrs["Size"] for k in slots} == {"%d,%d" % (cell, cell)} and tool["Toolbar.volume"].attrs["CellSize"] == "%d,%d" % (cell, cell),
+       "%d slots of %s" % (len(slots), cell))
+    grid = _ints(tool["Toolbar.volume"].attrs["Size"])
+    spots = sorted(_ints(e.attrs["Location"]) for k, e in tool.items() if k.startswith("Toolbar.volume."))
+    apart = all(abs(a[0] - b[0]) >= cell or abs(a[1] - b[1]) >= cell for i, a in enumerate(spots) for b in spots[i + 1:])
+    ok("toolbar_buttons_fill_the_grid", len(spots) == 28 and apart and len({y for _, y in spots}) == 2
+       and all(0 <= x and x + cell <= grid[0] and 0 <= y and y + cell <= grid[1] for x, y in spots), "28 cells in a %dx%d grid" % grid)
+    for chat in CHAT_CHOICES:
+        c = tree(layout_apply(src, {}, chat, read)[F_CHAT].decode("latin-1"))[1]
+        line = ["ChatWindow", "ChatWindow.persistent", "ChatWindow.persistent.body", "ChatWindow.persistent.body.Input"]
+        ok("%s.typing_line_is_there" % chat, all(c[k].attrs.get("Visible", "true") != "false" for k in line)
+           and c["ChatWindow.CodeData"].attrs.get("input") == "persistent.body.input")
+    c = tree(layout_apply(src, {}, "collapsed", read)[F_CHAT].decode("latin-1"))[1]
+    ok("collapsed.only_the_typing_line_shows", c["ChatWindow.collapsing"].attrs.get("Visible") == "false"
+       and c["ChatWindow.persistent.buttons.expand"].attrs.get("Visible") == "true"
+       and c["ChatWindow.persistent.buttons.collapse"].attrs.get("Visible") == "false")
+    return 1 if fails else 0
+
+
 def main(argv):
     if len(argv) == 2 and argv[0] == "gen":
         return gen(argv[1])
     if argv == ["check"]:
         return check(os.path.join(REPO, "tre-src"))
+    if argv == ["layout-gen"]:
+        return layout_gen(os.path.join(REPO, "tre-src"))
+    if argv == ["check-layout"]:
+        return layout_check(os.path.join(REPO, "tre-src"))
     print(__doc__, file=sys.stderr)
     return 2
 

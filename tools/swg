@@ -1289,15 +1289,24 @@ live_archive_src() {
 	[ -f "$src" ] || src=/tre/finalboss.tre
 	printf '%s\n' "$src"
 }
-# The colour icons are test only until Chuck says yes: an archive that carries ui/ui_styles.inc goes to production only
-# with --icons-approved (SWG_ICONS_APPROVED=1). Remove this check once he has.
-live_ui_allowed() {
+# UI changes are test only until Chuck says yes, each kind on its own: an archive that carries ANY ui/ file goes to
+# production only when every kind in it is approved. The colour icons (ui/ui_styles.inc) need --icons-approved
+# (SWG_ICONS_APPROVED=1), every other ui/ file is the HUD layout and needs --layout-approved (SWG_LAYOUT_APPROVED=1).
+# Remove a half of this check once he has said yes to that half.
+live_ui_unapproved() {   # prints what the archive carries without approval; nothing printed = allowed
 	local src list; src=$(live_archive_src)
-	[ "${SWG_ICONS_APPROVED:-}" = 1 ] || [ ! -f "$src" ] && return 0
-	list=$("$TRE" list "$src" 2>/dev/null) || return 1
-	! grep -q '^ui/ui_styles\.inc ' <<<"$list"
+	[ -f "$src" ] || return 0
+	[ "${SWG_ICONS_APPROVED:-}" = 1 ] && [ "${SWG_LAYOUT_APPROVED:-}" = 1 ] && return 0
+	list=$("$TRE" list "$src" 2>/dev/null) || { printf 'an archive that cannot be read'; return 0; }
+	local what=""
+	[ "${SWG_ICONS_APPROVED:-}" = 1 ] || ! grep -q '^ui/ui_styles\.inc ' <<<"$list" || what="the colour icons (ui/ui_styles.inc; --icons-approved or SWG_ICONS_APPROVED=1)"
+	if [ "${SWG_LAYOUT_APPROVED:-}" != 1 ] && grep '^ui/' <<<"$list" | grep -qv '^ui/ui_styles\.inc '; then
+		what="${what:+$what and }the HUD layout ($(grep '^ui/' <<<"$list" | grep -v '^ui/ui_styles\.inc ' | awk '{print $1}' | head -3 | tr '\n' ' ')...; --layout-approved or SWG_LAYOUT_APPROVED=1)"
+	fi
+	printf '%s' "$what"
 }
-live_ui_refusal() { printf '%s' "$(live_archive_src) carries ui/ui_styles.inc (or cannot be read): the UI change is not approved for production. Nothing deployed. With Chuck's yes: --icons-approved (deploy) or SWG_ICONS_APPROVED=1"; }
+live_ui_allowed() { [ -z "$(live_ui_unapproved)" ]; }
+live_ui_refusal() { printf '%s' "$(live_archive_src) carries $(live_ui_unapproved): that UI change is not approved for production. Nothing deployed. Each needs Chuck's yes"; }
 # a game folder pointed at production follows the deployed archive (tre install leaves it alone meanwhile)
 live_client_follow() {
 	[ -f "$1" ] && [ "$("$TRE" client-target)" = live ] || return 0
@@ -1406,7 +1415,7 @@ cmd_live() {
 		deploy)
 			shift
 			local restart=1 target="" yes=0 hooks=1
-			while [ $# -gt 0 ]; do case "$1" in --no-restart) restart=0 ;; --yes) yes=1 ;; --skip-hooks) hooks=0 ;; --icons-approved) export SWG_ICONS_APPROVED=1 ;; -*) die "usage: swg live deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks]   |   swg live deploy unstable --yes" ;; *) target=$1 ;; esac; shift; done
+			while [ $# -gt 0 ]; do case "$1" in --no-restart) restart=0 ;; --yes) yes=1 ;; --skip-hooks) hooks=0 ;; --icons-approved) export SWG_ICONS_APPROVED=1 ;; --layout-approved) export SWG_LAYOUT_APPROVED=1 ;; -*) die "usage: swg live deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] [--layout-approved]   |   swg live deploy unstable --yes" ;; *) target=$1 ;; esac; shift; done
 			[ -d "$LIVE_ROOT/bin" ] || die "no live instance at $LIVE_ROOT (swg live init)"
 			live_require_starting_money
 			live_require_starter_stock
@@ -1506,7 +1515,7 @@ PY
 			say "stable newest tag $(live_newest_tag || echo none) ($(git -C "$BENCH" rev-parse --short "$(live_newest_tag 2>/dev/null || echo HEAD)^{commit}" 2>/dev/null))   unstable @ $(git -C "$BENCH" rev-parse --short unstable 2>/dev/null)"
 			[ -f "$LABDIR/client-dir" ] && say "client $(grep -h '^loginServerPort0=' "$(cat "$LABDIR/client-dir")/swgemu_login.cfg" 2>/dev/null | head -n1 || echo '?')  ($(cat "$LABDIR/client-dir"))"
 			;;
-		*) die "usage: swg live init [--force] | tag [name] | deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] | sync | config | client [--bench] | status" ;;
+		*) die "usage: swg live init [--force] | tag [name] | deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] [--layout-approved] | sync | config | client [--bench] | status" ;;
 	esac
 }
 

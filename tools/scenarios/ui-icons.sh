@@ -53,7 +53,7 @@ check "failed_cfg_patch_is_reported_as_switched" "$( (( rc != 0 )) && grep -q 'a
 # nothing real is read or written
 F="$T/repo"; mkdir -p "$F/tools" "$F/MMOCoreORB/bin/scripts" "$F/MMOCoreORB/bin/conf" "$F/MMOCoreORB/bin/tre" "$T/live/bin" "$T/home"
 cp "$REPO/tools/swg" "$REPO/tools/tre" "$F/tools/"; printf 'x' > "$F/MMOCoreORB/bin/core3"
-fake() { sandbox env -u SWG_ICONS_APPROVED HOME="$T/home" "$@"; }
+fake() { sandbox env -u SWG_ICONS_APPROVED -u SWG_LAYOUT_APPROVED HOME="$T/home" "$@"; }
 printf 'deployed-archive-not-a-tre' > "$F/MMOCoreORB/bin/tre/finalboss.tre"
 pack() { python3 - "$F/tools/tre" "$F/MMOCoreORB/bin/tre/finalboss.tre" "$1" <<'PY'
 import importlib.machinery, importlib.util, sys
