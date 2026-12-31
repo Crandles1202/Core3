@@ -79,7 +79,11 @@ sys.dont_write_bytecode = True
 ld = importlib.machinery.SourceFileLoader("uipatch", sys.argv[1]); up = importlib.util.module_from_spec(importlib.util.spec_from_loader("uipatch", ld)); ld.exec_module(up)
 spec, vfs = up.layout_load(os.path.join(up.REPO, "tre-src")), up.stock_vfs()
 built = {p: open(os.path.join(sys.argv[2], p), "rb").read().decode("latin-1") for p in sorted(spec["files"])}
-probs, used = up.shown_problems({p: vfs.read(p).decode("latin-1") for p in built}, built, spec["chat"])
+# the layout's own list of what may be hidden or restyled, plus (when the custom shapes are switched on and so are in
+# this archive) what the shapes may restyle or add
+extra, may_add = up.shapes_allowances(os.path.join(up.REPO, "tre-src"))
+probs, used = up.shown_problems({p: vfs.read(p).decode("latin-1") for p in built}, built, spec["chat"],
+                                {**up.MAY_CHANGE, **up.MAY_CHANGE_CHAT[spec["chat"]], **extra}, may_add)
 bad = sorted(n for n, v in probs.items() if v)
 print("files=%d checks=%d bad=%s allowed=%d" % (len(built), len(probs), ",".join(bad) or "none", len(used)))
 for n in bad:
@@ -181,14 +185,22 @@ try uppercase_icon_file_with_icons_yes 1 SWG_ICONS_APPROVED=1 -- UI/UI_STYLES.IN
 # backslashes: tools/tre cannot pack such a path (tre_write refuses it, and the broken archive that leaves is turned
 # away as unreadable whatever the lock does with slashes), so these go through a stand-in `tre list` that prints the
 # paths as an archive made elsewhere would list them. With the folding taken out of the lock, each "refused" here deploys.
+# (the stand-in is the real tool with another `list`: tools/uipatch loads tools/tre as a module to read the archive itself)
 cat > "$T/tre.stub" <<EOF
-#!/usr/bin/env bash
-if [ "\$1" = list ]; then
-	n=\$(wc -l < "$T/stub-list"); echo "\$n of \$n records"
-	while IFS= read -r p; do printf '%-60s %8d zlib crc=00000000\n' "\$p" 64; done < "$T/stub-list"
-	exit 0
-fi
-exec "$T/tre.real" "\$@"
+#!/usr/bin/env python3
+import importlib.machinery, importlib.util, sys
+sys.dont_write_bytecode = True
+_ld = importlib.machinery.SourceFileLoader("tre_real", "$T/tre.real")
+_m = importlib.util.module_from_spec(importlib.util.spec_from_loader("tre_real", _ld)); _ld.exec_module(_m)
+globals().update({k: v for k, v in vars(_m).items() if not k.startswith("__")})
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["list"]:
+        paths = [l.rstrip("\n") for l in open("$T/stub-list")]
+        print("%d of %d records" % (len(paths), len(paths)))
+        for p in paths:
+            print("%-60s %8d zlib crc=00000000" % (p, 64))
+        sys.exit(0)
+    sys.exit(_m.main(sys.argv[1:]))
 EOF
 chmod +x "$T/tre.stub"
 # trylist <name> <expect went 0|1> <env...> -- <paths as the list prints them...>

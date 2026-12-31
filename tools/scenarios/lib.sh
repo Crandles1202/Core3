@@ -162,6 +162,16 @@ fake_ui_tools() {
 	cp "$REPO/MMOCoreORB/bin/conf/config.lua" "$1/MMOCoreORB/bin/conf/"
 	printf 'TrePath = "%s"\n' "$(dirname "$("$REPO/tools/tre" bench-archive)")" > "$1/MMOCoreORB/bin/conf/config-local.lua"
 }
+# The custom shapes' master switch in this checkout's list (on | off; off without a list), and a styles kind as the
+# normal build makes it in that state: ui_kind icons+palettes -> icons+palettes, or icons+palettes+shapes when on.
+# ui_styles_file <dir> <kind> -> the file ui_styles_kinds wrote for that kind. UI_SHAPES_YES is the approval the
+# normal archive needs on top of the others in that state (empty while the shapes are off).
+ui_shapes_master() { python3 -c 'import json,sys
+try: print(json.load(open(sys.argv[1]))["shapes"])
+except OSError: print("off")' "$REPO/tre-src/ui/fb_shapes.json"; }
+ui_kind() { if [ "$(ui_shapes_master)" = on ]; then [ "$1" = stock ] && echo shapes || echo "$1+shapes"; else echo "$1"; fi; }
+ui_styles_file() { [ "$2" = icons+palettes ] && echo "$1/styles.both" || echo "$1/styles.$2"; }
+ui_shapes_yes() { [ "$(ui_shapes_master)" = on ] && echo SWG_SHAPES_APPROVED=1 || echo SWG_UNUSED=1; }
 ui_styles_kinds() {
 	python3 - "$REPO/tools/uipatch" "$1" <<'PY'
 import importlib.machinery, importlib.util, os, sys

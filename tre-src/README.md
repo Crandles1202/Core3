@@ -38,7 +38,8 @@ from the one the previous start saw.
 ## Art drop: the HUD shapes sheet
 
 One file: **`tre-src/ui-art/ui_fb_hud.png`**. Today it is a placeholder (plain outlines, the word PLACEHOLDER in the
-empty part); the real art replaces it under the same name. No code changes for the drop itself.
+empty part); the real art replaces it under the same name. The drop needs no changes to the tools or the tests: the
+four UI scenarios read the switch and are green in both states (off with the placeholder, on with real art).
 
 - **Canvas:** 512x512, PNG, 8-bit RGBA, straight alpha, not interlaced. Greyscale (R = G = B) wherever a pixel is not
   fully transparent: the theme's colour is multiplied over it. The bar trough may be drawn in its final colour.
@@ -71,7 +72,8 @@ Steps:
    drawings, bands identical, ring clear inside, greyscale, transparent edges). It also says `art_is real art`.
 3. A look before anything is switched on: `tools/tre build --shapes on --out /tmp/look.tre` builds a throwaway archive
    with the shapes (add switched-off pieces by name: `--shapes on,bar_frame,tag_frame`). Getting that file in front of
-   the game client is a bench step (ask the lead); production refuses it.
+   the game client is a bench step (ask the lead): `tools/tre install` refuses a look archive unless `--look` is
+   given. Production refuses it for good while the sheet is the placeholder or it has a switched-off piece.
 4. To make it part of the normal build: in `tools/uipatch` set `SHAPES_PLAN["shapes"]` to `"on"`, run
    `tools/uipatch shapes-gen`, then `tools/uipatch check-shapes` and `SWG_OFFLINE=1 bash tools/scenarios/ui-shapes.sh`.
    From then on every archive carries the shapes and production needs `--shapes-approved` (beside the icons',

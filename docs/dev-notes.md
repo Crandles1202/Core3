@@ -1947,8 +1947,29 @@ Built and checked offline only. No art exists yet and nothing here has been seen
 - **The lock.** A fourth kind, `--shapes-approved` / `SWG_SHAPES_APPROVED=1`. `styles_variants` builds every kind of
   before with and without the shapes (`shapes`, `icons+shapes`, `palettes+shapes`, `icons+palettes+shapes`), from the
   pieces the bench's list has on; `texture/ui_fb_*` in an archive is shapes too (before this it would have counted as
-  layout). The shapes' HUD-file changes ride in the layout's files and need the layout's yes as well. A look archive
-  with a switched-off piece has a `ui_styles.inc` nobody can name: refused with every flag.
+  layout). The shapes' HUD-file changes ride in the layout's files and need the layout's yes as well.
+- **The lock judges the sheet and the HUD files by content too** (QA round, 2026-12-31). The first version only named
+  `ui_styles.inc`, so a look archive whose switched-off piece changes nothing but a HUD file (`--shapes on,trough_tint`)
+  deployed with all four approvals, and so did the placeholder sheet. `uipatch shapes-kind ARCHIVE [SRC]` answers
+  `none | listed | placeholder | unknown`: *listed* = exactly `texture/ui_fb_hud.dds` (spelled so, once), equal to the
+  DDS of the bench's art, and every HUD file a shapes piece can change equal to the file the bench builds with its
+  switched-on pieces; *placeholder* is decided from the pixels and is refused whatever was approved; *unknown* (a
+  switched-off piece, another or changed sheet, a `ui_fb_*` file anywhere else in the archive, a changed HUD file, a
+  reader that fails) likewise. Checked for all seven switched-off pieces one by one, in `check-shapes` and through the
+  real lock in the scenario. A look archive with real art and only switched-on pieces is the archive the switch would
+  build, and deploys with the four approvals like that one.
+- **`tre install` refuses a look archive** (placeholder sheet, switched-off piece, or shapes while the list has them
+  off) unless `--look` is given; `tre build --shapes` refuses an `--out` that is a link, a hard link, a folder, or an
+  archive the server or game loads (it used to write through a symlink into `finalboss.tre`).
+- **Both states stay green.** `ui-icons`, `ui-layout`, `ui-palettes` and `ui-shapes` read the list's master switch
+  (`ui_kind`, `ui_shapes_yes` in `lib.sh`, `uipatch shapes_allowances`) and `ui-shapes` runs its experiments on copies
+  of the sources whose art and switch it sets itself, so the art drop (real art + `"shapes": "on"` + `shapes-gen`)
+  needs no test edits. Proven in a scratch copy with stand-in real art (`uipatch shapes-standin`).
+- **A check that uses the generator's own table proves nothing about the table.** Breaking `_MIRROR` left everything
+  green; the mirrored and turned rectangles are now literal values in `EXPECTED_TURNED` / `EXPECTED_CORNERS`.
+- **A PNG may declare any size.** The reader held a 2147483648x0 header for 12 s and ~8 GB before refusing; it now
+  refuses by the declared size before inflating, caps the inflate at the declared picture, and reports damaged chunks
+  as a refusal instead of a `struct.error`.
 - **Offline scenarios without touching the bench:** sourcing `lib.sh` sends a weather command to the bench console.
   `SWG_OFFLINE=1 bash tools/scenarios/ui-shapes.sh` skips it (also for `ui-icons`, `ui-layout`, `ui-palettes`).
 - **Mutation runs** (57 cases: writer, reader, refusals, switches, slices, mirroring, each HUD rule, each art rule,

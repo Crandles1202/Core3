@@ -5,7 +5,11 @@ tre — build, inspect and install the Final Boss client/server data archive (fi
   tre build   [--src DIR] [--out FILE]      pack tre-src/ into MMOCoreORB/bin/tre/finalboss.tre
   tre build   --shapes on[,PIECE...] --out FILE   the same with the custom HUD shapes built in whatever their list says
                                             (plus the named switched-off pieces): a throwaway archive for a look, which
-                                            needs --out and may not be called finalboss.tre; production refuses it
+                                            needs --out (a plain file of its own, never finalboss.tre or a link to it).
+                                            tre install refuses such a file without --look. Production refuses it for
+                                            good while its sheet is the placeholder or it has a switched-off piece;
+                                            with real art and only switched-on pieces it is the same archive the switch
+                                            would build, and needs the shapes approval like that one
   tre list    FILE.tre [SUBSTR]             list records (path, size, compression, crc)
   tre extract FILE.tre PATH [--out FILE]    write one record to a file (or stdout; .stf is decoded)
   tre strings FILE.stf | FILE.tre PATH      dump a string table as "key = text" lines
@@ -45,6 +49,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import struct
 import sys
 import zlib
@@ -407,6 +412,38 @@ def patch_live_cfg(cfg_path):
 
 # ------------------------------------------------------------------ commands
 
+def installed_archives():
+    """Every place an archive is loaded from that this checkout knows: its own build output, the server's TrePath, the
+    game folder."""
+    out = [DEFAULT_OUT, os.path.join(tre_path_from_config(), TRE_NAME)]
+    cdir = client_dir()
+    if cdir:
+        out.append(os.path.join(cdir, TRE_NAME))
+    return out
+
+
+def look_out_problem(out):
+    """Why a look archive (tre build --shapes) may not be written to out, or None. It must be a new file or a plain
+    file of its own: never the archive the server or the game loads, by name, through a link, or as a hard link."""
+    if out.endswith(("/", os.sep)) or os.path.isdir(out):
+        return "is a folder; name the archive file"
+    real = os.path.realpath(out)
+    if TRE_NAME in (os.path.basename(out).lower(), os.path.basename(real).lower()):
+        return "may not be called %s (that name is the archive the server and the game load)" % TRE_NAME
+    if os.path.islink(out):
+        return "is a link (to %s); a look archive is written to a plain file of its own" % real
+    if os.path.lexists(real):
+        st = os.stat(real)
+        if not stat.S_ISREG(st.st_mode):
+            return "is not a plain file"
+        if st.st_nlink > 1:
+            return "is a hard link (the file has %d names); a look archive is written to a plain file of its own" % st.st_nlink
+        for known in installed_archives():
+            if os.path.exists(known) and os.path.samefile(known, real):
+                return "is the archive %s" % known
+    return None
+
+
 def cmd_build(a):
     shapes = None
     if a.shapes is not None:
@@ -417,18 +454,20 @@ def cmd_build(a):
             raise SystemExit("--shapes takes on[,piece,...]")
         if a.out is None:
             raise SystemExit("--shapes builds a throwaway archive: name it with --out FILE (the default archive is not touched)")
-        if os.path.basename(a.out).lower() == TRE_NAME or os.path.realpath(a.out) == os.path.realpath(DEFAULT_OUT):
-            raise SystemExit("--shapes builds a throwaway archive: --out may not be called %s (that name is the archive "
-                             "the server and the game load)" % TRE_NAME)
+        bad = look_out_problem(a.out)
+        if bad:
+            raise SystemExit("--shapes builds a throwaway archive: --out %s %s" % (a.out, bad))
         shapes = parts[1:]
     if a.out is None:
         a.out = DEFAULT_OUT
+    if a.out.endswith(("/", os.sep)) or os.path.isdir(a.out):
+        raise SystemExit("--out %s is a folder; name the archive file" % a.out)
     files = collect_sources(a.src, shapes)
     blob = tre_write(files)
     _, problems = tre_check(blob)
     if problems:
         raise SystemExit("self-check failed:\n  " + "\n  ".join(problems))
-    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     old = sha256_file(a.out) if os.path.exists(a.out) else None
     with open(a.out, "wb") as fh:
         fh.write(blob)
@@ -525,6 +564,17 @@ def cmd_roundtrip(a):
 def cmd_install(a):
     if not os.path.exists(a.out):
         raise SystemExit("%s not built yet (tre build)" % a.out)
+    # a look archive (tre build --shapes: placeholder art, a switched-off piece, or shapes the list has off) is not
+    # what the server and the game are given, unless that is said in so many words
+    try:
+        why = load_tool("uipatch").look_archive_reason(a.out, DEFAULT_SRC)
+    except (Exception, SystemExit) as e:   # noqa: BLE001 — an archive that cannot be judged is not installed either
+        why = "its custom shapes could not be judged (%s)" % e
+    if why and not a.look:
+        raise SystemExit("%s is a look archive: %s. NOT INSTALLED (tre install --out FILE --look installs it on this "
+                         "test machine anyway; production refuses it)" % (a.out, why))
+    if why:
+        print("LOOK ARCHIVE: %s — installing it because --look was given" % why)
     import shutil
     tre_dir = a.tre_dir or tre_path_from_config()
     dest = os.path.join(tre_dir, TRE_NAME)
@@ -642,7 +692,7 @@ def main(argv):
     p = sub.add_parser("strings"); p.add_argument("file"); p.add_argument("path", nargs="?"); p.set_defaults(fn=cmd_strings)
     p = sub.add_parser("verify"); p.add_argument("file"); p.set_defaults(fn=cmd_verify)
     p = sub.add_parser("roundtrip"); p.add_argument("file"); p.set_defaults(fn=cmd_roundtrip)
-    p = sub.add_parser("install"); p.add_argument("--out", default=DEFAULT_OUT); p.add_argument("--tre-dir"); p.add_argument("--client"); p.set_defaults(fn=cmd_install)
+    p = sub.add_parser("install"); p.add_argument("--out", default=DEFAULT_OUT); p.add_argument("--tre-dir"); p.add_argument("--client"); p.add_argument("--look", action="store_true"); p.set_defaults(fn=cmd_install)
     p = sub.add_parser("patchcfg"); p.add_argument("file"); p.set_defaults(fn=cmd_patchcfg)
     p = sub.add_parser("status"); p.add_argument("--out", default=DEFAULT_OUT); p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_status)
     p = sub.add_parser("client-put"); p.add_argument("file"); p.set_defaults(fn=cmd_client_put)

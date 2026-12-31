@@ -40,6 +40,11 @@ texture/ui_fb_hud.dds (uncompressed 32-bit, no mipmaps). Nothing of it is built 
   uipatch shapes-table        what to draw where: every drawing's place, size and slices
   uipatch shapes-placeholder [--force]   draw the placeholder sheet (never over real art without --force)
   uipatch png2dds IN.png OUT.dds         the conversion alone (refuses what cannot be a UI sheet)
+  uipatch shapes-standin [--placeholder] OUT.png   test art to any file: stand-in "real art" (the placeholder without
+                              its mark, not art either), or the placeholder itself
+  uipatch shapes-kind ARCHIVE [SRC]      what the archive holds of the shapes, by content: none | listed (the sheet
+                              and HUD files this checkout builds with the pieces that are switched on) | placeholder |
+                              unknown (a switched-off piece, another sheet, a changed file); the production lock asks
   tools/tre build --shapes on[,PIECE...] --out FILE   a throwaway archive with the shapes built in, for a look
 
 Positions are the DEFAULTS of a character that has no saved window positions: the client keeps every HUD window's
@@ -533,7 +538,7 @@ def styles_kind_cmd(archive, src):
         loader.exec_module(tre)
         with open(archive, "rb") as fh:
             recs = tre.tre_read(fh.read())
-        blobs = [r.data() for r in recs if re.sub(r"^(\.?/)+", "", r.name.lower().replace("\\", "/")) == TARGET]
+        blobs = [r.data() for r in recs if _norm(r.name) == TARGET]
         if not blobs:
             print("none")
             return 0
@@ -1711,19 +1716,34 @@ class ArtError(ValueError):
     pass
 
 
+PNG_MAX_SIDE = 2 * MAX_SHEET        # nothing larger is ever decoded (a file may declare any size it likes)
+
+
 def png_read(blob):
-    """(width, height, RGBA bytes, top row first) of an 8-bit RGBA PNG. Anything else is refused (ArtError)."""
+    """(width, height, RGBA bytes, top row first) of an 8-bit RGBA PNG. Anything else is refused (ArtError), and the
+    size a file declares is held to PNG_MAX_SIDE before a byte of it is inflated."""
     if blob[:8] != b"\x89PNG\r\n\x1a\n":
         raise ArtError("not a PNG file")
     pos, head, data = 8, None, []
-    while pos + 8 <= len(blob):
+    while pos < len(blob):
+        if pos + 12 > len(blob):
+            raise ArtError("a damaged PNG file (it ends inside a chunk)")
         n, kind = struct.unpack(">I4s", blob[pos:pos + 8])
+        if pos + 12 + n > len(blob):
+            raise ArtError("a damaged PNG file (chunk %s runs past the end of the file)" % kind.decode("latin-1"))
         body = blob[pos + 8:pos + 8 + n]
-        if len(body) != n or zlib.crc32(kind + body) & 0xFFFFFFFF != struct.unpack(">I", blob[pos + 8 + n:pos + 12 + n] or b"\0\0\0\0")[0]:
-            raise ArtError("a damaged PNG file (chunk %s)" % kind.decode("latin-1"))
+        if zlib.crc32(kind + body) & 0xFFFFFFFF != struct.unpack(">I", blob[pos + 8 + n:pos + 12 + n])[0]:
+            raise ArtError("a damaged PNG file (chunk %s fails its checksum)" % kind.decode("latin-1"))
         pos += 12 + n
         if kind == b"IHDR":
+            if n != 13 or head is not None:
+                raise ArtError("a damaged PNG file (its header chunk is %d bytes, not 13)" % n)
             head = struct.unpack(">IIBBBBB", body)
+            if not 1 <= head[0] <= PNG_MAX_SIDE or not 1 <= head[1] <= PNG_MAX_SIDE:
+                raise ArtError("oversize: the file says it is %dx%d; a sheet with alpha may be %dx%d at most"
+                               % (head[0], head[1], MAX_SHEET, MAX_SHEET))
+        elif head is None:
+            raise ArtError("a damaged PNG file (it does not start with its header chunk)")
         elif kind == b"IDAT":
             data.append(body)
         elif kind == b"IEND":
@@ -1736,11 +1756,12 @@ def png_read(blob):
         raise ArtError("wrong mode: %d-bit %s; it must be 8-bit RGBA (straight alpha)" % (depth, names.get(ctype, "type %d" % ctype)))
     if interlace:
         raise ArtError("wrong mode: an interlaced PNG; save it without interlacing")
+    stride = w * 4
     try:
-        raw = zlib.decompress(b"".join(data))
+        z = zlib.decompressobj()
+        raw = z.decompress(b"".join(data), (stride + 1) * h + 1)      # never more than the declared picture
     except zlib.error as e:
         raise ArtError("a damaged PNG file (%s)" % e)
-    stride = w * 4
     if len(raw) != (stride + 1) * h:
         raise ArtError("a damaged PNG file (pixel data is not %dx%d)" % (w, h))
     out, prev = bytearray(), bytearray(stride)
@@ -1928,6 +1949,20 @@ def placeholder_pixels():
                     j = (yy * n + xx) * 4
                     px[i:i + 3] = src[j:j + 3]
                     break
+    return bytes(px)
+
+
+def standin_pixels():
+    """Stand-in "real art" for tests: the placeholder's drawings without its mark and with one more dot, so it holds to
+    every drawing rule and is not the placeholder. Never for shipping either."""
+    n = SHEET_SIZE
+    px = bytearray(placeholder_pixels())
+    x, y, w, h = PLACEHOLDER_MARK
+    for yy in range(y, y + h):
+        px[(yy * n + x) * 4:(yy * n + x + w) * 4] = bytes(w * 4)
+    for dx, dy, alpha in ((0, 0, 255), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)):      # the dot, and its grey under the
+        i = ((30 + dy) * n + 30 + dx) * 4                                                # transparent pixels around it
+        px[i:i + 4] = bytes((200, 200, 200, alpha))
     return bytes(px)
 
 
@@ -2440,6 +2475,33 @@ SPEC_POSITIONS = {"slot": (2, 2, 56, 56), "combat1": (62, 2, 56, 56), "combat2":
                   "bar_trough": (106, 62, 11, 6), "bar_past": (122, 62, 11, 6), "ring": (2, 254, 256, 256), "corner": (262, 254, 35, 35)}
 
 
+# the mirrored and turned slices, rectangle by rectangle as the files must hold them (left,top,right,bottom; a mirrored
+# slot is written right-to-left, a flipped one bottom-to-top). Written out by hand from the slice guides, NOT taken
+# from the generator's own tables: a wrong mirror map must not be able to agree with itself.
+EXPECTED_TURNED = {
+    "Styles.window.mfd.mfd2.default": {      # the panel at 2,62 mirrored
+        "nw": "37,62,21,78", "n": "19,62,20,78", "ne": "18,62,2,78", "w": "37,79,21,80", "c": "19,79,20,80",
+        "e": "18,79,2,80", "sw": "37,81,21,97", "s": "19,81,20,97", "se": "18,81,2,97"},
+    "Styles.window.mfd.mfd3b.default": {     # the small box at 42,62 mirrored
+        "nw": "65,62,55,72", "n": "53,62,54,72", "ne": "52,62,42,72", "w": "65,73,55,74", "c": "53,73,54,74",
+        "e": "52,73,42,74", "sw": "65,75,55,85", "s": "53,75,54,85", "se": "52,75,42,85"},
+}
+EXPECTED_CORNERS = {                         # the corner drawing at 262,254 (a top-left corner) as drawn, mirrored, flipped, both
+    "Styles.New.corner_chatTL.default": {
+        "nw": "262,254,278,270", "n": "279,254,280,270", "ne": "281,254,297,270", "w": "262,271,278,272", "c": "279,271,280,272",
+        "e": "281,271,297,272", "sw": "262,273,278,289", "s": "279,273,280,289", "se": "281,273,297,289"},
+    "Styles.New.corner_chatTR.default": {
+        "nw": "297,254,281,270", "n": "279,254,280,270", "ne": "278,254,262,270", "w": "297,271,281,272", "c": "279,271,280,272",
+        "e": "278,271,262,272", "sw": "297,273,281,289", "s": "279,273,280,289", "se": "278,273,262,289"},
+    "Styles.New.corner_chatBL.default": {
+        "nw": "262,289,278,273", "n": "279,289,280,273", "ne": "281,289,297,273", "w": "262,271,278,272", "c": "279,271,280,272",
+        "e": "281,271,297,272", "sw": "262,270,278,254", "s": "279,270,280,254", "se": "281,270,297,254"},
+    "Styles.New.corner_chatBR.default": {
+        "nw": "297,289,281,273", "n": "279,289,280,273", "ne": "278,289,262,273", "w": "297,271,281,272", "c": "279,271,280,272",
+        "e": "278,271,262,272", "sw": "297,270,281,254", "s": "279,270,280,254", "se": "278,270,262,254"},
+}
+
+
 def _rect_box(text):
     l, t, r, b = _ints(text)
     return min(l, r), min(t, b), abs(r - l), abs(b - t)
@@ -2522,6 +2584,43 @@ def shapes_check(src):
        and refused(lambda: png_to_dds(png_of(64, 64, 8, 6, 1)), "wrong mode"))
     ok("refuses.not_a_png", refused(lambda: png_to_dds(b"DDS " + bytes(200)), "not a PNG")
        and refused(lambda: png_to_dds(png_of(64, 64)[:-20]), "damaged"))
+    whole = png_of(64, 64)
+    def ihdr(body):
+        chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xFFFFFFFF)
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", body) + whole[33:]
+    def refused_cleanly(blob, word):
+        try:
+            png_read(blob)
+        except ArtError as e:
+            return word in str(e)
+        except Exception:        # noqa: BLE001 — a traceback instead of a refusal is the failure this looks for
+            return False
+        return False
+    ok("refuses.a_damaged_png_cleanly", all(refused_cleanly(whole[:k], "damaged") for k in (9, 14, 20, 31, 35, len(whole) - 2, len(whole) - 14))
+       and refused_cleanly(ihdr(struct.pack(">IIBBB", 64, 64, 8, 6, 0)), "13") and refused_cleanly(ihdr(struct.pack(">IIBBBBBB", 64, 64, 8, 6, 0, 0, 0, 0)), "13")
+       and refused_cleanly(whole[:8] + whole[33:], "header") and refused_cleanly(whole[:40] + b"\xff" + whole[41:], "damaged"))
+    # a file may declare any size: it is refused by that size alone, with nothing inflated (the pixel data here is
+    # not even a zlib stream, so reading it would say "damaged", and a huge picture would take seconds and gigabytes)
+    def declares(w2, h2):
+        chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xFFFFFFFF)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w2, h2, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", b"not a zlib stream") + chunk(b"IEND", b""))
+    import time
+    t0 = time.time()
+    sized = all(refused_cleanly(declares(w2, h2), "oversize") for w2, h2 in ((2147483648, 0), (0, 0), (100000, 100000), (512, 4294967295), (PNG_MAX_SIDE + 1, 1)))
+    ok("refuses.a_declared_size_before_reading_the_pixels", sized and time.time() - t0 < 1.0 and refused_cleanly(declares(64, 64), "damaged"),
+       "%.2f s" % (time.time() - t0))
+    bomb = zlib.compress(bytes(64 * 1024 * 1024), 9)        # 64 MB of zeros in a 64x64 picture
+    def with_idat(data):
+        chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xFFFFFFFF)
+        return whole[:33] + chunk(b"IDAT", data) + chunk(b"IEND", b"")
+    import tracemalloc
+    blob = with_idat(bomb)
+    tracemalloc.start()
+    refused = refused_cleanly(blob, "damaged")
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    ok("refuses.pixel_data_larger_than_the_picture", refused and peak < 4 * 1024 * 1024, "peak %d KB reading a 64 MB bomb" % (peak // 1024))
     good = png_to_dds(png_of(64, 64))
     ok("accepts_a_good_sheet", len(good) == 128 + 64 * 64 * 4 and dds_read(good)[:2] == (64, 64))
 
@@ -2687,6 +2786,11 @@ def shapes_check(src):
             if (min(l, r), t, abs(r - l), bt - t) != (sx + fx, sy + fy, fw, fh) or (r < l) != (mirror and fw > 1):
                 wrong.append("%s.%s" % (ns, slot))
     ok("on.nine_slices_are_the_guides_and_the_second_of_a_pair_is_mirrored", not wrong, str(wrong[:3]))
+    def turned_wrong(nodes, table):
+        return ["%s.%s=%s" % (ns.split(".")[-2], slot, nodes["%s.%s" % (ns, slot)][0].attrs.get("SourceRect"))
+                for ns, slots in table.items() for slot, want in slots.items()
+                if nodes["%s.%s" % (ns, slot)][0].attrs.get("SourceRect") != want or nodes["%s.%s" % (ns, slot)][0].attrs.get("Source") != SHEET]
+    ok("on.mirrored_slices_are_the_expected_rectangles", not turned_wrong(b, EXPECTED_TURNED), str(turned_wrong(b, EXPECTED_TURNED)[:3]))
     ok("on.toolbar_buttons_take_their_own_drawing", all(
         slot_box("Styles.Icon.button.%s.%s.c" % (k, s)) == SPEC_POSITIONS[k if k in SPEC_POSITIONS else "slot"]
         for k in BUTTON_KINDS for s in BUTTON_STATES) and slot_box("Styles.Icon.neutral.default.c") == SPEC_POSITIONS["slot"])
@@ -2708,6 +2812,7 @@ def shapes_check(src):
         and _rect_box(e["Styles.mfd.statusbars_small.current.e"][0].attrs["SourceRect"]) == (97, 62, 4, 6)
         and _rect_box(e["Styles.mfd.statusbars_small.RecentCurrent.e"][0].attrs["SourceRect"]) == (113, 62, 4, 6)
         and e["Styles.mfd.statusbars_small.RecentCurrent.style"][0].attrs.get("East") == "e")
+    ok("all.turned_corners_are_the_expected_rectangles", not turned_wrong(e, EXPECTED_CORNERS), str(turned_wrong(e, EXPECTED_CORNERS)[:3]))
     for style, sprite in (("fb_bar_frame", "bar_frame"), ("fb_tag_frame", "tag_frame")):
         rs = e.get("Styles.New.%s.rs_default" % style, [None])[0]
         refs = [v for k, v in (rs.attrs.items() if rs else []) if k in _SLOT_ATTR.values()]
@@ -2853,10 +2958,192 @@ def shapes_check(src):
     txt = default[TARGET].decode("latin-1")
     ok("a_changed_file_is_not_known", styles_kind(txt.replace("2,2,58,58", "2,2,58,57", 1).encode("latin-1"), variants) == "unknown"
        and styles_kind(txt.replace("Source='%s'" % SHEET, "Source='ui_fb_hue'", 1).encode("latin-1"), variants) == "unknown")
-    ok("a_build_with_a_switched_off_piece_is_not_known", all(
-        styles_kind(build(by[n].get("needs", []) + [n])[TARGET], variants) == "unknown"
-        for n in off if by[n]["styles"]["set"] or by[n]["styles"]["add"]) and styles_kind(every[TARGET], variants) == "unknown")
+    # ---- an archive judged whole, as the production lock judges it: ui_styles.inc by its bytes (styles-kind) and the
+    # sheet and HUD files by theirs (shapes-kind). Stand-in real art, so that the placeholder rule does not hide the rest.
+    standin = (SHEET_SIZE, SHEET_SIZE, standin_pixels())
+    real_sheet = dds_write(*standin)
+
+    def judged(made, sheet=real_sheet, more=None):
+        """(styles kind, shapes kind) of a build as an archive with the given sheet."""
+        files = {p: [blob] for p, blob in made.items()}
+        if sheet is None:
+            files.pop(SHEET_PATH, None)
+        else:
+            files[SHEET_PATH] = [sheet]
+        for path, blob in (more or {}).items():
+            files[path] = [blob]
+        return styles_kind(made[TARGET], variants), shapes_kind(files, src, read, standin)
+
+    def approvable(verdict):
+        return verdict[0] != "unknown" and verdict[1] in ("none", "listed")
+
+    ok("an_archive_without_shapes_holds_none", judged(before, None) == (base_kind, "none"), str(judged(before, None)))
+    ok("the_listed_build_with_real_art_is_approvable", judged(default) == (want_kind, "listed"), str(judged(default)))
+    ok("the_placeholder_sheet_is_never_approvable", judged(default, default[SHEET_PATH] if placeholder else dds_write(SHEET_SIZE, SHEET_SIZE, placeholder_pixels()))[1] == "placeholder"
+       and shapes_kind({"texture/sub/ui_fb_x.dds": [dds_write(SHEET_SIZE, SHEET_SIZE, placeholder_pixels())]}, src, read, standin) == "placeholder")
+    verdicts = {}
+    for n in off:
+        verdicts[n] = judged(build(by[n].get("needs", []) + [n]))
+        ok("piece.%s.a_look_archive_with_it_is_never_approvable" % n, not approvable(verdicts[n])
+           and (verdicts[n][1] == "unknown" if by[n]["hud"] else verdicts[n][0] == "unknown"), "styles %s, sheet and HUD files %s" % verdicts[n])
+    ok("a_build_with_a_switched_off_piece_is_not_known", len(verdicts) == len(SHAPES_OFF) == 7 and not any(approvable(v) for v in verdicts.values())
+       and not approvable(judged(every)), "%d pieces, one by one" % len(verdicts))
+    one_off = bytearray(real_sheet)
+    one_off[128 + 4 * (30 * SHEET_SIZE + 31)] ^= 1
+    radar_changed = default[F_RADAR].replace(b"Opacity='0.30'", b"Opacity='0.31'", 1)
+    ok("another_or_changed_sheet_is_not_known", judged(default, bytes(one_off))[1] == "unknown"
+       and judged(default, more={"texture/ui_fb_radar.dds": real_sheet})[1] == "unknown"
+       and judged(default, more={"texture/sub/ui_fb_hud.dds": real_sheet})[1] == "unknown"
+       and judged(default, more={"other/ui_fb_hud.dds": real_sheet})[1] == "unknown"
+       and shapes_kind({"other/ui_fb_x.dds": [b"junk"]}, src, read, standin) == "unknown"
+       and judged(default, b"not a dds")[1] == "unknown")
+    ok("a_changed_hud_file_beside_the_shapes_is_not_known", radar_changed != default[F_RADAR]
+       and judged(default, more={F_RADAR: radar_changed})[1] == "unknown")
+    ok("a_shapes_piece_in_a_hud_file_without_the_sheet_is_not_known", judged(default, None)[1] == "unknown"
+       and judged(build(["trough_tint"]), None)[1] == "unknown")
+    spelled = ArchiveFiles({SHEET_PATH: [real_sheet]})
+    spelled.raw = {SHEET_PATH: ["texture//ui_fb_hud.dds"]}
+    ok("a_sheet_under_another_spelling_is_not_known", shapes_kind(spelled, src, read, standin) == "unknown")
+    ok("archive_paths_are_read_as_the_game_reads_them", _norm("TEXTURE\\\\UI_FB_HUD.DDS") == SHEET_PATH and _norm("./texture//ui_fb_hud.dds") == SHEET_PATH
+       and is_shapes_sheet_path(_norm("Texture/Sub/UI_FB_x.dds")) and not is_shapes_sheet_path("texture/ui_rebel_final.dds"))
     return 1 if fails else 0
+
+
+# ---- what an ARCHIVE holds of the shapes (the production lock and tre install ask this)
+
+def _norm(name):
+    """An archive path the way the game looks it up: no case, forward slashes, no leading or doubled slashes."""
+    return re.sub(r"/+", "/", re.sub(r"^(\.?/)+", "", name.lower().replace("\\", "/")))
+
+
+class ArchiveFiles(dict):
+    """{normalised path: [bytes]} plus .raw, {normalised path: [the names as the archive spells them]}."""
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.raw = {}
+
+
+def archive_files(archive):
+    """{normalised path: [bytes of every record with that path]} of a .tre file."""
+    loader = importlib.machinery.SourceFileLoader("fbtre_ui", os.path.join(HERE, "tre"))
+    tre = importlib.util.module_from_spec(importlib.util.spec_from_loader("fbtre_ui", loader))
+    loader.exec_module(tre)
+    with open(archive, "rb") as fh:
+        recs = tre.tre_read(fh.read())
+    out = ArchiveFiles()
+    for r in recs:
+        out.setdefault(_norm(r.name), []).append(r.data())
+        out.raw.setdefault(_norm(r.name), []).append(r.name)
+    return out
+
+
+def is_shapes_sheet_path(path):
+    """A file of ours by its name, wherever it lies: ui_fb_* (the lock treats every one of them as shapes)."""
+    return path.rsplit("/", 1)[-1].startswith("ui_fb_")
+
+
+def _hud_marks(spec, path, text):
+    """The pieces of the list whose change to a HUD file shows in text: [piece name]."""
+    try:
+        els = tree(text)[1]
+    except (ValueError, IndexError):
+        return []
+    found = []
+    for p in spec["pieces"]:
+        d = p["hud"].get(path)
+        if not d:
+            continue
+        hit = any(key in els and all(els[key].attrs.get(k) == v for k, v in attrs.items()) for key, attrs in d["set"].items())
+        hit = hit or any(a["parent"] + "." + a["node"]["name"] in els for a in d["add"])
+        if hit:
+            found.append(p["name"])
+    return found
+
+
+def shapes_kind(files, src, read=None, art=None):
+    """What an archive ({normalised path: [bytes]}) holds of the custom shapes, judged by content against what this
+    checkout builds:
+      none         no sheet of ours and no HUD file that shows a shapes piece
+      listed       exactly the sheet this checkout's art makes, and every HUD file a shapes piece can change is the
+                   file this checkout builds with the pieces its list has switched ON
+      placeholder  the sheet is the placeholder drawing (never for production, whatever is approved)
+      unknown      anything else: a switched-off piece, another or changed sheet, a changed HUD file, no list here
+    (ui/ui_styles.inc is judged apart, by styles-kind.)"""
+    spec = shapes_load(src)
+    ours = sorted(p for p in files if is_shapes_sheet_path(p))
+    all_names = [p["name"] for p in spec["pieces"]] if spec else []
+    touch = shapes_files(spec, all_names) if spec else []
+    marks = sorted({m for path in touch for blob in files.get(path, []) for m in _hud_marks(spec, path, blob.decode("latin-1"))})
+    if not ours and not marks:
+        return "none"
+    for path in ours:
+        for blob in files[path]:
+            try:
+                if is_placeholder(dds_read(blob)[2]):
+                    return "placeholder"
+            except ArtError:
+                pass
+    if spec is None or ours != [SHEET_PATH] or len(files[SHEET_PATH]) != 1:
+        return "unknown"
+    if getattr(files, "raw", {}).get(SHEET_PATH, [SHEET_PATH]) != [SHEET_PATH]:     # spelled as the bench spells it, or not the bench's
+        return "unknown"
+    try:
+        w, h, rgba = art or sheet_pixels(src)        # art: the check's stand-in for this checkout's art
+    except SystemExit:
+        return "unknown"
+    if files[SHEET_PATH][0] != dds_write(w, h, rgba):
+        return "unknown"
+    read = read or _cached_reader()
+    on = shapes_on(spec)
+    layout = _layout_reader(src, read)
+    for path in touch:
+        for blob in files.get(path, []):
+            bases = {layout(path), read(path)}
+            if blob not in [shapes_hud_patch(b.decode("latin-1"), spec, path, on).encode("latin-1") for b in bases]:
+                return "unknown"
+    return "listed"
+
+
+def shapes_kind_cmd(archive, src):
+    """Prints none | listed | placeholder | unknown for an archive (see shapes_kind). Whatever goes wrong reads as
+    unknown: the lock must not wave through what it could not judge."""
+    try:
+        print(shapes_kind(archive_files(archive), src))
+        return 0
+    except (Exception, SystemExit) as e:   # noqa: BLE001
+        print("unknown")
+        print("shapes-kind: %s" % e, file=sys.stderr)
+        return 1
+
+
+def look_archive_reason(archive, src):
+    """Why an archive is a look archive (built with tre build --shapes, not by the list's switch), or None. A file
+    that is no archive at all holds no shapes."""
+    try:
+        files = archive_files(archive)
+    except Exception:   # noqa: BLE001 — not a .tre: nothing of ours can be in it
+        return None
+    kind = shapes_kind(files, src)
+    if kind == "placeholder":
+        return "it carries the placeholder shapes sheet"
+    if kind == "unknown":
+        return "it carries custom shapes that are not what %s builds (a switched-off piece, or other art)" % SHAPES
+    spec = shapes_load(src)
+    if kind == "listed" and spec["shapes"] != "on":
+        return "it carries the custom shapes, which %s has switched off" % SHAPES
+    return None
+
+
+def shapes_allowances(src):
+    """({(file, element, attribute): value}, [(file, element)]): what the shapes the normal build carries (none while
+    the list says off) may restyle and add in the HUD files, for a check of the PACKED files against the stock ones."""
+    spec = shapes_load(src)
+    allowed, may_add = {}, []
+    if spec is not None and spec["shapes"] == "on":
+        for n in shapes_on(spec):
+            allowed.update(SHAPES_MAY_CHANGE.get(n, {}))
+            may_add += SHAPES_MAY_ADD.get(n, [])
+    return allowed, may_add
 
 
 def stock_has(read, path):
@@ -2899,6 +3186,12 @@ def main(argv):
         return shapes_placeholder_cmd(os.path.join(REPO, "tre-src"), len(argv) == 2)
     if argv == ["shapes-table"]:
         return shapes_table()
+    if len(argv) in (2, 3) and argv[0] == "shapes-kind":
+        return shapes_kind_cmd(argv[1], argv[2] if len(argv) == 3 else os.path.join(REPO, "tre-src"))
+    if len(argv) in (2, 3) and argv[0] == "shapes-standin" and argv[1:-1] in ([], ["--placeholder"]):
+        with open(argv[-1], "wb") as fh:
+            fh.write(png_write(SHEET_SIZE, SHEET_SIZE, placeholder_pixels() if len(argv) == 3 else standin_pixels()))
+        return 0
     if len(argv) == 3 and argv[0] == "png2dds":
         try:
             with open(argv[1], "rb") as fh:

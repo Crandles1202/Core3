@@ -1306,7 +1306,7 @@ live_archive_src() {
 # whatever the case of its path or the slashes (the game looks paths up without regard to case). Four kinds:
 #   the colour icons   --icons-approved    (SWG_ICONS_APPROVED=1)     ui/ui_styles.inc with the icon changes, texture/ui_new_icons*
 #   the theme palettes --palettes-approved (SWG_PALETTES_APPROVED=1)  ui/ui_styles.inc with the Imperial / Rebel / Pirate palettes
-#   the custom shapes  --shapes-approved   (SWG_SHAPES_APPROVED=1)    ui/ui_styles.inc pointed at our own art, texture/ui_fb_*
+#   the custom shapes  --shapes-approved   (SWG_SHAPES_APPROVED=1)    ui/ui_styles.inc pointed at our own art, any file named ui_fb_*
 #   the HUD layout     --layout-approved   (SWG_LAYOUT_APPROVED=1)    every other UI file
 # The icons, the palettes and the shapes share ONE file, so that file is judged by its bytes, not its name: tools/uipatch
 # styles-kind rebuilds it from the game's own file and the bench's lists and says which of them it holds (icons,
@@ -1314,19 +1314,23 @@ live_archive_src() {
 # cannot be read, is refused whatever was approved: no flag covers a change nobody can name. That includes a build with
 # a shapes piece that is still switched off in the bench's list (tre build --shapes on,<piece>).
 # The shapes' HUD-file changes (the radar ring, a frame element) ride in the layout's files and need the layout's yes
-# as well; the build always packs the shapes' sheet with them, and the sheet (texture/ui_fb_*) asks for the shapes' yes.
+# as well. tools/uipatch shapes-kind judges the rest of the shapes by content: the sheet must be the one the bench's
+# art makes (the placeholder drawing is refused whatever was approved), and every HUD file a shapes piece can change
+# must be the file the bench builds with the pieces its list has switched on - so a look archive with a switched-off
+# piece (tre build --shapes on,<piece>) never deploys, whichever file the piece lives in. A file named ui_fb_* counts
+# as shapes wherever it lies in the archive, and only texture/ui_fb_hud.dds can be the bench's.
 # UI art counts because a texture that shadows a stock one (texture/ui_rebel_final.dds) redraws the production screen
 # with no ui/ file in the archive. Remove a part of this check once he has said yes to that part.
 # No pipes here: under pipefail a `grep | grep -q` fails when the reader stops early, which read as "nothing found".
 live_ui_unapproved() {   # prints what the archive carries without approval; nothing printed = allowed
-	local src list found styles sheets art layout names kind part what="" icons=0 palettes=0 shapes=0; src=$(live_archive_src)
+	local src list found styles sheets art layout names kind skind part what="" icons=0 palettes=0 shapes=0; src=$(live_archive_src)
 	[ -f "$src" ] || return 0
 	list=$("$TRE" list "$src" 2>/dev/null) || { printf 'an archive that cannot be read'; return 0; }
-	found=$(awk '{ p = tolower($1); gsub(/\\/, "/", p); sub(/^(\.?\/)+/, "", p) }
-		p ~ /^ui\// || p ~ /^texture\/ui_/ {
+	found=$(awk '{ p = tolower($1); gsub(/\\/, "/", p); gsub(/\/+/, "/", p); sub(/^(\.?\/)+/, "", p) }
+		p ~ /^ui\// || p ~ /^texture\/(.*\/)?ui_[^\/]*$/ || p ~ /(^|\/)ui_fb_[^\/]*$/ {
 			if (p == "ui/ui_styles.inc") styles++
+			else if (p ~ /(^|\/)ui_fb_[^\/]*$/) art++
 			else if (p ~ /^texture\/ui_new_icons/) sheets++
-			else if (p ~ /^texture\/ui_fb_/) art++
 			else { layout++; if (layout <= 3) names = names $1 " " }
 		}
 		END { printf "%d %d %d %d %s", styles, sheets, art, layout, names }' <<<"$list") || { printf 'an archive whose list cannot be read'; return 0; }
@@ -1344,7 +1348,17 @@ live_ui_unapproved() {   # prints what the archive carries without approval; not
 		esac
 	fi
 	(( sheets > 0 )) && icons=1
-	(( art > 0 )) && shapes=1
+	# the shapes outside that file (their sheet, the HUD files a piece changes) are judged by content too: only the
+	# sheet the bench's art makes and the pieces the bench's list has switched on can be approved at all
+	if (( styles + sheets + art + layout > 0 )); then
+		skind=$(python3 "$REPO/tools/uipatch" shapes-kind "$src" "$BENCH/tre-src" 2>/dev/null) || skind=unknown
+		case "$skind" in
+			none) ;;
+			listed) shapes=1 ;;
+			placeholder) printf 'the PLACEHOLDER shapes sheet (texture/ui_fb_*: the script-drawn stand-in, not art; no approval covers it)'; return 0 ;;
+			*) printf 'custom shapes that are not the ones the bench builds (a piece that is still switched off, another or changed sheet ui_fb_*, or a changed HUD file; it is judged by what it holds; no approval covers it)'; return 0 ;;
+		esac
+	fi
 	if (( icons )) && [ "${SWG_ICONS_APPROVED:-}" != 1 ]; then
 		what="the colour icons (ui/ui_styles.inc and their sheets; --icons-approved or SWG_ICONS_APPROVED=1)"
 	fi
