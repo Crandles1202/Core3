@@ -149,6 +149,27 @@ bot_action_count() { grep -ao "=> #[0-9]* {\"action\":\"$1\"[^}]*\"status\":\"$2
 
 bot_errors() { grep -a "ERROR" "$BOTLOG" | sed 's/^/   bot: /'; }
 
+# A throwaway copy of the tools that judge an archive's UI files (the production lock reads ui/ui_styles.inc by its
+# bytes, which takes tools/uipatch, the lists under tre-src/ui and the game's own archives), for a scenario that runs
+# `swg live sync` against a fake bench: fake_ui_tools <dir>. And the ui_styles.inc this checkout builds, one file per
+# kind: ui_styles_kinds <dir> writes <dir>/styles.{stock,icons,palettes,both}.
+fake_ui_tools() {
+	mkdir -p "$1/tools" "$1/tre-src/ui" "$1/MMOCoreORB/bin/conf"
+	cp "$REPO/tools/swg" "$REPO/tools/tre" "$REPO/tools/uipatch" "$REPO/tools/worldedit" "$REPO/tools/lotsurvey" "$1/tools/"
+	cp "$REPO"/tre-src/ui/fb_*.json "$1/tre-src/ui/"
+	cp "$REPO/MMOCoreORB/bin/conf/config.lua" "$1/MMOCoreORB/bin/conf/"
+	printf 'TrePath = "%s"\n' "$(dirname "$("$REPO/tools/tre" bench-archive)")" > "$1/MMOCoreORB/bin/conf/config-local.lua"
+}
+ui_styles_kinds() {
+	python3 - "$REPO/tools/uipatch" "$1" <<'PY'
+import importlib.machinery, importlib.util, os, sys
+sys.dont_write_bytecode = True
+ld = importlib.machinery.SourceFileLoader("uipatch", sys.argv[1]); up = importlib.util.module_from_spec(importlib.util.spec_from_loader("uipatch", ld)); ld.exec_module(up)
+for kind, text in up.styles_variants(os.path.join(up.REPO, "tre-src")).items():
+    open(os.path.join(sys.argv[2], "styles." + {"icons+palettes": "both"}.get(kind, kind)), "wb").write(text.encode("latin-1"))
+PY
+}
+
 # Clear skies before every scenario (the sandstorm scenario sets its own afterwards): a natural Tatooine storm sends
 # Tusken raiders to the outskirts where scenarios park their characters, and a dead character fails everything.
 if [ "${SCENARIO:-}" != "sandstorm" ]; then lab "weatherSet:tatooine:0" 8 >/dev/null 2>&1 || true; fi

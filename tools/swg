@@ -1283,21 +1283,104 @@ live_tre_links() {
 	done
 }
 
+# Is the Windows game client running? 0 yes, 1 no, 2 cannot tell (no tasklist, it failed, or it printed no process
+# list): a caller that is about to write a file the game owns must stop on 2, never read it as "no". The list is
+# captured, not piped: under pipefail a `tasklist | grep -q` dies of SIGPIPE on a long list and reads as "not running".
+game_running() {
+	local out
+	out=$("${SWG_TASKLIST:-tasklist.exe}" 2>/dev/null) || return 2
+	out=${out,,}
+	[[ "$out" == *.exe* ]] || return 2
+	[[ "$out" == *swgemu.exe* ]] && return 0
+	return 1
+}
+
 # the archive live_sync_runtime copies
 live_archive_src() {
 	local src="$BENCH/MMOCoreORB/bin/tre/finalboss.tre"
 	[ -f "$src" ] || src=/tre/finalboss.tre
 	printf '%s\n' "$src"
 }
-# The colour icons are test only until Chuck says yes: an archive that carries ui/ui_styles.inc goes to production only
-# with --icons-approved (SWG_ICONS_APPROVED=1). Remove this check once he has.
-live_ui_allowed() {
-	local src list; src=$(live_archive_src)
-	[ "${SWG_ICONS_APPROVED:-}" = 1 ] || [ ! -f "$src" ] && return 0
-	list=$("$TRE" list "$src" 2>/dev/null) || return 1
-	! grep -q '^ui/ui_styles\.inc ' <<<"$list"
+# UI changes are test only until Chuck says yes, each kind on its own: an archive that carries ANY UI file goes to
+# production only when every kind in it is approved. A UI file is anything under ui/ and any UI art (texture/ui_*),
+# whatever the case of its path or the slashes (the game looks paths up without regard to case). Three kinds:
+#   the colour icons   --icons-approved    (SWG_ICONS_APPROVED=1)     ui/ui_styles.inc with the icon changes, texture/ui_new_icons*
+#   the theme palettes --palettes-approved (SWG_PALETTES_APPROVED=1)  ui/ui_styles.inc with the Imperial / Rebel / Pirate palettes
+#   the HUD layout     --layout-approved   (SWG_LAYOUT_APPROVED=1)    every other UI file
+# The icons and the palettes share ONE file, so that file is judged by its bytes, not its name: tools/uipatch
+# styles-kind rebuilds it from the game's own file and the bench's lists and says which of the two it holds (icons,
+# palettes, icons+palettes, or the untouched stock file). Anything else in that file, or a file that cannot be read,
+# is refused whatever was approved: no flag covers a change nobody can name.
+# UI art counts because a texture that shadows a stock one (texture/ui_rebel_final.dds) redraws the production screen
+# with no ui/ file in the archive. Remove a part of this check once he has said yes to that part.
+# No pipes here: under pipefail a `grep | grep -q` fails when the reader stops early, which read as "nothing found".
+live_ui_unapproved() {   # prints what the archive carries without approval; nothing printed = allowed
+	local src list found styles sheets layout names kind what="" icons=0 palettes=0; src=$(live_archive_src)
+	[ -f "$src" ] || return 0
+	list=$("$TRE" list "$src" 2>/dev/null) || { printf 'an archive that cannot be read'; return 0; }
+	found=$(awk '{ p = tolower($1); gsub(/\\/, "/", p); sub(/^(\.?\/)+/, "", p) }
+		p ~ /^ui\// || p ~ /^texture\/ui_/ {
+			if (p == "ui/ui_styles.inc") styles++
+			else if (p ~ /^texture\/ui_new_icons/) sheets++
+			else { layout++; if (layout <= 3) names = names $1 " " }
+		}
+		END { printf "%d %d %d %s", styles, sheets, layout, names }' <<<"$list") || { printf 'an archive whose list cannot be read'; return 0; }
+	read -r styles sheets layout names <<<"$found"
+	[[ "$styles" =~ ^[0-9]+$ && "$sheets" =~ ^[0-9]+$ && "$layout" =~ ^[0-9]+$ ]] || { printf 'an archive whose list cannot be read'; return 0; }
+	if (( styles > 0 )); then
+		kind=$(python3 "$REPO/tools/uipatch" styles-kind "$src" "$BENCH/tre-src" 2>/dev/null) || kind=unknown
+		case "$kind" in
+			stock) ;;
+			icons) icons=1 ;;
+			palettes) palettes=1 ;;
+			icons+palettes) icons=1; palettes=1 ;;
+			*) printf 'a ui/ui_styles.inc that is neither the colour icons nor the theme palettes as the bench builds them (it is judged by what it holds; no approval covers it)'; return 0 ;;
+		esac
+	fi
+	(( sheets > 0 )) && icons=1
+	if (( icons )) && [ "${SWG_ICONS_APPROVED:-}" != 1 ]; then
+		what="the colour icons (ui/ui_styles.inc and their sheets; --icons-approved or SWG_ICONS_APPROVED=1)"
+	fi
+	if (( palettes )) && [ "${SWG_PALETTES_APPROVED:-}" != 1 ]; then
+		what="${what:+$what and }the theme palettes (Imperial, Rebel and Pirate in ui/ui_styles.inc; --palettes-approved or SWG_PALETTES_APPROVED=1)"
+	fi
+	if (( layout > 0 )) && [ "${SWG_LAYOUT_APPROVED:-}" != 1 ]; then
+		what="${what:+$what and }the HUD layout ($layout files: $names...; --layout-approved or SWG_LAYOUT_APPROVED=1)"
+	fi
+	printf '%s' "$what"
 }
-live_ui_refusal() { printf '%s' "$(live_archive_src) carries ui/ui_styles.inc (or cannot be read): the UI change is not approved for production. Nothing deployed. With Chuck's yes: --icons-approved (deploy) or SWG_ICONS_APPROVED=1"; }
+# user.cfg [ClientUserInterface] paletteName: the client's default palette (it reads the key itself, default alpha_blue).
+# <file> <name> writes our two lines (a marker comment, then the key: the marker tells our line from one the player
+# wrote, which is never touched); <file> "" takes ours out again.
+FB_PALETTE_MARK='# test-server default theme: swg live client --bench writes the next line, swg live client removes it'
+live_client_palette() {
+	python3 - "$1" "$2" "$FB_PALETTE_MARK" <<'PY'
+import re, sys
+path, name, mark = sys.argv[1:4]
+raw = open(path, "rb").read().decode("latin-1")
+nl = "\r\n" if "\r\n" in raw else "\n"
+lines, kept, i = raw.split(nl), [], 0
+key = re.compile(r"^\s*paletteName\s*=")
+while i < len(lines):
+    if lines[i].strip() == mark:
+        i += 2 if i + 1 < len(lines) and key.match(lines[i + 1]) else 1
+        continue
+    kept.append(lines[i]); i += 1
+if name and not any(key.match(l) for l in kept):       # the player's own line wins: the file is left to them
+    heads = [n for n, l in enumerate(kept) if l.strip().lower() == "[clientuserinterface]"]
+    if heads:
+        kept[heads[0] + 1:heads[0] + 1] = [mark, "paletteName = %s" % name]
+    else:
+        while kept and kept[-1] == "":
+            kept.pop()
+        kept += ["", "[ClientUserInterface]", mark, "paletteName = %s" % name, ""]
+out = nl.join(kept)
+if out != raw:
+    open(path, "wb").write(out.encode("latin-1"))
+PY
+}
+live_ui_allowed() { [ -z "$(live_ui_unapproved)" ]; }
+live_ui_refusal() { printf '%s' "$(live_archive_src) carries $(live_ui_unapproved): that UI change is not approved for production. Nothing deployed. Each needs Chuck's yes"; }
 # a game folder pointed at production follows the deployed archive (tre install leaves it alone meanwhile)
 live_client_follow() {
 	[ -f "$1" ] && [ "$("$TRE" client-target)" = live ] || return 0
@@ -1406,7 +1489,7 @@ cmd_live() {
 		deploy)
 			shift
 			local restart=1 target="" yes=0 hooks=1
-			while [ $# -gt 0 ]; do case "$1" in --no-restart) restart=0 ;; --yes) yes=1 ;; --skip-hooks) hooks=0 ;; --icons-approved) export SWG_ICONS_APPROVED=1 ;; -*) die "usage: swg live deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks]   |   swg live deploy unstable --yes" ;; *) target=$1 ;; esac; shift; done
+			while [ $# -gt 0 ]; do case "$1" in --no-restart) restart=0 ;; --yes) yes=1 ;; --skip-hooks) hooks=0 ;; --icons-approved) export SWG_ICONS_APPROVED=1 ;; --palettes-approved) export SWG_PALETTES_APPROVED=1 ;; --layout-approved) export SWG_LAYOUT_APPROVED=1 ;; -*) die "usage: swg live deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] [--palettes-approved] [--layout-approved]   |   swg live deploy unstable --yes" ;; *) target=$1 ;; esac; shift; done
 			[ -d "$LIVE_ROOT/bin" ] || die "no live instance at $LIVE_ROOT (swg live init)"
 			live_require_starting_money
 			live_require_starter_stock
@@ -1473,14 +1556,21 @@ cmd_live() {
 			if [ -f "$ucfg" ]; then
 				if [ "$port" = 44453 ]; then sed -i 's/^# *\(0fd345d9 *= *true\)/\1/; s/^drawNetworkIds *= *0/drawNetworkIds = 1/' "$ucfg"; else sed -i 's/^\(0fd345d9 *= *true\)/# \1/; s/^drawNetworkIds *= *1/drawNetworkIds = 0/' "$ucfg"; fi
 				grep -q '^allowMultipleInstances' "$ucfg" || sed -i '/^\[ClientGame\]/a allowMultipleInstances = true   # several game windows at once (Final Boss; the server allows 4 characters an account)' "$ucfg"
-				say "$ucfg: client admin flag $( grep -q '^0fd345d9' "$ucfg" && echo on || echo off ), multiple instances $( grep -q '^allowMultipleInstances *= *true' "$ucfg" && echo on || echo off )"
+				# the default theme (for a character that has never chosen a palette): Imperial on the bench, the game's own
+				# on production. Only the lines this script wrote are ever removed; a paletteName the player set stays.
+				live_client_palette "$ucfg" "$( [ "$port" = 44453 ] && echo Imperial )" || warn "$ucfg: the default theme line could not be switched"
+				say "$ucfg: client admin flag $( grep -q '^0fd345d9' "$ucfg" && echo on || echo off ), multiple instances $( grep -q '^allowMultipleInstances *= *true' "$ucfg" && echo on || echo off ), default theme $( grep -qF "$FB_PALETTE_MARK" "$ucfg" && echo 'Imperial (test server)' || echo "not set by us" )"
 			fi
 			# the "(118) oid - name" labels: the client keeps drawNetworkIds in its SAVED machine options (an IFF it rewrites at
 			# exit and reloads over user.cfg), so the saved value is what counts — patched only while the game is closed
-			local mopt="$dir/swgemu_machineoptions.iff"
+			local mopt="$dir/swgemu_machineoptions.iff" mopt_unknown=""
 			if [ -f "$mopt" ]; then
-				if tasklist.exe 2>/dev/null | tr -d '\r' | grep -qi 'SWGEmu.exe'; then
+				local game=0; game_running || game=$?
+				if [ $game = 0 ]; then
 					warn "$mopt: the game is running — close it and run 'swg live client$( [ "$port" = 44453 ] && echo ' --bench')' again to switch the floating ids"
+				elif [ $game != 1 ]; then
+					mopt_unknown=1
+					warn "$mopt: cannot tell whether the game is running (${SWG_TASKLIST:-tasklist.exe} did not answer) — the file is left alone"
 				else
 					python3 - "$mopt" "$( [ "$port" = 44453 ] && echo 1 || echo 0 )" <<'PY'
 import struct, sys
@@ -1495,6 +1585,7 @@ PY
 			fi
 			say "$cfg: loginServerPort0=$port ($( [ "$port" = 44453 ] && echo 'the bench' || echo 'the live instance')); restart the game client (the Launchpad rewrites the port from its own server list: pick the server there too)"
 			[ $rc = 0 ] || die "port and finalboss.tre are switched, but swgemu_live.cfg could not be patched: the game will not load the archive until it lists it"
+			[ -z "${mopt_unknown:-}" ] || die "port and finalboss.tre are switched, but the floating ids are not: nothing said whether the game is running, and it rewrites that file when it exits. Close the game and run 'swg live client$( [ "$port" = 44453 ] && echo ' --bench')' again"
 			;;
 		status|"")
 			say "bench  $( is_running && echo "RUNNING pid $(core3_pid)" || echo STOPPED )  $BENCH @ $(git -C "$BENCH" rev-parse --short HEAD) ($(git -C "$BENCH" rev-parse --abbrev-ref HEAD))  login 44453"
@@ -1506,7 +1597,7 @@ PY
 			say "stable newest tag $(live_newest_tag || echo none) ($(git -C "$BENCH" rev-parse --short "$(live_newest_tag 2>/dev/null || echo HEAD)^{commit}" 2>/dev/null))   unstable @ $(git -C "$BENCH" rev-parse --short unstable 2>/dev/null)"
 			[ -f "$LABDIR/client-dir" ] && say "client $(grep -h '^loginServerPort0=' "$(cat "$LABDIR/client-dir")/swgemu_login.cfg" 2>/dev/null | head -n1 || echo '?')  ($(cat "$LABDIR/client-dir"))"
 			;;
-		*) die "usage: swg live init [--force] | tag [name] | deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] | sync | config | client [--bench] | status" ;;
+		*) die "usage: swg live init [--force] | tag [name] | deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] [--palettes-approved] [--layout-approved] | sync | config | client [--bench] | status" ;;
 	esac
 }
 

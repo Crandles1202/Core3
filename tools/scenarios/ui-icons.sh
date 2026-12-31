@@ -49,27 +49,62 @@ out=$(sandbox "$SWG" live client 2>&1); rc=$?
 rmdir "$T/client/swgemu_live.cfg"
 check "failed_cfg_patch_is_reported_as_switched" "$( (( rc != 0 )) && grep -q 'are switched, but' <<<"$out" && [ "$(client)|$(port)" = "live-archive|45453" ] && echo 1 || echo 0)"
 
+# "is the game running" before the game's saved options file is rewritten: a stubbed tasklist that says yes, says no,
+# fails, is missing, or lists thousands of processes first. Only "no" may touch the file; "cannot tell" must fail.
+mkdir -p "$T/stub"
+mopt="$T/client/swgemu_machineoptions.iff"
+ids() { python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(); i=d.find(b"drawNetworkIds"); print(struct.unpack("<i", d[i-24:i-20])[0])' "$mopt"; }
+fresh() { python3 -c 'import struct,sys; k=b"ClientUserInterface\0drawNetworkIds\0"; open(sys.argv[1],"wb").write(b"FORM\0\0\0\0OPTN"+b"INT "+struct.pack(">I",4+len(k))+struct.pack("<i",int(sys.argv[2]))+k)' "$mopt" "$1"; }
+stub() { printf '#!/bin/sh\n%s\n' "$2" > "$T/stub/$1"; chmod +x "$T/stub/$1"; }
+stub no      "printf 'Image Name   PID\\r\\nSystem   4\\r\\nexplorer.exe   812\\r\\n'"
+stub yes     "printf 'Image Name   PID\\r\\nexplorer.exe   812\\r\\nSWGEmu.exe   4242\\r\\n'"
+stub yesbig  "printf 'Image Name   PID\\r\\nswgemu.EXE   4242\\r\\n'; i=0; while [ \$i -lt 20000 ]; do echo \"svchost.exe   \$i Services 0 12,345 K\"; i=\$((i+1)); done"
+stub fails   "echo 'ERROR: access denied' >&2; exit 1"
+stub empty   "exit 0"
+stub garbage "echo 'wsl: interop is disabled'"
+rm -rf "$T/client/swgemu_live.cfg"; sandbox "$SWG" live client --bench >/dev/null 2>&1   # a clean bench-pointed folder to start from
+tasklist_case() {   # <check name> <stub> <want: ids after | rc 0 or fail>
+	fresh 1
+	local out rc=0; out=$(sandbox env SWG_TASKLIST="$T/stub/$2" "$SWG" live client 2>&1) || rc=$?
+	check_eq "$1" "$(ids)|$( (( rc == 0 )) && echo ok || echo fail )" "$3" "$(grep -i 'running\|floating' <<<"$out" | head -1 | cut -c1-160)"
+	sandbox env SWG_TASKLIST="$T/stub/no" "$SWG" live client --bench >/dev/null 2>&1
+}
+tasklist_case "game_closed_switches_the_ids"           no      "0|ok"
+tasklist_case "game_running_leaves_the_file"           yes     "1|ok"
+tasklist_case "game_running_in_a_long_list_is_seen"    yesbig  "1|ok"
+tasklist_case "tasklist_failing_is_cannot_tell"        fails   "1|fail"
+tasklist_case "tasklist_missing_is_cannot_tell"        nowhere "1|fail"
+tasklist_case "tasklist_silent_is_cannot_tell"         empty   "1|fail"
+tasklist_case "tasklist_garbage_is_cannot_tell"        garbage "1|fail"
+rm -f "$mopt"; sandbox "$SWG" live client >/dev/null 2>&1   # back to the live-pointed folder the next block expects
+
 # the deploy side (swg live sync runs the same step as deploy), in a throwaway copy of the tools with a fake bench, so
 # nothing real is read or written
 F="$T/repo"; mkdir -p "$F/tools" "$F/MMOCoreORB/bin/scripts" "$F/MMOCoreORB/bin/conf" "$F/MMOCoreORB/bin/tre" "$T/live/bin" "$T/home"
-cp "$REPO/tools/swg" "$REPO/tools/tre" "$F/tools/"; printf 'x' > "$F/MMOCoreORB/bin/core3"
-fake() { sandbox env -u SWG_ICONS_APPROVED HOME="$T/home" "$@"; }
+# the lock reads ui/ui_styles.inc by its bytes: the fake bench has the tools and lists that rebuild it, and the file
+# packed below is the colour-icon file of this checkout
+fake_ui_tools "$F"; ui_styles_kinds "$T"; printf 'x' > "$F/MMOCoreORB/bin/core3"
+fake() { sandbox env -u SWG_ICONS_APPROVED -u SWG_LAYOUT_APPROVED -u SWG_PALETTES_APPROVED HOME="$T/home" "$@"; }
 printf 'deployed-archive-not-a-tre' > "$F/MMOCoreORB/bin/tre/finalboss.tre"
-pack() { python3 - "$F/tools/tre" "$F/MMOCoreORB/bin/tre/finalboss.tre" "$1" <<'PY'
+pack() { python3 - "$F/tools/tre" "$F/MMOCoreORB/bin/tre/finalboss.tre" "$1" "${2:-}" <<'PY'
 import importlib.machinery, importlib.util, sys
 sys.dont_write_bytecode = True
 ld = importlib.machinery.SourceFileLoader("tre", sys.argv[1]); tre = importlib.util.module_from_spec(importlib.util.spec_from_loader("tre", ld)); ld.exec_module(tre)
-open(sys.argv[2], "wb").write(tre.tre_write({sys.argv[3]: b"x" * 64}))
+open(sys.argv[2], "wb").write(tre.tre_write({sys.argv[3]: open(sys.argv[4], "rb").read() if sys.argv[4] else b"x" * 64}))
 PY
 }
 pack string/fb_probe.stf
 fake "$F/tools/swg" live sync >/dev/null 2>&1
 check "deploy_updates_a_live_pointed_client" "$(cmp -s "$F/MMOCoreORB/bin/tre/finalboss.tre" "$T/client/finalboss.tre" && echo 1 || echo 0)"
-pack ui/ui_styles.inc
+pack ui/ui_styles.inc "$T/styles.icons"
 out=$(fake "$F/tools/swg" live sync 2>&1); rc=$?
 check "deploy_refuses_unapproved_ui" "$( (( rc != 0 )) && grep -q 'not approved' <<<"$out" && ! cmp -s "$F/MMOCoreORB/bin/tre/finalboss.tre" "$T/live/tre/finalboss.tre" && echo 1 || echo 0)"
 fake env SWG_ICONS_APPROVED=1 "$F/tools/swg" live sync >/dev/null 2>&1
 check "approved_ui_deploys" "$(cmp -s "$F/MMOCoreORB/bin/tre/finalboss.tre" "$T/live/tre/finalboss.tre" && echo 1 || echo 0)"
+# the yes is for the icons, not for the file name: a ui_styles.inc that is not the icon file stays out even with it
+pack ui/ui_styles.inc; rm -f "$T/live/tre/finalboss.tre"
+out=$(fake env SWG_ICONS_APPROVED=1 "$F/tools/swg" live sync 2>&1); rc=$?
+check "icons_yes_does_not_cover_another_styles_file" "$( (( rc != 0 )) && grep -q 'judged by what it holds' <<<"$out" && [ ! -e "$T/live/tre/finalboss.tre" ] && echo 1 || echo 0)"
 
 # a build without the icon sheets fails and writes no archive
 msg=$(SWG_UI_ASSETS="$T/assets" "$REPO/tools/tre" build --out "$T/none.tre" 2>&1); rc=$?
