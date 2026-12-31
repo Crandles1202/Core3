@@ -1980,3 +1980,30 @@ Built and checked offline only. No art exists yet and nothing here has been seen
   corners unscaled; that the tint multiplies; that the styles named here are only used where the spec says (they are
   shared styles: `tool_TL_in` and `mfd3` frame other windows too); that file order is draw order; the frame's
   `BackgroundOpacity='1.00'` is copied from stock pages that carry a background style.
+
+### The art drop (2026-12-31)
+
+- **The sheet is real art now, the switch still off.** `tre-src/ui-art/ui_fb_hud.png` (sha256 `7be372f1…3f1f`) came
+  from outside the team with a generator; the generator was read first (standard library, writes its one argument,
+  nothing else), run with `python3 -I` in an empty folder, and gave the same bytes. It is `tools/hudart_gen.py`.
+  Default archive unchanged (`4f8e7680…017c`); `tre build --shapes on` gives `3ef6908b…f844`, `shapes-kind` = `listed`,
+  `styles-kind` = `icons+palettes+shapes`. The packed DDS holds the PNG's pixels exactly (read back by a second reader).
+- **The generator has its own copy of the sprite table.** `SPR` in `tools/hudart_gen.py` repeats `SPRITES` in
+  `tools/uipatch`; nothing compares them or checks that the script still writes the committed sheet. `check-shapes`
+  judges the PNG, so a stale script cannot break a build, only mislead the next artist.
+- **What tints which piece** (read from the built `ui_styles.inc`): `back1` on `Icon.neutral`, every `Icon.button.<kind>`
+  but `3d`, `window.mfd.mfd_back / mfd2 / mfd3 / mfd3b` — so the slot, the button frames, the panel and the small box;
+  `radar` on the ring (two Image elements); `tool_TL_in` and `Icon.button.inv` (the thin box) carry no palette key.
+  Multiplying means the brightest a rim can be is the key itself: Imperial `back1` #4B5358 (Rebel #3F422D, Pirate
+  #53283B), and the plates' fills (grey 24 to 30) come out near #080909. Dark rims are the palette, not the drawing.
+- **`back1` is not a HUD key.** 113 styles in `ui_styles.inc` use it (24 toolbar button states, 29 space icon styles,
+  17 `New.buttons`, previous / next / add buttons, HUD and space tabs, scrollbar tracks, the chat and `mfd` frames,
+  the IME tool box, the space reticle and boxes) and 88 elements in 28 other stock files name it directly (space radar
+  and chat, droid command, crafting experiment, auction, matchmaking, ship windows). It is in the palette checks'
+  `grounds` (small text sits on it, held no lighter than the theme's panel for Rebel and to a lightness cap for
+  Pirate); it is a derived tone (stock lightness mapped through the theme's stops), not a value typed in the plan.
+  A frame colour of its own (a new key, or `PalColor` changed on the shapes' styles) touches nothing else.
+- **Things in the drawing only the game can settle:** the button frames, `hover` and `pressed` have nearly opaque
+  centres (alpha 236 to 244) — right if the style is drawn under the icon, an icon-hiding plate if over it; the
+  `corner` ornament's 3 px band carries the full rim, so stretched it is a line along the whole top and left edge that
+  fades only in the last 16 px (switched off); the bar strips are flat left to right, so `bar_caps` would change nothing.

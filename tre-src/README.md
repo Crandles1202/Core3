@@ -37,9 +37,12 @@ from the one the previous start saw.
 
 ## Art drop: the HUD shapes sheet
 
-One file: **`tre-src/ui-art/ui_fb_hud.png`**. Today it is a placeholder (plain outlines, the word PLACEHOLDER in the
-empty part); the real art replaces it under the same name. The drop needs no changes to the tools or the tests: the
-four UI scenarios read the switch and are green in both states (off with the placeholder, on with real art).
+One file: **`tre-src/ui-art/ui_fb_hud.png`**. Since 2026-12-31 it is real art (cut-corner plates, a ticked radar
+ring), drawn by a script: `python3 tools/hudart_gen.py OUT.png` writes the same bytes (standard library, a few seconds;
+change the look there, write the sheet again, then the steps below). The master switch is still off, so the art is
+not in the normal archive yet. Before that it was a placeholder (plain outlines, the word PLACEHOLDER in the empty
+part; `uipatch shapes-placeholder --force` draws it again). A new drop needs no changes to the tools or the tests: the
+four UI scenarios read the switch and are green with it off or on.
 
 - **Canvas:** 512x512, PNG, 8-bit RGBA, straight alpha, not interlaced. Greyscale (R = G = B) wherever a pixel is not
   fully transparent: the theme's colour is multiplied over it. The bar trough may be drawn in its final colour.
