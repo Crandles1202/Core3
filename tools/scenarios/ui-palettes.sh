@@ -52,8 +52,10 @@ list=$("$REPO/tools/tre" list "$T/built.tre" 2>/dev/null)
 check_eq "the_list_is_not_packed" "$(grep -c 'fb_palettes' <<<"$list")" "0"
 check_eq "one_styles_file" "$(grep -c '^ui/ui_styles\.inc ' <<<"$list")" "1"
 "$REPO/tools/tre" extract "$T/built.tre" ui/ui_styles.inc --out "$T/packed.inc" >/dev/null 2>&1
-check "packed_file_is_the_icons_and_the_palettes" "$(cmp -s "$T/packed.inc" "$T/styles.both" && echo 1 || echo 0)"
-check_eq "packed_file_is_known_as_both" "$(kind "$T/built.tre")" "icons+palettes"
+# (with the custom shapes switched on in fb_shapes.json the normal archive carries them too: ui_kind adds them)
+BOTH=$(ui_kind icons+palettes)
+check "packed_file_is_the_icons_and_the_palettes" "$(cmp -s "$T/packed.inc" "$(ui_styles_file "$T" "$BOTH")" && echo 1 || echo 0)" "$BOTH"
+check_eq "packed_file_is_known_as_both" "$(kind "$T/built.tre")" "$BOTH"
 mkdir -p "$T/packed/ui"
 for f in $(grep -o '^ui/ui_\(ground_hud\|pda\)[a-z_]*\.inc' <<<"$list"); do
 	"$REPO/tools/tre" extract "$T/built.tre" "$f" --out "$T/packed/$f" >/dev/null 2>&1
@@ -74,7 +76,11 @@ for ns in ("ground", "space"):
                                           "".join(a[k][1:3] + a[k][3:5] + a[k][5:7] for k in ("health", "stamina", "mind"))))
     print("%s.imperial_was=%s" % (ns, stock[ns]["Imperial"].attrs["text1"]))
 # the layout part of the archive is what the layout alone builds: the palettes ride beside it, not through it
-layout = up.layout_apply(os.path.join(up.REPO, "tre-src"), {})
+src = os.path.join(up.REPO, "tre-src")
+layout = up.layout_apply(src, {})
+shapes = up.shapes_load(src)
+if shapes is not None and shapes["shapes"] == "on":      # ... and the switched-on shapes pieces, when the list has them on
+    layout = {p: up.shapes_hud_patch(b.decode("latin-1"), shapes, p, up.shapes_on(shapes)).encode("latin-1") for p, b in layout.items()}
 same = [p for p in sorted(layout) if open(os.path.join(T, "packed", p), "rb").read() == layout[p]]
 print("layout=%d/%d" % (len(same), len(layout)))
 PY
@@ -92,7 +98,7 @@ check_eq "packed.the_hud_layout_files_are_what_the_layout_alone_builds" "$(line 
 # without the list there are no palettes: the same build is the colour-icon file again
 mkdir -p "$T/src"; cp -r "$REPO/tre-src/." "$T/src/"; rm -f "$T/src/ui/fb_palettes.json"
 msg=$("$REPO/tools/tre" build --src "$T/src" --out "$T/nopal.tre" 2>&1); rc=$?
-check_eq "build_without_the_list" "$rc|$(kind "$T/nopal.tre")" "0|icons" "$(tail -1 <<<"$msg")"
+check_eq "build_without_the_list" "$rc|$(kind "$T/nopal.tre")" "0|$(ui_kind icons)" "$(tail -1 <<<"$msg")"
 # a list written for another game file stops the build
 python3 - "$REPO/tre-src/ui/fb_palettes.json" "$T/src/ui/fb_palettes.json" <<'PY'
 import json, sys
@@ -119,7 +125,7 @@ if sys.argv[3] != "-":
 open(sys.argv[2], "wb").write(tre.tre_write(files))
 PY
 }
-sync() { env -u SWG_INSTANCE -u SWG_ICONS_APPROVED -u SWG_LAYOUT_APPROVED -u SWG_PALETTES_APPROVED SWG_LABDIR="$T/lab" SWG_LIVE_ROOT="$T/live" HOME="$T/home" "$@" "$F/tools/swg" live sync 2>&1; }
+sync() { env -u SWG_INSTANCE -u SWG_ICONS_APPROVED -u SWG_LAYOUT_APPROVED -u SWG_PALETTES_APPROVED -u SWG_SHAPES_APPROVED SWG_LABDIR="$T/lab" SWG_LIVE_ROOT="$T/live" HOME="$T/home" "$@" "$F/tools/swg" live sync 2>&1; }
 went() { cmp -s "$SRC" "$DST" && echo 1 || echo 0; }
 # try <name> <expect went 0|1> <env...> -- <styles file or -> <other paths...>
 try() {
@@ -181,9 +187,11 @@ printf '#!/usr/bin/env python3\nprint("icons")\nraise SystemExit(1)\n' > "$F/too
 try a_reader_that_fails_is_not_believed     0 $I $P $L -- "$T/styles.both"
 mv "$T/uipatch.held" "$F/tools/uipatch"
 # the real archive of this branch: icons, palettes and layout, so three yeses
-cp "$T/built.tre" "$SRC"; rm -f "$DST"; LAST=$(sync env $I $L)
+# (and the shapes' yes when fb_shapes.json has the shapes switched on: ui_shapes_yes is that approval, or nothing)
+S=$(ui_shapes_yes)
+cp "$T/built.tre" "$SRC"; rm -f "$DST"; LAST=$(sync env $I $L $S)
 check_eq "lock.this_branchs_archive_is_refused_with_the_icons_and_layout_yes" "$(went)|$(names)" "0|010"
-rm -f "$DST"; LAST=$(sync env $I $P $L)
+rm -f "$DST"; LAST=$(sync env $I $P $L $S)
 check_eq "lock.this_branchs_archive_deploys_with_all_three" "$(went)" "1" "$(tail -1 <<<"$LAST" | cut -c1-200)"
 usage=$(env -u SWG_INSTANCE SWG_LABDIR="$T/lab" SWG_LIVE_ROOT="$T/live" HOME="$T/home" "$F/tools/swg" live deploy --no-such-flag 2>&1)
 check "deploy_takes_the_palettes_flag" "$(grep -q -- '--palettes-approved' <<<"$usage" && grep -q -- '--palettes-approved) export SWG_PALETTES_APPROVED=1' "$REPO/tools/swg" && echo 1 || echo 0)"

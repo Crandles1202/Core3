@@ -1917,3 +1917,103 @@ stock files, the client binary's strings and Chuck's saved window positions, the
   `focus` / `owned` in `PALETTE_PLAN`); that `user.cfg` feeds the same config store the binary reads `paletteName`
   from, and that a character's saved choice wins over it; that the Options list shows `Pirate` (a `force_` prefix
   string beside the palette paths suggests some names are filtered); that the names show raw.
+
+## Custom shapes tooling: our own HUD art (feature/hudshapes, 2026-12-31)
+
+Built and checked offline only. No art exists yet and nothing here has been seen in the game client. The art spec
+(option A: one greyscale sheet, tinted by the theme) is not in the repo; its numbers are in `tools/uipatch`
+(`SPRITES`, `SPEC_POSITIONS`, `SLICE_GUIDES`) and `uipatch shapes-table` prints them.
+
+- **What there is.** `tre-src/ui-art/ui_fb_hud.png` (512x512, 8-bit RGBA) is the art, in git. `tre-src/ui/fb_shapes.json`
+  (written by `uipatch shapes-gen` from `SHAPES_PLAN`) says where the game's styles point into it. The build converts
+  the PNG to `texture/ui_fb_hud.dds` and patches `ui/ui_styles.inc` and, for the radar ring, `ui_ground_hud_radar.inc`
+  — after the icons, the palettes and the layout (`apply_all`).
+- **Nothing is built by default.** The list says `"shapes": "off"`: the archive is byte for byte the one without the
+  list (`ui-shapes` proves it against a copy of the sources with the list and the art removed; the art is not even
+  read). The PNG today is the placeholder `uipatch shapes-placeholder` draws, and a placeholder cannot be switched on:
+  `check-shapes` fails (`a_placeholder_is_never_switched_on`) and the build stops. "Is it the placeholder" is asked of
+  the pixels, so dropping real art in needs no code change.
+- **A look at it anyway:** `tools/tre build --shapes on[,piece,...] --out FILE` builds a throwaway archive with the
+  shapes in whatever the list says (plus the named switched-off pieces). It needs `--out`, the file may not be called
+  `finalboss.tre`, and there is no environment switch: `swg start` cannot pick it up by accident.
+- **PNG to DDS** (`png_read`, `dds_write`, standard library): uncompressed A8R8G8B8, one level, header written field
+  for field like the game's own uncompressed sheets — `check-shapes` decodes `ui_space_icons` (512) and `ui_radar_mask`
+  (128) and writes them back byte-identical. The stock `ui_rebel_final` is DXT5 since patch 10, so it is not the
+  reference. Refused: not a power of two, not square, above 512, anything but 8-bit RGBA, interlaced, damaged.
+- **Pieces and switches.** On when the master switch is on (mechanisms stock already uses): the toolbar slot and the
+  frame of each button kind, the status panel / small box / thin box 9-slices (the second of each pair is the first
+  mirrored, as stock builds the target's panel: a mirrored slot's rectangle is written right-to-left, one-pixel strips
+  are left alone), the three bar strips (every slot the middle column, as stock), the radar ring. Off, each behind its
+  own switch in `SHAPES_PLAN`, because only the running game can say whether the client draws them: `toolbar_hover`,
+  `toolbar_pressed` (a state style of its own per button), `bar_caps` (end caps; the trough gets two new slices),
+  `bar_frame` (a new 9-slice style and a new `fbBarFrame` page in each status window), `tag_frame` (a new style named
+  as `RStyleDefault` by the `Image` the code copies for every buff tag), `trough_tint` (`PalBgTint` on the seven
+  `NormalMax` pages of the player's and the target's bars; the spec said eight, the target has no fourth row),
+  `corners` (the corner ornaments from one drawing, turned). `check-shapes` names the off pieces (`SHAPES_OFF`):
+  switching one on in the plan fails until it is taken off that list too.
+- **First child on top.** In the stock HUD files the first child is drawn in front: the radar's `compassTop` ("over
+  the blips") comes before `blips`, and every status window's `back` is its last child. So the bar frame is written in
+  just before `back` (over the panel, under the bars). Read from the files, not seen in the client.
+- **The lock.** A fourth kind, `--shapes-approved` / `SWG_SHAPES_APPROVED=1`. `styles_variants` builds every kind of
+  before with and without the shapes (`shapes`, `icons+shapes`, `palettes+shapes`, `icons+palettes+shapes`), from the
+  pieces the bench's list has on; `texture/ui_fb_*` in an archive is shapes too (before this it would have counted as
+  layout). The shapes' HUD-file changes ride in the layout's files and need the layout's yes as well.
+- **The lock judges the sheet and the HUD files by content too** (QA round, 2026-12-31). The first version only named
+  `ui_styles.inc`, so a look archive whose switched-off piece changes nothing but a HUD file (`--shapes on,trough_tint`)
+  deployed with all four approvals, and so did the placeholder sheet. `uipatch shapes-kind ARCHIVE [SRC]` answers
+  `none | listed | placeholder | unknown`: *listed* = exactly `texture/ui_fb_hud.dds` (spelled so, once), equal to the
+  DDS of the bench's art, and every HUD file a shapes piece can change equal to the file the bench builds with its
+  switched-on pieces; *placeholder* is decided from the pixels and is refused whatever was approved; *unknown* (a
+  switched-off piece, another or changed sheet, a `ui_fb_*` file anywhere else in the archive, a changed HUD file, a
+  reader that fails) likewise. Checked for all seven switched-off pieces one by one, in `check-shapes` and through the
+  real lock in the scenario. A look archive with real art and only switched-on pieces is the archive the switch would
+  build, and deploys with the four approvals like that one.
+- **`tre install` refuses a look archive** (placeholder sheet, switched-off piece, or shapes while the list has them
+  off) unless `--look` is given; `tre build --shapes` refuses an `--out` that is a link, a hard link, a folder, or an
+  archive the server or game loads (it used to write through a symlink into `finalboss.tre`).
+- **Both states stay green.** `ui-icons`, `ui-layout`, `ui-palettes` and `ui-shapes` read the list's master switch
+  (`ui_kind`, `ui_shapes_yes` in `lib.sh`, `uipatch shapes_allowances`) and `ui-shapes` runs its experiments on copies
+  of the sources whose art and switch it sets itself, so the art drop (real art + `"shapes": "on"` + `shapes-gen`)
+  needs no test edits. Proven in a scratch copy with stand-in real art (`uipatch shapes-standin`).
+- **A check that uses the generator's own table proves nothing about the table.** Breaking `_MIRROR` left everything
+  green; the mirrored and turned rectangles are now literal values in `EXPECTED_TURNED` / `EXPECTED_CORNERS`.
+- **A PNG may declare any size.** The reader held a 2147483648x0 header for 12 s and ~8 GB before refusing; it now
+  refuses by the declared size before inflating, caps the inflate at the declared picture, and reports damaged chunks
+  as a refusal instead of a `struct.error`.
+- **Offline scenarios without touching the bench:** sourcing `lib.sh` sends a weather command to the bench console.
+  `SWG_OFFLINE=1 bash tools/scenarios/ui-shapes.sh` skips it (also for `ui-icons`, `ui-layout`, `ui-palettes`).
+- **Mutation runs** (57 cases: writer, reader, refusals, switches, slices, mirroring, each HUD rule, each art rule,
+  the build flags, the lock) all went red under the check that names the rule. Two things they found: the placeholder's
+  ring was drawn off its sprite and "every piece is drawn" still passed on the north marker alone (the ring has its
+  own radius rule; the drawing was fixed), and a first version mirrored one-pixel strips, which stock does not.
+- **Guesses in this build:** everything about how it draws. That a 9-slice with corners larger than 1 px draws its
+  corners unscaled; that the tint multiplies; that the styles named here are only used where the spec says (they are
+  shared styles: `tool_TL_in` and `mfd3` frame other windows too); that file order is draw order; the frame's
+  `BackgroundOpacity='1.00'` is copied from stock pages that carry a background style.
+
+### The art drop (2026-12-31)
+
+- **The sheet is real art now, the switch still off.** `tre-src/ui-art/ui_fb_hud.png` (sha256 `7be372f1…3f1f`) came
+  from outside the team with a generator; the generator was read first (standard library, writes its one argument,
+  nothing else), run with `python3 -I` in an empty folder, and gave the same bytes. It is `tools/hudart_gen.py`.
+  Default archive unchanged (`4f8e7680…017c`); `tre build --shapes on` gives `3ef6908b…f844`, `shapes-kind` = `listed`,
+  `styles-kind` = `icons+palettes+shapes`. The packed DDS holds the PNG's pixels exactly (read back by a second reader).
+- **The generator has its own copy of the sprite table.** `SPR` in `tools/hudart_gen.py` repeats `SPRITES` in
+  `tools/uipatch`; nothing compares them or checks that the script still writes the committed sheet. `check-shapes`
+  judges the PNG, so a stale script cannot break a build, only mislead the next artist.
+- **What tints which piece** (read from the built `ui_styles.inc`): `back1` on `Icon.neutral`, every `Icon.button.<kind>`
+  but `3d`, `window.mfd.mfd_back / mfd2 / mfd3 / mfd3b` — so the slot, the button frames, the panel and the small box;
+  `radar` on the ring (two Image elements); `tool_TL_in` and `Icon.button.inv` (the thin box) carry no palette key.
+  Multiplying means the brightest a rim can be is the key itself: Imperial `back1` #4B5358 (Rebel #3F422D, Pirate
+  #53283B), and the plates' fills (grey 24 to 30) come out near #080909. Dark rims are the palette, not the drawing.
+- **`back1` is not a HUD key.** 113 styles in `ui_styles.inc` use it (24 toolbar button states, 29 space icon styles,
+  17 `New.buttons`, previous / next / add buttons, HUD and space tabs, scrollbar tracks, the chat and `mfd` frames,
+  the IME tool box, the space reticle and boxes) and 88 elements in 28 other stock files name it directly (space radar
+  and chat, droid command, crafting experiment, auction, matchmaking, ship windows). It is in the palette checks'
+  `grounds` (small text sits on it, held no lighter than the theme's panel for Rebel and to a lightness cap for
+  Pirate); it is a derived tone (stock lightness mapped through the theme's stops), not a value typed in the plan.
+  A frame colour of its own (a new key, or `PalColor` changed on the shapes' styles) touches nothing else.
+- **Things in the drawing only the game can settle:** the button frames, `hover` and `pressed` have nearly opaque
+  centres (alpha 236 to 244) — right if the style is drawn under the icon, an icon-hiding plate if over it; the
+  `corner` ornament's 3 px band carries the full rim, so stretched it is a line along the whole top and left edge that
+  fades only in the last 16 px (switched off); the bar strips are flat left to right, so `bar_caps` would change nothing.

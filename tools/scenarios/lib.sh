@@ -152,14 +152,26 @@ bot_errors() { grep -a "ERROR" "$BOTLOG" | sed 's/^/   bot: /'; }
 # A throwaway copy of the tools that judge an archive's UI files (the production lock reads ui/ui_styles.inc by its
 # bytes, which takes tools/uipatch, the lists under tre-src/ui and the game's own archives), for a scenario that runs
 # `swg live sync` against a fake bench: fake_ui_tools <dir>. And the ui_styles.inc this checkout builds, one file per
-# kind: ui_styles_kinds <dir> writes <dir>/styles.{stock,icons,palettes,both}.
+# kind: ui_styles_kinds <dir> writes <dir>/styles.{stock,icons,palettes,both} and, with the custom shapes' list there,
+# each of them again with the shapes: styles.{shapes,icons+shapes,palettes+shapes,icons+palettes+shapes}.
 fake_ui_tools() {
 	mkdir -p "$1/tools" "$1/tre-src/ui" "$1/MMOCoreORB/bin/conf"
 	cp "$REPO/tools/swg" "$REPO/tools/tre" "$REPO/tools/uipatch" "$REPO/tools/worldedit" "$REPO/tools/lotsurvey" "$1/tools/"
 	cp "$REPO"/tre-src/ui/fb_*.json "$1/tre-src/ui/"
+	[ -d "$REPO/tre-src/ui-art" ] && cp -r "$REPO/tre-src/ui-art" "$1/tre-src/"
 	cp "$REPO/MMOCoreORB/bin/conf/config.lua" "$1/MMOCoreORB/bin/conf/"
 	printf 'TrePath = "%s"\n' "$(dirname "$("$REPO/tools/tre" bench-archive)")" > "$1/MMOCoreORB/bin/conf/config-local.lua"
 }
+# The custom shapes' master switch in this checkout's list (on | off; off without a list), and a styles kind as the
+# normal build makes it in that state: ui_kind icons+palettes -> icons+palettes, or icons+palettes+shapes when on.
+# ui_styles_file <dir> <kind> -> the file ui_styles_kinds wrote for that kind. UI_SHAPES_YES is the approval the
+# normal archive needs on top of the others in that state (empty while the shapes are off).
+ui_shapes_master() { python3 -c 'import json,sys
+try: print(json.load(open(sys.argv[1]))["shapes"])
+except OSError: print("off")' "$REPO/tre-src/ui/fb_shapes.json"; }
+ui_kind() { if [ "$(ui_shapes_master)" = on ]; then [ "$1" = stock ] && echo shapes || echo "$1+shapes"; else echo "$1"; fi; }
+ui_styles_file() { [ "$2" = icons+palettes ] && echo "$1/styles.both" || echo "$1/styles.$2"; }
+ui_shapes_yes() { [ "$(ui_shapes_master)" = on ] && echo SWG_SHAPES_APPROVED=1 || echo SWG_UNUSED=1; }
 ui_styles_kinds() {
 	python3 - "$REPO/tools/uipatch" "$1" <<'PY'
 import importlib.machinery, importlib.util, os, sys
@@ -172,4 +184,5 @@ PY
 
 # Clear skies before every scenario (the sandstorm scenario sets its own afterwards): a natural Tatooine storm sends
 # Tusken raiders to the outskirts where scenarios park their characters, and a dead character fails everything.
-if [ "${SCENARIO:-}" != "sandstorm" ]; then lab "weatherSet:tatooine:0" 8 >/dev/null 2>&1 || true; fi
+# SWG_OFFLINE=1 (a scenario that needs no server, run by hand while someone else holds the bench): no console call at all.
+if [ "${SCENARIO:-}" != "sandstorm" ] && [ -z "${SWG_OFFLINE:-}" ]; then lab "weatherSet:tatooine:0" 8 >/dev/null 2>&1 || true; fi

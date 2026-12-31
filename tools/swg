@@ -1303,46 +1303,70 @@ live_archive_src() {
 }
 # UI changes are test only until Chuck says yes, each kind on its own: an archive that carries ANY UI file goes to
 # production only when every kind in it is approved. A UI file is anything under ui/ and any UI art (texture/ui_*),
-# whatever the case of its path or the slashes (the game looks paths up without regard to case). Three kinds:
+# whatever the case of its path or the slashes (the game looks paths up without regard to case). Four kinds:
 #   the colour icons   --icons-approved    (SWG_ICONS_APPROVED=1)     ui/ui_styles.inc with the icon changes, texture/ui_new_icons*
 #   the theme palettes --palettes-approved (SWG_PALETTES_APPROVED=1)  ui/ui_styles.inc with the Imperial / Rebel / Pirate palettes
+#   the custom shapes  --shapes-approved   (SWG_SHAPES_APPROVED=1)    ui/ui_styles.inc pointed at our own art, any file named ui_fb_*
 #   the HUD layout     --layout-approved   (SWG_LAYOUT_APPROVED=1)    every other UI file
-# The icons and the palettes share ONE file, so that file is judged by its bytes, not its name: tools/uipatch
-# styles-kind rebuilds it from the game's own file and the bench's lists and says which of the two it holds (icons,
-# palettes, icons+palettes, or the untouched stock file). Anything else in that file, or a file that cannot be read,
-# is refused whatever was approved: no flag covers a change nobody can name.
+# The icons, the palettes and the shapes share ONE file, so that file is judged by its bytes, not its name: tools/uipatch
+# styles-kind rebuilds it from the game's own file and the bench's lists and says which of them it holds (icons,
+# palettes, shapes, any mix joined with +, or the untouched stock file). Anything else in that file, or a file that
+# cannot be read, is refused whatever was approved: no flag covers a change nobody can name. That includes a build with
+# a shapes piece that is still switched off in the bench's list (tre build --shapes on,<piece>).
+# The shapes' HUD-file changes (the radar ring, a frame element) ride in the layout's files and need the layout's yes
+# as well. tools/uipatch shapes-kind judges the rest of the shapes by content: the sheet must be the one the bench's
+# art makes (the placeholder drawing is refused whatever was approved), and every HUD file a shapes piece can change
+# must be the file the bench builds with the pieces its list has switched on - so a look archive with a switched-off
+# piece (tre build --shapes on,<piece>) never deploys, whichever file the piece lives in. A file named ui_fb_* counts
+# as shapes wherever it lies in the archive, and only texture/ui_fb_hud.dds can be the bench's.
 # UI art counts because a texture that shadows a stock one (texture/ui_rebel_final.dds) redraws the production screen
 # with no ui/ file in the archive. Remove a part of this check once he has said yes to that part.
 # No pipes here: under pipefail a `grep | grep -q` fails when the reader stops early, which read as "nothing found".
 live_ui_unapproved() {   # prints what the archive carries without approval; nothing printed = allowed
-	local src list found styles sheets layout names kind what="" icons=0 palettes=0; src=$(live_archive_src)
+	local src list found styles sheets art layout names kind skind part what="" icons=0 palettes=0 shapes=0; src=$(live_archive_src)
 	[ -f "$src" ] || return 0
 	list=$("$TRE" list "$src" 2>/dev/null) || { printf 'an archive that cannot be read'; return 0; }
-	found=$(awk '{ p = tolower($1); gsub(/\\/, "/", p); sub(/^(\.?\/)+/, "", p) }
-		p ~ /^ui\// || p ~ /^texture\/ui_/ {
+	found=$(awk '{ p = tolower($1); gsub(/\\/, "/", p); gsub(/\/+/, "/", p); sub(/^(\.?\/)+/, "", p) }
+		p ~ /^ui\// || p ~ /^texture\/(.*\/)?ui_[^\/]*$/ || p ~ /(^|\/)ui_fb_[^\/]*$/ {
 			if (p == "ui/ui_styles.inc") styles++
+			else if (p ~ /(^|\/)ui_fb_[^\/]*$/) art++
 			else if (p ~ /^texture\/ui_new_icons/) sheets++
 			else { layout++; if (layout <= 3) names = names $1 " " }
 		}
-		END { printf "%d %d %d %s", styles, sheets, layout, names }' <<<"$list") || { printf 'an archive whose list cannot be read'; return 0; }
-	read -r styles sheets layout names <<<"$found"
-	[[ "$styles" =~ ^[0-9]+$ && "$sheets" =~ ^[0-9]+$ && "$layout" =~ ^[0-9]+$ ]] || { printf 'an archive whose list cannot be read'; return 0; }
+		END { printf "%d %d %d %d %s", styles, sheets, art, layout, names }' <<<"$list") || { printf 'an archive whose list cannot be read'; return 0; }
+	read -r styles sheets art layout names <<<"$found"
+	[[ "$styles" =~ ^[0-9]+$ && "$sheets" =~ ^[0-9]+$ && "$art" =~ ^[0-9]+$ && "$layout" =~ ^[0-9]+$ ]] || { printf 'an archive whose list cannot be read'; return 0; }
 	if (( styles > 0 )); then
 		kind=$(python3 "$REPO/tools/uipatch" styles-kind "$src" "$BENCH/tre-src" 2>/dev/null) || kind=unknown
 		case "$kind" in
 			stock) ;;
-			icons) icons=1 ;;
-			palettes) palettes=1 ;;
-			icons+palettes) icons=1; palettes=1 ;;
-			*) printf 'a ui/ui_styles.inc that is neither the colour icons nor the theme palettes as the bench builds them (it is judged by what it holds; no approval covers it)'; return 0 ;;
+			icons|palettes|shapes|icons+palettes|icons+shapes|palettes+shapes|icons+palettes+shapes)
+				for part in ${kind//+/ }; do
+					case "$part" in icons) icons=1 ;; palettes) palettes=1 ;; shapes) shapes=1 ;; esac
+				done ;;
+			*) printf 'a ui/ui_styles.inc that is neither the colour icons, the theme palettes nor the custom shapes as the bench builds them (it is judged by what it holds; no approval covers it)'; return 0 ;;
 		esac
 	fi
 	(( sheets > 0 )) && icons=1
+	# the shapes outside that file (their sheet, the HUD files a piece changes) are judged by content too: only the
+	# sheet the bench's art makes and the pieces the bench's list has switched on can be approved at all
+	if (( styles + sheets + art + layout > 0 )); then
+		skind=$(python3 "$REPO/tools/uipatch" shapes-kind "$src" "$BENCH/tre-src" 2>/dev/null) || skind=unknown
+		case "$skind" in
+			none) ;;
+			listed) shapes=1 ;;
+			placeholder) printf 'the PLACEHOLDER shapes sheet (texture/ui_fb_*: the script-drawn stand-in, not art; no approval covers it)'; return 0 ;;
+			*) printf 'custom shapes that are not the ones the bench builds (a piece that is still switched off, another or changed sheet ui_fb_*, or a changed HUD file; it is judged by what it holds; no approval covers it)'; return 0 ;;
+		esac
+	fi
 	if (( icons )) && [ "${SWG_ICONS_APPROVED:-}" != 1 ]; then
 		what="the colour icons (ui/ui_styles.inc and their sheets; --icons-approved or SWG_ICONS_APPROVED=1)"
 	fi
 	if (( palettes )) && [ "${SWG_PALETTES_APPROVED:-}" != 1 ]; then
 		what="${what:+$what and }the theme palettes (Imperial, Rebel and Pirate in ui/ui_styles.inc; --palettes-approved or SWG_PALETTES_APPROVED=1)"
+	fi
+	if (( shapes )) && [ "${SWG_SHAPES_APPROVED:-}" != 1 ]; then
+		what="${what:+$what and }the custom shapes (our own HUD art: ui/ui_styles.inc pointed at texture/ui_fb_*; --shapes-approved or SWG_SHAPES_APPROVED=1)"
 	fi
 	if (( layout > 0 )) && [ "${SWG_LAYOUT_APPROVED:-}" != 1 ]; then
 		what="${what:+$what and }the HUD layout ($layout files: $names...; --layout-approved or SWG_LAYOUT_APPROVED=1)"
@@ -1489,7 +1513,7 @@ cmd_live() {
 		deploy)
 			shift
 			local restart=1 target="" yes=0 hooks=1
-			while [ $# -gt 0 ]; do case "$1" in --no-restart) restart=0 ;; --yes) yes=1 ;; --skip-hooks) hooks=0 ;; --icons-approved) export SWG_ICONS_APPROVED=1 ;; --palettes-approved) export SWG_PALETTES_APPROVED=1 ;; --layout-approved) export SWG_LAYOUT_APPROVED=1 ;; -*) die "usage: swg live deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] [--palettes-approved] [--layout-approved]   |   swg live deploy unstable --yes" ;; *) target=$1 ;; esac; shift; done
+			while [ $# -gt 0 ]; do case "$1" in --no-restart) restart=0 ;; --yes) yes=1 ;; --skip-hooks) hooks=0 ;; --icons-approved) export SWG_ICONS_APPROVED=1 ;; --palettes-approved) export SWG_PALETTES_APPROVED=1 ;; --shapes-approved) export SWG_SHAPES_APPROVED=1 ;; --layout-approved) export SWG_LAYOUT_APPROVED=1 ;; -*) die "usage: swg live deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] [--palettes-approved] [--shapes-approved] [--layout-approved]   |   swg live deploy unstable --yes" ;; *) target=$1 ;; esac; shift; done
 			[ -d "$LIVE_ROOT/bin" ] || die "no live instance at $LIVE_ROOT (swg live init)"
 			live_require_starting_money
 			live_require_starter_stock
@@ -1597,7 +1621,7 @@ PY
 			say "stable newest tag $(live_newest_tag || echo none) ($(git -C "$BENCH" rev-parse --short "$(live_newest_tag 2>/dev/null || echo HEAD)^{commit}" 2>/dev/null))   unstable @ $(git -C "$BENCH" rev-parse --short unstable 2>/dev/null)"
 			[ -f "$LABDIR/client-dir" ] && say "client $(grep -h '^loginServerPort0=' "$(cat "$LABDIR/client-dir")/swgemu_login.cfg" 2>/dev/null | head -n1 || echo '?')  ($(cat "$LABDIR/client-dir"))"
 			;;
-		*) die "usage: swg live init [--force] | tag [name] | deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] [--palettes-approved] [--layout-approved] | sync | config | client [--bench] | status" ;;
+		*) die "usage: swg live init [--force] | tag [name] | deploy [<chuck-stable-tag>] [--no-restart] [--skip-hooks] [--icons-approved] [--palettes-approved] [--shapes-approved] [--layout-approved] | sync | config | client [--bench] | status" ;;
 	esac
 }
 

@@ -27,7 +27,25 @@ and space). Looks only: nothing reads or sets a character's faction.
   uipatch check-palettes  build the file in memory and hold it to the stock one and to the colour rules
   uipatch palette-table   the colour of every key, by group
   uipatch styles-kind ARCHIVE [SRC]   what the archive's ui/ui_styles.inc holds, by its bytes: none | stock | icons |
-                          palettes | icons+palettes | unknown (the production lock asks this; each kind has its own yes)
+                          palettes | shapes | a mix joined with + (icons+palettes+shapes) | unknown (the production
+                          lock asks this; each kind has its own yes)
+
+and the custom shapes (our own HUD art; test only, and OFF until real art exists): tre-src/ui/fb_shapes.json, the game's
+styles pointed at rectangles of one greyscale sheet of our own, tre-src/ui-art/ui_fb_hud.png, which is packed as
+texture/ui_fb_hud.dds (uncompressed 32-bit, no mipmaps). Nothing of it is built unless the list says "shapes": "on".
+
+  uipatch shapes-gen          write tre-src/ui/fb_shapes.json from SHAPES_PLAN below and the stock files
+  uipatch check-shapes        the art that is there against the drawing rules, the PNG reader and DDS writer, and the
+                              build with the shapes on held to the build without them (this is the art drop's check)
+  uipatch shapes-table        what to draw where: every drawing's place, size and slices
+  uipatch shapes-placeholder [--force]   draw the placeholder sheet (never over real art without --force)
+  uipatch png2dds IN.png OUT.dds         the conversion alone (refuses what cannot be a UI sheet)
+  uipatch shapes-standin [--placeholder] OUT.png   test art to any file: stand-in "real art" (the placeholder without
+                              its mark, not art either), or the placeholder itself
+  uipatch shapes-kind ARCHIVE [SRC]      what the archive holds of the shapes, by content: none | listed (the sheet
+                              and HUD files this checkout builds with the pieces that are switched on) | placeholder |
+                              unknown (a switched-off piece, another sheet, a changed file); the production lock asks
+  tools/tre build --shapes on[,PIECE...] --out FILE   a throwaway archive with the shapes built in, for a look
 
 Positions are the DEFAULTS of a character that has no saved window positions: the client keeps every HUD window's
 place per character (profiles/<account>/<galaxy>/<oid>.uis) and those win; /ui hudReset in game drops them.
@@ -45,6 +63,7 @@ import os
 import re
 import struct
 import sys
+import zlib
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -207,11 +226,14 @@ def apply(src, files):
     return files
 
 
-def apply_all(src, files):
-    """tools/tre's hook: the colour icons, then the theme palettes, then the HUD layout."""
+def apply_all(src, files, shapes=None):
+    """tools/tre's hook: the colour icons, then the theme palettes, then the HUD layout, then the custom shapes (which
+    do nothing unless their list says "on"; shapes = a list of extra piece names builds them anyway, for a throwaway
+    archive: tools/tre build --shapes on[,piece...] --out FILE)."""
     apply(src, files)
     palettes_apply(src, files)
     layout_apply(src, files)
+    shapes_apply(src, files, shapes)
     return files
 
 
@@ -491,6 +513,12 @@ def styles_variants(src):
         out["palettes"] = palette_patch(stock, pal)
         if "icons" in out:
             out["icons+palettes"] = palette_patch(out["icons"], pal)
+    # the custom shapes ride on top of any of those, with the pieces the list has switched on (whatever its master
+    # switch says: the lock must be able to name them). A build with other pieces is "unknown" and never deploys.
+    sh = shapes_load(src)
+    if sh is not None and hashlib.sha256(stock.encode("latin-1")).hexdigest() == sh["base_sha256"]:
+        for kind in list(out):
+            out["shapes" if kind == "stock" else kind + "+shapes"] = shapes_styles_patch(out[kind], sh, shapes_on(sh))
     return out
 
 
@@ -510,7 +538,7 @@ def styles_kind_cmd(archive, src):
         loader.exec_module(tre)
         with open(archive, "rb") as fh:
             recs = tre.tre_read(fh.read())
-        blobs = [r.data() for r in recs if re.sub(r"^(\.?/)+", "", r.name.lower().replace("\\", "/")) == TARGET]
+        blobs = [r.data() for r in recs if _norm(r.name) == TARGET]
         if not blobs:
             print("none")
             return 0
@@ -1305,11 +1333,14 @@ NEEDED = [
 ]
 
 
-def shown_problems(stock, built, chat):
+def shown_problems(stock, built, chat, allowed=None, may_add=()):
     """What a set of patched HUD files hides, dims, restyles or shrinks to nothing that the lists above do not allow.
     stock, built: {path: text} of the same files. Returns ({check name: [problem]}, the differences that are allowed):
     'hides_only_what_it_may', 'nothing_shrinks_to_nothing' and one name per NEEDED piece."""
-    allowed = {**MAY_CHANGE, **MAY_CHANGE_CHAT[chat]}
+    if allowed is None:
+        allowed = {**MAY_CHANGE, **MAY_CHANGE_CHAT[chat]}
+    allowed = dict(allowed)
+    allowed.update(((p, k, "+"), ...) for p, k in may_add)       # an element the list may add (the custom shapes)
     out = {"hides_only_what_it_may": [], "nothing_shrinks_to_nothing": []}
     out.update((name, []) for name, _, _ in NEEDED)
     bad, seen = {}, set()                                # bad: {(path, key): [problem]}
@@ -1318,6 +1349,9 @@ def shown_problems(stock, built, chat):
         a, b = tree(stock[path])[1], tree(built[path])[1]
         trees[path] = b
         for key in sorted(set(a) | set(b)):
+            if key not in a and (path, key, "+") in allowed:
+                seen.add((path, key, "+"))
+                continue
             if key not in a or key not in b:
                 bad.setdefault((path, key), []).append("%s %s" % (key, "added" if key not in a else "gone"))
                 continue
@@ -1396,8 +1430,8 @@ def layout_check(src):
     ok("chat_choice_is_known", spec["chat"] in CHAT_CHOICES and sorted(spec["chat_variants"]) == sorted(CHAT_CHOICES), spec["chat"])
 
     # the colour icons' file is not ours to touch, and comes out the same with and without the layout
-    with_layout = apply_all(src, {})
     icons_only = palettes_apply(src, apply(src, {}))      # everything that is built before the layout step
+    with_layout = layout_apply(src, dict(icons_only))     # (the custom shapes come after it and have their own check)
     ok("icon_file_is_byte_identical", with_layout[TARGET] == icons_only[TARGET] and TARGET not in spec["files"])
     ok("only_ground_hud_files", all(re.match(r"ui/ui_(ground_hud|pda)[a-z_]*\.inc$", p) and "space" not in p for p in spec["files"]),
        ", ".join(sorted(p[6:] for p in spec["files"])))
@@ -1600,6 +1634,1533 @@ def layout_check(src):
     return 1 if fails else 0
 
 
+# ------------------------------------------------------------------ custom shapes (our own HUD art)
+#
+# One greyscale sheet of our own, tinted by whichever theme the player picked (the art spec's option A): the art is a
+# PNG in git (tre-src/ui-art/ui_fb_hud.png), packed as texture/ui_fb_hud.dds, and the stock styles are pointed at
+# rectangles of it. tre-src/ui/fb_shapes.json is the list, written by `uipatch shapes-gen` from SHAPES_PLAN below.
+#
+# Nothing of this is built unless the list says "shapes": "on". Until real art exists the PNG is the placeholder that
+# `uipatch shapes-placeholder` draws (plain outlines), and a placeholder cannot be switched on: the check fails and the
+# build stops. `tools/tre build --shapes on[,piece...] --out FILE` builds a throwaway archive with them regardless.
+
+SHAPES = "ui/fb_shapes.json"
+SHEET = "ui_fb_hud"
+SHEET_SIZE = 512
+ART = "ui-art/%s.png" % SHEET
+SHEET_PATH = "texture/%s.dds" % SHEET
+MAX_SHEET = 512                     # the largest stock sheet with alpha; nothing bigger is proven to load
+GAP = 2                             # transparent pixels between two sprites
+
+# Where each drawing sits on the sheet: name -> (x, y, w, h, kind, corner or cap size). The positions are the art
+# spec's table ("what to draw first"); bar_frame and tag_frame are the two pieces the spec left for later.
+#   image  one whole drawing            nine  a 9-slice of 2c+3 with c x c corners and 3 px bands
+#   bar    a horizontal 3-slice of 2c+3 ring  the radar ring, clear inside radius RING_CLEAR
+SPRITES = collections.OrderedDict((
+    ("slot", (2, 2, 56, 56, "image", 0)),
+    ("combat1", (62, 2, 56, 56, "image", 0)),
+    ("combat2", (122, 2, 56, 56, "image", 0)),
+    ("combat3", (182, 2, 56, 56, "image", 0)),
+    ("social", (242, 2, 56, 56, "image", 0)),
+    ("ui", (302, 2, 56, 56, "image", 0)),
+    ("hover", (362, 2, 56, 56, "image", 0)),
+    ("pressed", (422, 2, 56, 56, "image", 0)),
+    ("panel", (2, 62, 35, 35, "nine", 16)),
+    ("box", (42, 62, 23, 23, "nine", 10)),
+    ("thin", (70, 62, 15, 15, "nine", 6)),
+    ("bar_fill", (90, 62, 11, 6, "bar", 4)),
+    ("bar_trough", (106, 62, 11, 6, "bar", 4)),
+    ("bar_past", (122, 62, 11, 6, "bar", 4)),
+    ("bar_frame", (138, 62, 15, 15, "nine", 6)),
+    ("tag_frame", (158, 62, 24, 24, "image", 0)),
+    ("ring", (2, 254, 256, 256, "ring", 0)),
+    ("corner", (262, 254, 35, 35, "nine", 16)),
+))
+RING_CLEAR = 100                    # the radar draws its terrain and blips inside this radius
+PLACEHOLDER_MARK = (288, 338, 200, 23)   # where the placeholder says what it is (outside every sprite)
+
+BUTTON_KINDS = ("neutral", "combat1", "combat2", "combat3", "social", "ui", "3d")
+BUTTON_STATES = ("default", "disabled", "hover", "activated")
+HAM_ROWS = [("GroundHUD.MFDStatus.composite.ham", "hamf"), ("GroundHUD.Target.status.composite.ham", "ham")]
+BAR_FRAME_MARGIN = 2
+
+# The switches. "shapes" is the master one. Each piece has its own; a piece is OFF when only a look at the running game
+# can say whether the client draws it (the reason is written beside it and goes into the list). Change a switch here,
+# then `uipatch shapes-gen` and `uipatch check-shapes` (which names the pieces that are meant to be off).
+SHAPES_PLAN = {
+    "shapes": "off",
+    "trough_key": "accentdark",
+    "pieces": collections.OrderedDict((
+        ("toolbar_slots", (True, "")),
+        ("panels", (True, "")),
+        ("small_boxes", (True, "")),
+        ("thin_boxes", (True, "")),
+        ("bars", (True, "")),
+        ("radar_ring", (True, "")),
+        ("toolbar_hover", (False, "does the client ever show the hover state style on a toolbar button?")),
+        ("toolbar_pressed", (False, "which state style does the client show for a running or default action?")),
+        ("bar_caps", (False, "do 4 px end caps survive on a bar that is only a few pixels wide?")),
+        ("bar_frame", (False, "a new element in the status windows: is it drawn, behind the bars, where the file says?")),
+        ("tag_frame", (False, "does an Image draw an RStyleDefault behind its picture, and do the copies the code makes keep it?")),
+        ("trough_tint", (False, "the trough follows a palette key instead of its own colour: is the result readable?")),
+        ("corners", (False, "which way round each stock corner ornament is drawn (one drawing, mirrored and flipped)")),
+    )),
+}
+PIECE_NEEDS = {"toolbar_hover": ["toolbar_slots"], "toolbar_pressed": ["toolbar_slots"], "bar_caps": ["bars"],
+               "trough_tint": ["bars"]}
+
+
+# ---- PNG in, DDS out (standard library only)
+
+class ArtError(ValueError):
+    pass
+
+
+PNG_MAX_SIDE = 2 * MAX_SHEET        # nothing larger is ever decoded (a file may declare any size it likes)
+
+
+def png_read(blob):
+    """(width, height, RGBA bytes, top row first) of an 8-bit RGBA PNG. Anything else is refused (ArtError), and the
+    size a file declares is held to PNG_MAX_SIDE before a byte of it is inflated."""
+    if blob[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ArtError("not a PNG file")
+    pos, head, data = 8, None, []
+    while pos < len(blob):
+        if pos + 12 > len(blob):
+            raise ArtError("a damaged PNG file (it ends inside a chunk)")
+        n, kind = struct.unpack(">I4s", blob[pos:pos + 8])
+        if pos + 12 + n > len(blob):
+            raise ArtError("a damaged PNG file (chunk %s runs past the end of the file)" % kind.decode("latin-1"))
+        body = blob[pos + 8:pos + 8 + n]
+        if zlib.crc32(kind + body) & 0xFFFFFFFF != struct.unpack(">I", blob[pos + 8 + n:pos + 12 + n])[0]:
+            raise ArtError("a damaged PNG file (chunk %s fails its checksum)" % kind.decode("latin-1"))
+        pos += 12 + n
+        if kind == b"IHDR":
+            if n != 13 or head is not None:
+                raise ArtError("a damaged PNG file (its header chunk is %d bytes, not 13)" % n)
+            head = struct.unpack(">IIBBBBB", body)
+            if not 1 <= head[0] <= PNG_MAX_SIDE or not 1 <= head[1] <= PNG_MAX_SIDE:
+                raise ArtError("oversize: the file says it is %dx%d; a sheet with alpha may be %dx%d at most"
+                               % (head[0], head[1], MAX_SHEET, MAX_SHEET))
+        elif head is None:
+            raise ArtError("a damaged PNG file (it does not start with its header chunk)")
+        elif kind == b"IDAT":
+            data.append(body)
+        elif kind == b"IEND":
+            break
+    if head is None:
+        raise ArtError("a PNG file without a header")
+    w, h, depth, ctype, _, _, interlace = head
+    if (depth, ctype) != (8, 6):
+        names = {0: "greyscale", 2: "RGB without alpha", 3: "palette", 4: "greyscale with alpha", 6: "RGBA"}
+        raise ArtError("wrong mode: %d-bit %s; it must be 8-bit RGBA (straight alpha)" % (depth, names.get(ctype, "type %d" % ctype)))
+    if interlace:
+        raise ArtError("wrong mode: an interlaced PNG; save it without interlacing")
+    stride = w * 4
+    try:
+        z = zlib.decompressobj()
+        raw = z.decompress(b"".join(data), (stride + 1) * h + 1)      # never more than the declared picture
+    except zlib.error as e:
+        raise ArtError("a damaged PNG file (%s)" % e)
+    if len(raw) != (stride + 1) * h:
+        raise ArtError("a damaged PNG file (pixel data is not %dx%d)" % (w, h))
+    out, prev = bytearray(), bytearray(stride)
+    for y in range(h):
+        f = raw[y * (stride + 1)]
+        row = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        if f == 1:
+            for i in range(4, stride):
+                row[i] = (row[i] + row[i - 4]) & 255
+        elif f == 2:
+            for i in range(stride):
+                row[i] = (row[i] + prev[i]) & 255
+        elif f == 3:
+            for i in range(stride):
+                row[i] = (row[i] + (((row[i - 4] if i >= 4 else 0) + prev[i]) >> 1)) & 255
+        elif f == 4:
+            for i in range(stride):
+                a, b, c = (row[i - 4] if i >= 4 else 0), prev[i], (prev[i - 4] if i >= 4 else 0)
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        elif f != 0:
+            raise ArtError("a damaged PNG file (filter %d)" % f)
+        out += row
+        prev = row
+    return w, h, bytes(out)
+
+
+def png_write(w, h, rgba):
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+    rows = b"".join(b"\0" + rgba[y * w * 4:(y + 1) * w * 4] for y in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
+def sheet_size_problem(w, h):
+    """Why a w x h image cannot be a UI sheet, or None."""
+    if w != h:
+        return "not square: %dx%d" % (w, h)
+    if w < 1 or w & (w - 1):
+        return "not a power of two: %dx%d" % (w, h)
+    if w > MAX_SHEET:
+        return "oversize: %dx%d; a sheet with alpha may be %dx%d at most" % (w, h, MAX_SHEET, MAX_SHEET)
+    return None
+
+
+_DDS_MASKS = (0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000)
+
+
+def dds_write(w, h, rgba):
+    """An uncompressed 32-bit A8R8G8B8 DDS with alpha and one level, written the way the game's own uncompressed UI
+    sheets are (header field for field; the check holds this against a stock sheet byte for byte)."""
+    bad = sheet_size_problem(w, h)
+    if bad:
+        raise ArtError(bad)
+    if len(rgba) != w * h * 4:
+        raise ArtError("pixel data is not %dx%d RGBA" % (w, h))
+    head = struct.pack("<4s7I44x", b"DDS ", 124, 0xA1007, h, w, w * h * 4, 0, 0)
+    head += struct.pack("<2I4s5I", 32, 0x41, b"\0\0\0\0", 32, *_DDS_MASKS)
+    head += struct.pack("<5I", 0x401008, 0, 0, 0, 0)
+    px = bytearray(rgba)
+    px[0::4], px[2::4] = rgba[2::4], rgba[0::4]          # RGBA -> BGRA
+    return head + bytes(px)
+
+
+def dds_read(blob):
+    """(width, height, RGBA bytes) of an uncompressed A8R8G8B8 DDS with one level; ArtError for any other."""
+    if blob[:4] != b"DDS " or len(blob) < 128:
+        raise ArtError("not a DDS file")
+    h, w = struct.unpack("<2I", blob[12:20])
+    flags, _, bits = struct.unpack("<I4sI", blob[80:92])
+    if not flags & 0x40 or bits != 32 or struct.unpack("<4I", blob[92:108]) != _DDS_MASKS or len(blob) != 128 + w * h * 4:
+        raise ArtError("not an uncompressed 32-bit DDS with one level")
+    px = bytearray(blob[128:])
+    px[0::4], px[2::4] = blob[130::4], blob[128::4]
+    return w, h, bytes(px)
+
+
+def png_to_dds(blob):
+    w, h, rgba = png_read(blob)
+    return dds_write(w, h, rgba)
+
+
+def art_path(src):
+    return os.path.join(src, ART)
+
+
+def sheet_pixels(src):
+    """The art as (w, h, RGBA); SystemExit when it is missing or cannot be a sheet of ours."""
+    path = art_path(src)
+    try:
+        with open(path, "rb") as fh:
+            w, h, rgba = png_read(fh.read())
+        bad = sheet_size_problem(w, h) or (None if w == SHEET_SIZE else "it must be %dx%d, not %dx%d" % (SHEET_SIZE, SHEET_SIZE, w, h))
+        if bad:
+            raise ArtError(bad)
+    except (OSError, ArtError) as e:
+        raise SystemExit("SHAPE ART NOT USABLE, finalboss.tre NOT BUILT (%s): %s" % (path, e))
+    return w, h, rgba
+
+
+# ---- the placeholder sheet (plain outlines, so every path is exercised before real art exists)
+
+_FONT = {"P": "11110 10001 10001 11110 10000 10000 10000",
+         "L": "10000 10000 10000 10000 10000 10000 11111",
+         "A": "01110 10001 10001 11111 10001 10001 10001",
+         "C": "01111 10000 10000 10000 10000 10000 01111",
+         "E": "11111 10000 10000 11110 10000 10000 11111",
+         "H": "10001 10001 10001 11111 10001 10001 10001",
+         "O": "01110 10001 10001 10001 10001 10001 01110",
+         "D": "11110 10001 10001 10001 10001 10001 11110",
+         "R": "11110 10001 10001 11110 10100 10010 10001"}
+
+
+def placeholder_pixels():
+    """The 512x512 placeholder: every sprite at its place as a plain outline that follows the slice guides."""
+    n = SHEET_SIZE
+    px = bytearray(n * n * 4)
+
+    def put(x, y, v, a=255):
+        i = (y * n + x) * 4
+        px[i:i + 4] = bytes((v, v, v, a))
+
+    def box(x, y, w, h, v, a=255):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                put(xx, yy, v, a)
+
+    def frame(x, y, w, h, t, v):
+        box(x, y, w, t, v); box(x, y + h - t, w, t, v); box(x, y, t, h, v); box(x + w - t, y, t, h, v)
+
+    for i, (name, (x, y, w, h, kind, c)) in enumerate(SPRITES.items()):
+        if kind == "image":
+            if name == "pressed":
+                box(x, y, w, h, 96, 160)
+            frame(x, y, w, h, 3 if name == "hover" else 2, 230)
+            if name == "tag_frame":
+                frame(x, y, w, h, 1, 230)
+            for k in range(i + 1 if name != "tag_frame" else 0):       # which drawing it is: that many ticks
+                box(x + 6 + 5 * k, y + h - 9, 3, 3, 160)
+        elif kind == "nine":
+            hollow = name in ("bar_frame", "corner")
+            if not hollow:
+                box(x, y, w, h, 120, 200)                # one flat fill
+            frame(x, y, w, h, 1, 230)                    # an edge that does not change along its length
+            if name == "corner":                         # an ornament: only the top-left corner region is drawn
+                box(x, y, w, h, 0, 0)
+                box(x, y, c + 3, 2, 230); box(x, y, 2, c + 3, 230)     # the lines run through the 3 px bands
+            else:
+                for cx, cy in ((x + 1, y + 1), (x + w - 3, y + 1), (x + 1, y + h - 3), (x + w - 3, y + h - 3)):
+                    box(cx, cy, 2, 2, 255)               # a corner mark, well inside the c x c corner
+        elif kind == "bar":
+            v = {"bar_fill": (255, 215, 180), "bar_trough": (40, 30, 24), "bar_past": (150, 120, 100)}[name]
+            for yy in range(h):
+                box(x, y + yy, w, 1, v[0] if yy == 0 else v[2] if yy == h - 1 else v[1], 255 if name != "bar_trough" else 220)
+        elif kind == "ring":
+            cx, cy = x + w // 2, y + h // 2
+            for yy in range(y, y + h):
+                for xx in range(x, x + w):
+                    d2 = (xx - cx + 0.5) ** 2 + (yy - cy + 0.5) ** 2
+                    if 104 ** 2 <= d2 <= 126 ** 2:
+                        edge = d2 <= 106 ** 2 or d2 >= 124 ** 2
+                        put(xx, yy, 230 if edge else 120, 255 if edge else 150)
+            box(cx - 3, y + 2, 6, 18, 255)               # north is up
+            box(cx - 1, y + h - 12, 2, 6, 200)
+    # what it is, in the empty part of the sheet
+    mx, my = PLACEHOLDER_MARK[0] + 1, PLACEHOLDER_MARK[1] + 1
+    for k, ch in enumerate("PLACEHOLDER"):
+        bits = _FONT[ch].replace(" ", "")
+        for r in range(7):
+            for col in range(5):
+                if bits[r * 5 + col] == "1":
+                    box(mx + k * 18 + col * 3, my + r * 3, 3, 3, 255)
+    # transparent pixels beside a drawn one carry its grey, not black (the UI shader filters)
+    src = bytes(px)
+    for y in range(n):
+        for x in range(n):
+            i = (y * n + x) * 4
+            if src[i + 3]:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                xx, yy = x + dx, y + dy
+                if 0 <= xx < n and 0 <= yy < n and src[(yy * n + xx) * 4 + 3]:
+                    j = (yy * n + xx) * 4
+                    px[i:i + 3] = src[j:j + 3]
+                    break
+    return bytes(px)
+
+
+def standin_pixels():
+    """Stand-in "real art" for tests: the placeholder's drawings without its mark and with one more dot, so it holds to
+    every drawing rule and is not the placeholder. Never for shipping either."""
+    n = SHEET_SIZE
+    px = bytearray(placeholder_pixels())
+    x, y, w, h = PLACEHOLDER_MARK
+    for yy in range(y, y + h):
+        px[(yy * n + x) * 4:(yy * n + x + w) * 4] = bytes(w * 4)
+    for dx, dy, alpha in ((0, 0, 255), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)):      # the dot, and its grey under the
+        i = ((30 + dy) * n + 30 + dx) * 4                                                # transparent pixels around it
+        px[i:i + 4] = bytes((200, 200, 200, alpha))
+    return bytes(px)
+
+
+_PLACEHOLDER = []
+
+
+def is_placeholder(rgba):
+    if not _PLACEHOLDER:
+        _PLACEHOLDER.append(placeholder_pixels())
+    return rgba == _PLACEHOLDER[0]
+
+
+def shapes_placeholder_cmd(src, force=False):
+    """Writes the placeholder PNG. Never over real art (--force: over anything, for when the generator changed)."""
+    path = art_path(src)
+    if os.path.exists(path) and not force:
+        try:
+            with open(path, "rb") as fh:
+                _, _, rgba = png_read(fh.read())
+        except ArtError:
+            rgba = b""
+        if not is_placeholder(rgba):
+            print("%s is not the placeholder this tool draws (real art, or an older placeholder): not overwritten; --force does it" % path, file=sys.stderr)
+            return 1
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(png_write(SHEET_SIZE, SHEET_SIZE, placeholder_pixels()))
+    print("wrote %s: the %dx%d placeholder sheet (plain outlines; not for shipping)" % (path, SHEET_SIZE, SHEET_SIZE))
+    return 0
+
+
+# ---- the list: where every style points
+
+def _rect(sprite, part=None, mirror=False, flip=False):
+    """SourceRect text (left,top,right,bottom) of a part (x, y, w, h inside the sprite) of a sprite; mirror swaps left
+    and right (drawn mirrored), flip top and bottom, as the stock file writes its mirrored panels."""
+    x, y, w, h = SPRITES[sprite][:4]
+    px, py, pw, ph = part or (0, 0, w, h)
+    l, t, r, b = x + px, y + py, x + px + pw, y + py + ph
+    if mirror and pw > 1:           # a one-pixel strip has no left and right (stock leaves those as they are too)
+        l, r = r, l
+    if flip and ph > 1:
+        t, b = b, t
+    return "%d,%d,%d,%d" % (l, t, r, b)
+
+
+def nine_parts(c):
+    """The nine slots of a 2c+3 canvas with c x c corners: {slot: (x, y, w, h)}. The bands between the corners are 3 px
+    of the same content and a slot takes the middle one."""
+    m, f = c + 1, c + 3
+    return collections.OrderedDict((
+        ("nw", (0, 0, c, c)), ("n", (m, 0, 1, c)), ("ne", (f, 0, c, c)),
+        ("w", (0, m, c, 1)), ("c", (m, m, 1, 1)), ("e", (f, m, c, 1)),
+        ("sw", (0, f, c, c)), ("s", (m, f, 1, c)), ("se", (f, f, c, c))))
+
+
+_MIRROR = {"nw": "ne", "ne": "nw", "w": "e", "e": "w", "sw": "se", "se": "sw", "n": "n", "c": "c", "s": "s"}
+_FLIP = {"nw": "sw", "sw": "nw", "n": "s", "s": "n", "ne": "se", "se": "ne", "w": "w", "c": "c", "e": "e"}
+_SLOT_ATTR = {"nw": "NorthWest", "n": "North", "ne": "NorthEast", "w": "West", "c": "Center", "e": "East",
+              "sw": "SouthWest", "s": "South", "se": "SouthEast"}
+
+
+def nine_images(sprite, mirror=False, flip=False):
+    """{slot: {Source, SourceRect}} of a 9-slice sprite, as drawn or mirrored / flipped (the slot then shows the
+    opposite corner's drawing, turned)."""
+    parts, out = nine_parts(SPRITES[sprite][5]), collections.OrderedDict()
+    for slot in parts:
+        frm = slot
+        if mirror:
+            frm = _MIRROR[frm]
+        if flip:
+            frm = _FLIP[frm]
+        out[slot] = {"Source": SHEET, "SourceRect": _rect(sprite, parts[frm], mirror, flip)}
+    return out
+
+
+def bar_parts(c):
+    return collections.OrderedDict((("w", (0, 0, c, 6)), ("c", (c + 1, 0, 1, 6)), ("e", (c + 3, 0, c, 6))))
+
+
+def _whole(sprite):
+    return {"Source": SHEET, "SourceRect": _rect(sprite)}
+
+
+def _node(tag, name, attrs=None, kids=()):
+    return {"tag": tag, "name": name, "attrs": dict(attrs or {}), "kids": list(kids)}
+
+
+def _nine_style(name, sprite, key):
+    """A new 9-slice style of its own: Namespace name { default { nw..se }, rs_default }."""
+    imgs = nine_images(sprite)
+    rs = {_SLOT_ATTR[s]: "default." + s for s in imgs}
+    rs["PalColor"] = key
+    return _node("Namespace", name, {}, [
+        _node("Namespace", "default", {}, [_node("ImageStyle", s, a) for s, a in imgs.items()]),
+        _node("RectangleStyle", "rs_default", rs)])
+
+
+def shapes_spec(read, layout_read):
+    """The list, from SHAPES_PLAN and the game's files. read(path) -> stock bytes; layout_read(path) -> the HUD file
+    as the layout builds it (the new elements are placed by the bars' places in it)."""
+    P = SHAPES_PLAN
+    styles = parse(read(TARGET).decode("latin-1"))
+    huds = {}
+
+    def hud(path):
+        if path not in huds:
+            huds[path] = tree(layout_read(path).decode("latin-1"))[1]
+        return huds[path]
+
+    def one(path):
+        if len(styles.get(path, [])) != 1:
+            raise SystemExit("%s: %s names %d styles in the game's file" % (SHAPES, path, len(styles.get(path, []))))
+        return path
+
+    pieces = collections.OrderedDict((name, {"styles": {"set": collections.OrderedDict(), "add": []}, "hud": collections.OrderedDict()})
+                                     for name in P["pieces"])
+
+    def sset(piece, path, attrs):
+        pieces[piece]["styles"]["set"].setdefault(one(path), collections.OrderedDict()).update(attrs)
+
+    def hset(piece, path, key, attrs):
+        if key not in hud(path):
+            raise SystemExit("%s: %s has no element %s" % (SHAPES, path, key))
+        f = pieces[piece]["hud"].setdefault(path, {"set": collections.OrderedDict(), "add": []})
+        f["set"].setdefault(key, collections.OrderedDict()).update(attrs)
+
+    # the toolbar: the empty slot and the frame of each kind of button, every state the same drawing
+    sset("toolbar_slots", "Styles.Icon.neutral.default.c", _whole("slot"))
+    for kind in BUTTON_KINDS:
+        for state in BUTTON_STATES:
+            sset("toolbar_slots", "Styles.Icon.button.%s.%s.c" % (kind, state), _whole(kind if kind in SPRITES else "slot"))
+        # ... and a drawing of its own for two of the states (off: the client must show it)
+        sset("toolbar_hover", "Styles.Icon.button.%s.hover.c" % kind, _whole("hover"))
+        sset("toolbar_pressed", "Styles.Icon.button.%s.activated.c" % kind, _whole("pressed"))
+    # the three boxes; the second of each pair is the first one mirrored, as stock builds the target's panel
+    for piece, sprite, targets in (
+            ("panels", "panel", (("Styles.window.mfd.mfd_back.default", False), ("Styles.window.mfd.mfd2.default", True))),
+            ("small_boxes", "box", (("Styles.window.mfd.mfd3.default", False), ("Styles.window.mfd.mfd3b.default", True))),
+            ("thin_boxes", "thin", (("Styles.New.tool.tool_TL_in.default", False), ("Styles.Icon.button.inv.default", False)))):
+        for ns, mirror in targets:
+            for slot, attrs in nine_images(sprite, mirror).items():
+                sset(piece, "%s.%s" % (ns, slot), attrs)
+    # the bars: every slot the middle column (what stock does), caps as a piece of their own
+    bars = "Styles.mfd.statusbars_small."
+    for sprite, ns in (("bar_fill", "current"), ("bar_past", "currentMax")):
+        parts = bar_parts(SPRITES[sprite][5])
+        for slot in ("w", "c", "e"):
+            sset("bars", bars + ns + "." + slot, {"Source": SHEET, "SourceRect": _rect(sprite, parts["c"])})
+        for slot in ("w", "e"):
+            sset("bar_caps", bars + ns + "." + slot, {"Source": SHEET, "SourceRect": _rect(sprite, parts[slot])})
+    parts = bar_parts(SPRITES["bar_trough"][5])
+    sset("bars", bars + "RecentCurrent.c", {"Source": SHEET, "SourceRect": _rect("bar_trough", parts["c"])})
+    one(bars + "RecentCurrent")
+    for slot in ("w", "e"):          # the trough's style has a centre only: the caps are two new slices
+        pieces["bar_caps"]["styles"]["add"].append({"parent": bars + "RecentCurrent", "node": _node(
+            "ImageStyle", slot, {"Source": SHEET, "SourceRect": _rect("bar_trough", parts[slot])})})
+    sset("bar_caps", bars + "RecentCurrent.style", collections.OrderedDict((("West", "w"), ("East", "e"))))
+    # the radar ring: two Image elements that name a sheet rectangle themselves
+    for key in ("radar.inner.square.compass", "radar.inner.square.compassTop"):
+        hset("radar_ring", F_RADAR, key, collections.OrderedDict((("SourceResource", SHEET), ("SourceRect", _rect("ring")))))
+    # the trough follows the theme
+    for ham, rows in HAM_ROWS:
+        for row in rows:
+            hset("trough_tint", HUD, "%s.%s.NormalMax" % (ham, row), {"PalBgTint": P["trough_key"]})
+    # a frame around the three bars: a new style and a new element in each status window. In these files the first
+    # child is drawn on top (the radar's compassTop comes before its blips, every window's `back` is its last child),
+    # so the frame goes in just before `back`: over the panel, under the bars.
+    one("Styles.New")
+    pieces["bar_frame"]["styles"]["add"].append({"parent": "Styles.New", "node": _nine_style("fb_bar_frame", "bar_frame", "back1")})
+    m = BAR_FRAME_MARGIN
+    for ham, _ in HAM_ROWS:
+        comp = ham.rsplit(".", 1)[0]
+        parent = comp.rsplit(".", 1)[0]
+        h = hud(HUD)
+        if h[parent].tag != "Page" or parent + ".back" not in h or h[parent].kids[-1].key != parent + ".back":
+            raise SystemExit("%s: %s is not a page that ends with its background" % (SHAPES, parent))
+        cx, cy = _ints(h[comp].attrs.get("Location"))
+        hx, hy = _ints(h[ham].attrs.get("Location"))
+        w = _ints(h[ham].attrs["Size"])[0]
+        size = "%d,%d" % (w + 2 * m, 18 + 2 * m)
+        f = pieces["bar_frame"]["hud"].setdefault(HUD, {"set": collections.OrderedDict(), "add": []})
+        f["add"].append({"parent": parent, "before": parent + ".back", "node": _node("Page", "fbBarFrame", collections.OrderedDict((
+            ("BackgroundColor", "#FFFFFF"), ("BackgroundOpacity", "1.00"), ("GetsInput", "false"),
+            ("Location", "%d,%d" % (cx + hx - m, cy + hy - m)), ("PackLocation", h[comp].attrs.get("PackLocation", "nfn,nfn")),
+            ("RStyleDefault", "/Styles.New.fb_bar_frame.rs_default"), ("ScrollExtent", size), ("Size", size))))})
+    # a frame behind each buff / state tag: a new style, named by the picture the code copies for every tag
+    pieces["tag_frame"]["styles"]["add"].append({"parent": "Styles.New", "node": _node("Namespace", "fb_tag_frame", {}, [
+        _node("ImageStyle", "c", _whole("tag_frame")),
+        _node("RectangleStyle", "rs_default", {"Center": "c", "PalColor": "back1"})])})
+    hset("tag_frame", F_MODS, "AttribMod.sampleIcon", collections.OrderedDict((
+        ("BackgroundColor", "#FFFFFF"), ("BackgroundOpacity", "1.00"), ("RStyleDefault", "/Styles.New.fb_tag_frame.rs_default"))))
+    # the corner ornaments: one drawing (a top-left corner), turned for the other three
+    for ns, mirror, flip in (("corner_chatTL", False, False), ("corner_chatTR", True, False), ("corner_chatBL", False, True),
+                             ("corner_chatBR", True, True), ("corner_tool", False, False), ("corner_small", False, False)):
+        for slot, attrs in nine_images("corner", mirror, flip).items():
+            sset("corners", "Styles.New.%s.default.%s" % (ns, slot), attrs)
+
+    spec = collections.OrderedDict()
+    spec["about"] = ("Our own HUD art (one greyscale sheet, tinted by the theme): where the game's styles point into "
+                     "texture/%s.dds, which is built from %s. Generated by tools/uipatch shapes-gen from SHAPES_PLAN; "
+                     "edit the plan, not this file. Nothing is built unless \"shapes\" is \"on\"." % (SHEET, ART))
+    spec["shapes"] = P["shapes"]
+    spec["sheet"] = SHEET
+    spec["art"] = ART
+    spec["size"] = SHEET_SIZE
+    spec["base_sha256"] = hashlib.sha256(read(TARGET)).hexdigest()
+    spec["hud_base_sha256"] = collections.OrderedDict()
+    spec["sprites"] = collections.OrderedDict((k, list(v[:4])) for k, v in SPRITES.items())
+    spec["pieces"] = []
+    for name, (on, why) in P["pieces"].items():
+        p = collections.OrderedDict((("name", name), ("on", on)))
+        if not on:
+            p["needs_a_client_look"] = why
+        if PIECE_NEEDS.get(name):
+            p["needs"] = PIECE_NEEDS[name]
+        p.update(pieces[name])
+        spec["pieces"].append(p)
+        for path in pieces[name]["hud"]:
+            spec["hud_base_sha256"][path] = hashlib.sha256(read(path)).hexdigest()
+    spec["hud_base_sha256"] = collections.OrderedDict(sorted(spec["hud_base_sha256"].items()))
+    return spec
+
+
+def shapes_load(src):
+    path = os.path.join(src, SHAPES)
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh, object_pairs_hook=collections.OrderedDict)
+
+
+def shapes_on(spec, extra=()):
+    """The names of the pieces to build, in the list's order: the ones switched on, plus any named extra."""
+    known = [p["name"] for p in spec["pieces"]]
+    for name in extra:
+        if name not in known:
+            raise SystemExit("%s: no piece called %r (there are: %s); finalboss.tre NOT BUILT" % (SHAPES, name, ", ".join(known)))
+    on = [p["name"] for p in spec["pieces"] if p["on"] or p["name"] in extra]
+    for p in spec["pieces"]:
+        missing = [n for n in p.get("needs", []) if n not in on]
+        if p["name"] in on and missing:
+            raise SystemExit("%s: piece %s needs %s; finalboss.tre NOT BUILT" % (SHAPES, p["name"], ", ".join(missing)))
+    return on
+
+
+def _render(node, indent, nl):
+    """A new element, written the way the stock files are: one attribute a line, sorted without case."""
+    attrs = sorted([("Name", node["name"])] + list(node["attrs"].items()), key=lambda kv: kv[0].lower())
+    out = indent + "<" + node["tag"] + nl + "".join("%s\t%s='%s'%s" % (indent, k, v, nl) for k, v in attrs)
+    if not node["kids"]:
+        return out + indent + "/>" + nl
+    return out + indent + ">" + nl + "".join(_render(k, indent + "\t", nl) for k in node["kids"]) + indent + "</" + node["tag"] + ">" + nl
+
+
+def _line_start(text, pos):
+    return text.rfind("\n", 0, pos) + 1
+
+
+def shapes_styles_patch(text, spec, names):
+    """ui_styles.inc with the named pieces' style changes: attributes of existing styles, and new styles written in
+    as the last children of their parent."""
+    nodes, change, adds = parse(text), collections.OrderedDict(), []
+    for p in spec["pieces"]:
+        if p["name"] not in names:
+            continue
+        for path, attrs in p["styles"]["set"].items():
+            change.setdefault(path, collections.OrderedDict()).update(attrs)      # a later piece wins
+        adds += p["styles"]["add"]
+    nl = "\r\n" if "\r\n" in text else "\n"
+    edits = []
+    for path, attrs in change.items():
+        if len(nodes.get(path, [])) != 1:
+            raise SystemExit("%s: %s names %d styles; finalboss.tre NOT BUILT" % (SHAPES, path, len(nodes.get(path, []))))
+        n = nodes[path][0]
+        edits.append((n.start, n.end, 0, set_attrs(text[n.start:n.end], attrs)))
+    for i, a in enumerate(adds):
+        if len(nodes.get(a["parent"], [])) != 1 or nodes[a["parent"]][0].close is None:
+            raise SystemExit("%s: nowhere to add %s.%s; finalboss.tre NOT BUILT" % (SHAPES, a["parent"], a["node"]["name"]))
+        if a["parent"] + "." + a["node"]["name"] in nodes:
+            raise SystemExit("%s: %s.%s exists already; finalboss.tre NOT BUILT" % (SHAPES, a["parent"], a["node"]["name"]))
+        close = nodes[a["parent"]][0].close
+        line = _line_start(text, close)
+        edits.append((line, line, i + 1, _render(a["node"], text[line:close] + "\t", nl)))
+    for start, end, order, rep in sorted(edits, key=lambda e: (e[0], e[2]), reverse=True):
+        text = text[:start] + rep + text[end:]
+    return text
+
+
+def shapes_hud_patch(text, spec, path, names, where=None):
+    """One HUD file with the named pieces' changes: attributes of existing elements and new elements, each written in
+    before the sibling the list names."""
+    change, adds = collections.OrderedDict(), []
+    for p in spec["pieces"]:
+        if p["name"] in names and path in p["hud"]:
+            for key, attrs in p["hud"][path]["set"].items():
+                change.setdefault(key, collections.OrderedDict()).update(attrs)
+            adds += p["hud"][path]["add"]
+    if not change and not adds:
+        return text
+    nodes = parse(text)
+    nl = "\r\n" if "\r\n" in text else "\n"
+
+    def find(key):
+        p, _, n = key.partition("#")
+        found = nodes.get(p, [])
+        if (not n and len(found) != 1) or (n and int(n) >= len(found)):
+            raise SystemExit("%s: %s names %d elements in %s; finalboss.tre NOT BUILT" % (SHAPES, key, len(found), where or path))
+        return found[int(n or 0)]
+
+    edits = []
+    for key, attrs in change.items():
+        n = find(key)
+        edits.append((n.start, n.end, 0, set_attrs(text[n.start:n.end], attrs)))
+    for i, a in enumerate(adds):
+        find(a["parent"])
+        if a["parent"] + "." + a["node"]["name"] in nodes:
+            raise SystemExit("%s: %s.%s exists already in %s; finalboss.tre NOT BUILT" % (SHAPES, a["parent"], a["node"]["name"], where or path))
+        sib = find(a["before"])
+        if a["before"].partition("#")[0].rsplit(".", 1)[0] != a["parent"]:
+            raise SystemExit("%s: %s is not a child of %s; finalboss.tre NOT BUILT" % (SHAPES, a["before"], a["parent"]))
+        line = _line_start(text, sib.start)
+        edits.append((line, line, i + 1, _render(a["node"], text[line:sib.start], nl)))
+    for start, end, order, rep in sorted(edits, key=lambda e: (e[0], e[2]), reverse=True):
+        text = text[:start] + rep + text[end:]
+    return text
+
+
+def shapes_files(spec, names):
+    """The HUD files the named pieces change."""
+    return sorted({path for p in spec["pieces"] if p["name"] in names for path in p["hud"]})
+
+
+def shapes_apply(src, files, force=None, read=None):
+    """The custom shapes: the sheet, the styles and the HUD elements, into {path: bytes}. Nothing happens without the
+    list or while it says "off" - unless force is given (a list of extra piece names, possibly empty), which is how a
+    throwaway archive is built for a look. Placeholder art is never built by the switch, only by force."""
+    spec = shapes_load(src)
+    if spec is None:
+        if force is not None:
+            raise SystemExit("--shapes: there is no %s; finalboss.tre NOT BUILT" % SHAPES)
+        return files
+    if spec["shapes"] not in ("on", "off"):
+        raise SystemExit("%s: shapes is %r, not on or off; finalboss.tre NOT BUILT" % (SHAPES, spec["shapes"]))
+    if force is None and spec["shapes"] != "on":
+        return files
+    names = shapes_on(spec, force or ())
+    w, h, rgba = sheet_pixels(src)
+    if force is None and is_placeholder(rgba):
+        raise SystemExit("%s says shapes on, but %s is still the placeholder; finalboss.tre NOT BUILT "
+                         "(switch SHAPES_PLAN back off, or drop the real art in)" % (SHAPES, ART))
+    read = read or stock_vfs().read
+    if TARGET in files:
+        base = files[TARGET]
+    else:
+        base = read(TARGET)
+    if hashlib.sha256(read(TARGET)).hexdigest() != spec["base_sha256"]:
+        raise SystemExit("the game's %s is not the one %s was written for; finalboss.tre NOT BUILT" % (TARGET, SHAPES))
+    files[TARGET] = shapes_styles_patch(base.decode("latin-1"), spec, names).encode("latin-1")
+    for path in shapes_files(spec, names):
+        if not re.match(r"ui/ui_(ground_hud|pda)[a-z_]*\.inc$", path) or "space" in path:
+            raise SystemExit("%s may not change %s; finalboss.tre NOT BUILT" % (SHAPES, path))
+        if hashlib.sha256(read(path)).hexdigest() != spec["hud_base_sha256"].get(path):
+            raise SystemExit("the game's %s is not the one %s was written for; finalboss.tre NOT BUILT" % (path, SHAPES))
+        base = files[path] if path in files else read(path)
+        files[path] = shapes_hud_patch(base.decode("latin-1"), spec, path, names).encode("latin-1")
+    files[SHEET_PATH] = dds_write(w, h, rgba)
+    return files
+
+
+def _layout_reader(src, read):
+    """read(path) for a HUD file as it stands when the shapes step gets it: with the layout, where there is one."""
+    made = layout_apply(src, {}, None, read)
+    return lambda path: made[path] if path in made else read(path)
+
+
+def _cached_reader():
+    vfs, cache = stock_vfs(), {}
+
+    def read(path):
+        if path not in cache:
+            cache[path] = vfs.read(path)
+        return cache[path]
+    return read
+
+
+def shapes_gen(src):
+    read = _cached_reader()
+    spec = shapes_spec(read, _layout_reader(src, read))
+    out = os.path.join(src, SHAPES)
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(spec, fh, indent=1)
+        fh.write("\n")
+    on = [p["name"] for p in spec["pieces"] if p["on"]]
+    print("wrote %s: shapes %s; %d pieces on (%s), %d behind a switch (%s)" % (
+        out, spec["shapes"], len(on), ", ".join(on), len(spec["pieces"]) - len(on),
+        ", ".join(p["name"] for p in spec["pieces"] if not p["on"])))
+    return 0
+
+
+def shapes_table():
+    """What to draw where: the art drop's guide, from the same numbers the list is written from."""
+    print("%s: %dx%d, 8-bit RGBA, straight alpha, greyscale; %d px transparent between drawings" % (ART, SHEET_SIZE, SHEET_SIZE, GAP))
+    for name, (x, y, w, h, kind, c) in SPRITES.items():
+        print("%-11s at %3d,%-3d  %3dx%-3d  %s" % (name, x, y, w, h, {
+            "image": "one whole drawing", "ring": "ring; fully transparent inside radius %d of its centre" % RING_CLEAR,
+            "nine": "9-slice, corners %dx%d, the 3 px bands at %d..%d identical" % (c, c, c, c + 2),
+            "bar": "3-slice, caps %d px, columns %d..%d identical" % (c, c, c + 2)}[kind]))
+        if kind == "nine":
+            print("            " + "  ".join("%s %d,%d,%d,%d" % ((s,) + p) for s, p in nine_parts(c).items()))
+        if kind == "bar":
+            print("            " + "  ".join("%s %d,%d,%d,%d" % ((s,) + p) for s, p in bar_parts(c).items()))
+    return 0
+
+
+# ---- what the art must hold to (run on whatever PNG is there: this is the art drop's check)
+
+def art_problems(rgba, trough_is_tinted=False):
+    """{rule: [problem]} for a 512x512 RGBA sheet against the sprite table."""
+    n = SHEET_SIZE
+    out = collections.OrderedDict((k, []) for k in (
+        "every_piece_is_drawn", "nothing_is_drawn_between_the_pieces", "slice_bands_are_identical",
+        "radar_inside_is_clear", "tinted_pieces_are_greyscale", "transparent_edges_carry_their_neighbours_grey"))
+
+    def at(x, y):
+        i = (y * n + x) * 4
+        return rgba[i:i + 4]
+
+    owner = bytearray(n * n)
+    names = list(SPRITES)
+    for idx, name in enumerate(names):
+        x, y, w, h = SPRITES[name][:4]
+        for yy in range(y, y + h):
+            owner[yy * n + x:yy * n + x + w] = bytes([idx + 1]) * w
+    mark = PLACEHOLDER_MARK if is_placeholder(rgba) else None
+    stray = 0
+    for y in range(n):
+        row = rgba[y * n * 4:(y + 1) * n * 4]
+        if not any(row[3::4]):
+            continue
+        for x in range(n):
+            if row[x * 4 + 3] and not owner[y * n + x]:
+                if mark and mark[0] <= x < mark[0] + mark[2] and mark[1] <= y < mark[1] + mark[3]:
+                    continue
+                stray += 1
+                if stray <= 3:
+                    out["nothing_is_drawn_between_the_pieces"].append("pixel %d,%d" % (x, y))
+    if stray > 3:
+        out["nothing_is_drawn_between_the_pieces"].append("%d pixels in all" % stray)
+    for name, (x, y, w, h, kind, c) in SPRITES.items():
+        cells = [(xx, yy) for yy in range(y, y + h) for xx in range(x, x + w)]
+        if not any(at(xx, yy)[3] for xx, yy in cells):
+            out["every_piece_is_drawn"].append(name)
+        if kind in ("nine", "bar"):
+            cols = [bytes(b"".join(at(x + c + k, yy) for yy in range(y, y + h))) for k in range(3)]
+            if len(set(cols)) != 1:
+                out["slice_bands_are_identical"].append("%s columns %d..%d" % (name, c, c + 2))
+        if kind == "nine":
+            rows = [bytes(b"".join(at(xx, y + c + k) for xx in range(x, x + w))) for k in range(3)]
+            if len(set(rows)) != 1:
+                out["slice_bands_are_identical"].append("%s rows %d..%d" % (name, c, c + 2))
+        if kind == "ring":
+            cx, cy = x + w / 2.0, y + h / 2.0
+            inside = sum(1 for xx, yy in cells if at(xx, yy)[3] and (xx + 0.5 - cx) ** 2 + (yy + 0.5 - cy) ** 2 < RING_CLEAR ** 2)
+            if inside:
+                out["radar_inside_is_clear"].append("%d drawn pixels inside radius %d" % (inside, RING_CLEAR))
+        if not (name == "bar_trough" and not trough_is_tinted):     # the trough may be drawn in its final colour
+            col = sum(1 for xx, yy in cells if at(xx, yy)[3] and not at(xx, yy)[0] == at(xx, yy)[1] == at(xx, yy)[2])
+            if col:
+                out["tinted_pieces_are_greyscale"].append("%s: %d coloured pixels" % (name, col))
+        black = 0
+        for xx, yy in cells:
+            if at(xx, yy)[3]:
+                continue
+            near = [at(xx + dx, yy + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                    if x <= xx + dx < x + w and y <= yy + dy < y + h]
+            near = [p for p in near if p[3]]
+            if near and at(xx, yy)[:3] not in [p[:3] for p in near]:
+                black += 1
+        if black:
+            out["transparent_edges_carry_their_neighbours_grey"].append("%s: %d transparent pixels beside a drawn one have another colour" % (name, black))
+    return out
+
+
+# What the shapes may restyle or add in the HUD files, piece by piece, and nothing else (values included). Written out
+# here, not taken from the plan: a plan that restyles something else fails the check until it is listed.
+SHAPES_MAY_CHANGE = {
+    "radar_ring": dict([((F_RADAR, "radar.inner.square." + k, "SourceResource"), SHEET) for k in ("compass", "compassTop")]
+                       + [((F_RADAR, "radar.inner.square." + k, "SourceRect"), "2,254,258,510") for k in ("compass", "compassTop")]),
+    "trough_tint": dict(((HUD, "%s.%s.NormalMax" % (ham, row), "PalBgTint"), "accentdark") for ham, rows in HAM_ROWS for row in rows),
+    "tag_frame": {(F_MODS, "AttribMod.sampleIcon", "RStyleDefault"): "/Styles.New.fb_tag_frame.rs_default",
+                  (F_MODS, "AttribMod.sampleIcon", "BackgroundColor"): "#FFFFFF",
+                  (F_MODS, "AttribMod.sampleIcon", "BackgroundOpacity"): "1.00"},
+}
+SHAPES_MAY_ADD = {"bar_frame": [(HUD, "GroundHUD.MFDStatus.fbBarFrame"), (HUD, "GroundHUD.Target.status.fbBarFrame")]}
+# the pieces that wait for a look at the running game; switching one on in the plan means taking it off this list too
+SHAPES_OFF = ("toolbar_hover", "toolbar_pressed", "bar_caps", "bar_frame", "tag_frame", "trough_tint", "corners")
+# the slice guides of the art spec, written out a second time (the generator's arithmetic is held to them)
+SLICE_GUIDES = {
+    "panel": {"nw": (0, 0, 16, 16), "n": (17, 0, 1, 16), "ne": (19, 0, 16, 16), "w": (0, 17, 16, 1), "c": (17, 17, 1, 1),
+              "e": (19, 17, 16, 1), "sw": (0, 19, 16, 16), "s": (17, 19, 1, 16), "se": (19, 19, 16, 16)},
+    "box": {"nw": (0, 0, 10, 10), "n": (11, 0, 1, 10), "ne": (13, 0, 10, 10), "w": (0, 11, 10, 1), "c": (11, 11, 1, 1),
+            "e": (13, 11, 10, 1), "sw": (0, 13, 10, 10), "s": (11, 13, 1, 10), "se": (13, 13, 10, 10)},
+    "thin": {"nw": (0, 0, 6, 6), "n": (7, 0, 1, 6), "ne": (9, 0, 6, 6), "w": (0, 7, 6, 1), "c": (7, 7, 1, 1),
+             "e": (9, 7, 6, 1), "sw": (0, 9, 6, 6), "s": (7, 9, 1, 6), "se": (9, 9, 6, 6)},
+}
+SPEC_POSITIONS = {"slot": (2, 2, 56, 56), "combat1": (62, 2, 56, 56), "combat2": (122, 2, 56, 56), "combat3": (182, 2, 56, 56),
+                  "social": (242, 2, 56, 56), "ui": (302, 2, 56, 56), "hover": (362, 2, 56, 56), "pressed": (422, 2, 56, 56),
+                  "panel": (2, 62, 35, 35), "box": (42, 62, 23, 23), "thin": (70, 62, 15, 15), "bar_fill": (90, 62, 11, 6),
+                  "bar_trough": (106, 62, 11, 6), "bar_past": (122, 62, 11, 6), "ring": (2, 254, 256, 256), "corner": (262, 254, 35, 35)}
+
+
+# the mirrored and turned slices, rectangle by rectangle as the files must hold them (left,top,right,bottom; a mirrored
+# slot is written right-to-left, a flipped one bottom-to-top). Written out by hand from the slice guides, NOT taken
+# from the generator's own tables: a wrong mirror map must not be able to agree with itself.
+EXPECTED_TURNED = {
+    "Styles.window.mfd.mfd2.default": {      # the panel at 2,62 mirrored
+        "nw": "37,62,21,78", "n": "19,62,20,78", "ne": "18,62,2,78", "w": "37,79,21,80", "c": "19,79,20,80",
+        "e": "18,79,2,80", "sw": "37,81,21,97", "s": "19,81,20,97", "se": "18,81,2,97"},
+    "Styles.window.mfd.mfd3b.default": {     # the small box at 42,62 mirrored
+        "nw": "65,62,55,72", "n": "53,62,54,72", "ne": "52,62,42,72", "w": "65,73,55,74", "c": "53,73,54,74",
+        "e": "52,73,42,74", "sw": "65,75,55,85", "s": "53,75,54,85", "se": "52,75,42,85"},
+}
+EXPECTED_CORNERS = {                         # the corner drawing at 262,254 (a top-left corner) as drawn, mirrored, flipped, both
+    "Styles.New.corner_chatTL.default": {
+        "nw": "262,254,278,270", "n": "279,254,280,270", "ne": "281,254,297,270", "w": "262,271,278,272", "c": "279,271,280,272",
+        "e": "281,271,297,272", "sw": "262,273,278,289", "s": "279,273,280,289", "se": "281,273,297,289"},
+    "Styles.New.corner_chatTR.default": {
+        "nw": "297,254,281,270", "n": "279,254,280,270", "ne": "278,254,262,270", "w": "297,271,281,272", "c": "279,271,280,272",
+        "e": "278,271,262,272", "sw": "297,273,281,289", "s": "279,273,280,289", "se": "278,273,262,289"},
+    "Styles.New.corner_chatBL.default": {
+        "nw": "262,289,278,273", "n": "279,289,280,273", "ne": "281,289,297,273", "w": "262,271,278,272", "c": "279,271,280,272",
+        "e": "281,271,297,272", "sw": "262,270,278,254", "s": "279,270,280,254", "se": "281,270,297,254"},
+    "Styles.New.corner_chatBR.default": {
+        "nw": "297,289,281,273", "n": "279,289,280,273", "ne": "278,289,262,273", "w": "297,271,281,272", "c": "279,271,280,272",
+        "e": "278,271,262,272", "sw": "297,270,281,254", "s": "279,270,280,254", "se": "278,270,262,254"},
+}
+
+
+def _rect_box(text):
+    l, t, r, b = _ints(text)
+    return min(l, r), min(t, b), abs(r - l), abs(b - t)
+
+
+def shapes_check(src):
+    fails = []
+
+    def ok(name, cond, detail=""):
+        print("%s ui-shapes.%s%s" % ("PASS" if cond else "FAIL", name, " — " + detail if detail else ""))
+        if not cond:
+            fails.append(name)
+
+    spec = shapes_load(src)
+    ok("list_exists", spec is not None)
+    if spec is None:
+        return 1
+    read = _cached_reader()
+    lread = _layout_reader(src, read)
+    fresh = json.loads(json.dumps(shapes_spec(read, lread)))
+    ok("list_is_what_the_generator_writes", fresh == json.loads(json.dumps(spec)), "tools/uipatch shapes-gen")
+    names = [p["name"] for p in spec["pieces"]]
+    by = {p["name"]: p for p in spec["pieces"]}
+    on = shapes_on(spec)
+    off = [n for n in names if n not in on]
+
+    # ---- the switches
+    ok("pieces_behind_a_switch_are_the_listed_ones", tuple(off) == SHAPES_OFF and all(by[n].get("needs_a_client_look") for n in off),
+       "off: " + ", ".join(off))
+    ok("a_piece_that_is_on_needs_no_client_look", all("needs_a_client_look" not in by[n] for n in on), "on: " + ", ".join(on))
+
+    # ---- PNG in, DDS out
+    rt = []
+    for sheet in ("texture/ui_space_icons.dds", "texture/ui_radar_mask.dds"):     # two of the game's own uncompressed sheets
+        blob = read(sheet)
+        w, h, rgba = dds_read(blob)
+        if dds_write(w, h, rgba) != blob:
+            rt.append(sheet)
+    ok("dds_writer_reproduces_stock_sheets_byte_for_byte", not rt, str(rt) if rt else "ui_space_icons 512x512, ui_radar_mask 128x128")
+    probe = bytes((i * 7 + (i >> 3)) & 255 for i in range(16 * 16 * 4))
+    ok("png_reader_reads_what_the_writer_wrote", png_read(png_write(16, 16, probe)) == (16, 16, probe))
+    # every PNG row filter, against the unfiltered rows
+    def filtered(w, h, rgba, f):
+        rows, prev = b"", bytes(w * 4)
+        for y in range(h):
+            row = rgba[y * w * 4:(y + 1) * w * 4]
+            a = lambda i: row[i - 4] if i >= 4 else 0
+            c = lambda i: prev[i - 4] if i >= 4 else 0
+            def paeth(i):
+                p = a(i) + prev[i] - c(i)
+                pa, pb, pc = abs(p - a(i)), abs(p - prev[i]), abs(p - c(i))
+                return a(i) if pa <= pb and pa <= pc else prev[i] if pb <= pc else c(i)
+            sub = {0: lambda i: 0, 1: a, 2: lambda i: prev[i], 3: lambda i: (a(i) + prev[i]) >> 1, 4: paeth}[f]
+            rows += bytes([f]) + bytes((row[i] - sub(i)) & 255 for i in range(w * 4))
+            prev = row
+        chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xFFFFFFFF)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    ok("png_reader_undoes_every_row_filter", all(png_read(filtered(16, 16, probe, f)) == (16, 16, probe) for f in range(5)))
+
+    def refused(make, word):
+        try:
+            make()
+        except ArtError as e:
+            return word in str(e)
+        return False
+
+    def png_of(w, h, depth=8, ctype=6, interlace=0):
+        chan = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype] * depth // 8
+        chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xFFFFFFFF)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, ctype, 0, 0, interlace))
+                + chunk(b"IDAT", zlib.compress((b"\0" + bytes(w * chan)) * h)) + chunk(b"IEND", b""))
+    ok("refuses.not_a_power_of_two", refused(lambda: png_to_dds(png_of(500, 500)), "power of two")
+       and refused(lambda: png_to_dds(png_of(48, 48)), "power of two"))
+    ok("refuses.not_square", refused(lambda: png_to_dds(png_of(512, 256)), "not square"))
+    ok("refuses.oversize", refused(lambda: png_to_dds(png_of(1024, 1024)), "oversize"))
+    ok("refuses.wrong_mode", refused(lambda: png_to_dds(png_of(64, 64, 8, 2)), "wrong mode")
+       and refused(lambda: png_to_dds(png_of(64, 64, 8, 0)), "wrong mode") and refused(lambda: png_to_dds(png_of(64, 64, 8, 3)), "wrong mode")
+       and refused(lambda: png_to_dds(png_of(64, 64, 8, 4)), "wrong mode") and refused(lambda: png_to_dds(png_of(64, 64, 16, 6)), "wrong mode")
+       and refused(lambda: png_to_dds(png_of(64, 64, 8, 6, 1)), "wrong mode"))
+    ok("refuses.not_a_png", refused(lambda: png_to_dds(b"DDS " + bytes(200)), "not a PNG")
+       and refused(lambda: png_to_dds(png_of(64, 64)[:-20]), "damaged"))
+    whole = png_of(64, 64)
+    def ihdr(body):
+        chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xFFFFFFFF)
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", body) + whole[33:]
+    def refused_cleanly(blob, word):
+        try:
+            png_read(blob)
+        except ArtError as e:
+            return word in str(e)
+        except Exception:        # noqa: BLE001 — a traceback instead of a refusal is the failure this looks for
+            return False
+        return False
+    ok("refuses.a_damaged_png_cleanly", all(refused_cleanly(whole[:k], "damaged") for k in (9, 14, 20, 31, 35, len(whole) - 2, len(whole) - 14))
+       and refused_cleanly(ihdr(struct.pack(">IIBBB", 64, 64, 8, 6, 0)), "13") and refused_cleanly(ihdr(struct.pack(">IIBBBBBB", 64, 64, 8, 6, 0, 0, 0, 0)), "13")
+       and refused_cleanly(whole[:8] + whole[33:], "header") and refused_cleanly(whole[:40] + b"\xff" + whole[41:], "damaged"))
+    # a file may declare any size: it is refused by that size alone, with nothing inflated (the pixel data here is
+    # not even a zlib stream, so reading it would say "damaged", and a huge picture would take seconds and gigabytes)
+    def declares(w2, h2):
+        chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xFFFFFFFF)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w2, h2, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", b"not a zlib stream") + chunk(b"IEND", b""))
+    import time
+    t0 = time.time()
+    sized = all(refused_cleanly(declares(w2, h2), "oversize") for w2, h2 in ((2147483648, 0), (0, 0), (100000, 100000), (512, 4294967295), (PNG_MAX_SIDE + 1, 1)))
+    ok("refuses.a_declared_size_before_reading_the_pixels", sized and time.time() - t0 < 1.0 and refused_cleanly(declares(64, 64), "damaged"),
+       "%.2f s" % (time.time() - t0))
+    bomb = zlib.compress(bytes(64 * 1024 * 1024), 9)        # 64 MB of zeros in a 64x64 picture
+    def with_idat(data):
+        chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xFFFFFFFF)
+        return whole[:33] + chunk(b"IDAT", data) + chunk(b"IEND", b"")
+    import tracemalloc
+    blob = with_idat(bomb)
+    tracemalloc.start()
+    refused = refused_cleanly(blob, "damaged")
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    ok("refuses.pixel_data_larger_than_the_picture", refused and peak < 4 * 1024 * 1024, "peak %d KB reading a 64 MB bomb" % (peak // 1024))
+    good = png_to_dds(png_of(64, 64))
+    ok("accepts_a_good_sheet", len(good) == 128 + 64 * 64 * 4 and dds_read(good)[:2] == (64, 64))
+
+    # ---- the plan's sheet: the spec's positions, inside the sheet, 2 px apart
+    ok("sprites_are_where_the_art_spec_puts_them", all(SPRITES[k][:4] == v for k, v in SPEC_POSITIONS.items())
+       and sorted(set(SPRITES) - set(SPEC_POSITIONS)) == ["bar_frame", "tag_frame"], "%d drawings, two of them new" % len(SPRITES))
+    rects = {k: v[:4] for k, v in SPRITES.items()}
+    out_of = [k for k, (x, y, w, h) in rects.items() if x < GAP or y < GAP or x + w > SHEET_SIZE - GAP or y + h > SHEET_SIZE - GAP]
+    close = [(a, b) for i, a in enumerate(rects) for b in list(rects)[i + 1:]
+             if rects[a][0] - GAP < rects[b][0] + rects[b][2] and rects[b][0] - GAP < rects[a][0] + rects[a][2]
+             and rects[a][1] - GAP < rects[b][1] + rects[b][3] and rects[b][1] - GAP < rects[a][1] + rects[a][3]]
+    ok("sprites_are_inside_the_sheet_and_2px_apart", not out_of and not close, str(out_of + close))
+    ok("slices_follow_the_art_specs_guides", all(dict(nine_parts(SPRITES[k][5])) == v for k, v in SLICE_GUIDES.items())
+       and dict(bar_parts(4)) == {"w": (0, 0, 4, 6), "c": (5, 0, 1, 6), "e": (7, 0, 4, 6)}
+       and all(SPRITES[k][2] == SPRITES[k][3] == 2 * SPRITES[k][5] + 3 for k, v in SPRITES.items() if v[4] == "nine")
+       and all(SPRITES[k][2] == 2 * SPRITES[k][5] + 3 for k, v in SPRITES.items() if v[4] == "bar"))
+    mk = PLACEHOLDER_MARK
+    ok("the_placeholder_mark_is_outside_every_sprite", not [k for k, (x, y, w, h) in rects.items()
+       if x - GAP < mk[0] + mk[2] and mk[0] - GAP < x + w and y - GAP < mk[1] + mk[3] and mk[1] - GAP < y + h])
+
+    # ---- the art that is there
+    art_ok = True
+    try:
+        with open(art_path(src), "rb") as fh:
+            w, h, rgba = png_read(fh.read())
+        size_bad = sheet_size_problem(w, h) or (None if w == SHEET_SIZE else "%dx%d" % (w, h))
+    except (OSError, ArtError) as e:
+        art_ok, size_bad, rgba = False, str(e), b""
+    ok("art.is_a_%dx%d_rgba_png" % (SHEET_SIZE, SHEET_SIZE), art_ok and not size_bad, size_bad or ART)
+    placeholder = art_ok and not size_bad and is_placeholder(rgba)
+    if art_ok and not size_bad:
+        tinted = "trough_tint" in on
+        for rule, probs in art_problems(rgba, tinted).items():
+            ok("art." + rule, not probs, "; ".join(probs[:4]))
+        ok("art.packs_to_the_same_pixels", dds_read(dds_write(w, h, rgba)) == (w, h, rgba))
+    print("INFO ui-shapes.art_is %s" % ("the PLACEHOLDER (plain outlines; not for shipping)" if placeholder else "real art" if art_ok else "missing"))
+    ok("a_placeholder_is_never_switched_on", not (spec["shapes"] == "on" and (placeholder or not art_ok)),
+       "shapes %s, art %s" % (spec["shapes"], "placeholder" if placeholder else "real" if art_ok else "missing"))
+    ok("the_placeholder_generator_holds_to_its_own_rules", not any(art_problems(placeholder_pixels()).values())
+       and is_placeholder(placeholder_pixels()))
+
+    # ---- the build
+    before = layout_apply(src, palettes_apply(src, apply(src, {})))       # everything built before the shapes step
+    try:
+        as_listed = apply_all(src, {})
+    except SystemExit as e:
+        ok("the_listed_build", False, str(e))
+        return 1
+    if spec["shapes"] == "off":
+        ok("off_builds_exactly_what_was_built_before", as_listed == before, "%d files, byte for byte" % len(before))
+    else:
+        ok("on_builds_the_listed_pieces", as_listed == shapes_apply(src, dict(before), []))
+
+    def build(extra):
+        return shapes_apply(src, dict(before), list(extra), read)
+
+    try:
+        default = build([])
+    except SystemExit as e:
+        ok("the_shapes_build", False, str(e))
+        return 1
+    ok("on.archive_gains_the_sheet_only", sorted(set(default) - set(before)) == [SHEET_PATH], str(sorted(set(default) - set(before))))
+    ok("on.sheet_is_the_art", art_ok and not size_bad and dds_read(default[SHEET_PATH]) == (w, h, rgba) and len(default[SHEET_PATH]) == 128 + 4 * SHEET_SIZE ** 2)
+    changed = sorted(p for p in before if default[p] != before[p])
+    ok("on.only_the_styles_and_the_radar_file_change", changed == sorted([F_RADAR, TARGET]), ", ".join(changed))
+    ok("no_art_or_list_is_packed", not [p for p in default if p.endswith(".png") or "fb_shapes" in p or p.startswith("ui-art")])
+
+    every = build(off)
+    stock_styles = before[TARGET].decode("latin-1")
+    icons_spec = None
+    if os.path.exists(os.path.join(src, LIST)):
+        with open(os.path.join(src, LIST), encoding="utf-8") as fh:
+            icons_spec = json.load(fh)
+
+    def styles_diff(new):
+        """(attribute changes {path: {attr: value}}, added paths, text identical outside them) between the file
+        before the shapes and new."""
+        a, b = parse(stock_styles), parse(new)
+        diff = {}
+        for path in a:
+            if path not in b or len(a[path]) != len(b[path]):
+                diff[path] = "gone"
+                continue
+            for x, y in zip(a[path], b[path]):
+                d = {k: y.attrs.get(k) for k in set(x.attrs) | set(y.attrs) if x.attrs.get(k) != y.attrs.get(k)}
+                if d:
+                    diff[path] = d
+        added = [p for p in b if p not in a]
+        return diff, added
+
+    def styles_rest_same(new, set_paths, add_roots):
+        a, b = parse(stock_styles), parse(new)
+        def cut(text, nodes, with_adds):
+            spans = [(nodes[p][0].start, nodes[p][0].end) for p in set_paths]
+            for p in add_roots if with_adds else ():
+                n = nodes[p][0]
+                end = n.end if n.close is None else text.index(">", n.close) + 1
+                s = _line_start(text, n.start)
+                spans.append((s, text.index("\n", end) + 1))
+            for s, e in sorted(spans, reverse=True):
+                text = text[:s] + ("<>" if (s, e) in [(nodes[p][0].start, nodes[p][0].end) for p in set_paths] else "") + text[e:]
+            return text
+        return cut(stock_styles, a, False) == cut(new, b, True)
+
+    def expected(pieces):
+        want, roots, kids = {}, [], []
+        for n in names:
+            if n not in pieces:
+                continue
+            for path, attrs in by[n]["styles"]["set"].items():
+                want.setdefault(path, {}).update(attrs)
+            for add in by[n]["styles"]["add"]:
+                root = add["parent"] + "." + add["node"]["name"]
+                roots.append(root)
+                def walk(node, path):
+                    kids.append(path)
+                    for k in node["kids"]:
+                        walk(k, path + "." + k["name"])
+                walk(add["node"], root)
+        a = parse(stock_styles)
+        want = {p: {k: v for k, v in at.items() if a[p][0].attrs.get(k) != v} for p, at in want.items()}
+        return {p: at for p, at in want.items() if at}, roots, kids
+
+    for tag, made, pieces in (("on", default, on), ("all", every, names)):
+        new = made[TARGET].decode("latin-1")
+        diff, added = styles_diff(new)
+        want, roots, kids = expected(pieces)
+        ok("%s.styles.only_listed_attributes_differ" % tag, diff == want and len(want) > 0, "%d styles repointed" % len(want))
+        ok("%s.styles.only_listed_styles_are_added" % tag, sorted(added) == sorted(kids), "%d new nodes" % len(added))
+        ok("%s.styles.rest_of_the_file_untouched" % tag, styles_rest_same(new, list(want), roots))
+        ok("%s.styles.palettes_untouched" % tag, [(k, e.attrs) for ns in palette_elements(new).values() for k, e in ns.items()]
+           == [(k, e.attrs) for ns in palette_elements(stock_styles).values() for k, e in ns.items()])
+        b = parse(new)
+        outside = []
+        for path, nodes_ in b.items():
+            node = nodes_[0]
+            if node.attrs.get("Source") == SHEET:
+                x, y, w2, h2 = _rect_box(node.attrs["SourceRect"])
+                if not any(sx <= x and sy <= y and x + w2 <= sx + sw and y + h2 <= sy + sh and w2 > 0 and h2 > 0 for sx, sy, sw, sh in rects.values()):
+                    outside.append(path)
+        ok("%s.styles.every_rectangle_lies_in_one_drawing" % tag, not outside and sum(1 for v in b.values() if v[0].attrs.get("Source") == SHEET) >= len(want) - 2,
+           str(outside[:3]) if outside else "%d rectangles on %s" % (sum(1 for v in b.values() if v[0].attrs.get("Source") == SHEET), SHEET))
+        ok("%s.styles.no_stock_sheet_is_changed_or_shadowed" % tag, sorted(p for p in made if p.startswith("texture/") and p not in before) == [SHEET_PATH]
+           and not stock_has(read, SHEET_PATH))
+        if icons_spec:
+            mine = set(want) | set(kids)
+            theirs = set(icons_spec["set"]) | set(icons_spec["attrs"]) | set(icons_spec["new"])
+            ok("%s.styles.shapes_and_icons_touch_different_styles" % tag, not mine & theirs, str(sorted(mine & theirs)[:3]))
+
+    # the slices as the built file holds them, against the guides written out above (mirrored panels included)
+    b = parse(default[TARGET].decode("latin-1"))
+    def slot_box(path):
+        return _rect_box(b[path][0].attrs["SourceRect"])
+    wrong = []
+    for sprite, ns, mirror in (("panel", "Styles.window.mfd.mfd_back.default", False), ("panel", "Styles.window.mfd.mfd2.default", True),
+                               ("box", "Styles.window.mfd.mfd3.default", False), ("box", "Styles.window.mfd.mfd3b.default", True),
+                               ("thin", "Styles.New.tool.tool_TL_in.default", False), ("thin", "Styles.Icon.button.inv.default", False)):
+        sx, sy = SPRITES[sprite][:2]
+        for slot, (gx, gy, gw, gh) in SLICE_GUIDES[sprite].items():
+            frm = _MIRROR[slot] if mirror else slot
+            fx, fy, fw, fh = SLICE_GUIDES[sprite][frm]
+            l, t, r, bt = _ints(b["%s.%s" % (ns, slot)][0].attrs["SourceRect"])
+            if (min(l, r), t, abs(r - l), bt - t) != (sx + fx, sy + fy, fw, fh) or (r < l) != (mirror and fw > 1):
+                wrong.append("%s.%s" % (ns, slot))
+    ok("on.nine_slices_are_the_guides_and_the_second_of_a_pair_is_mirrored", not wrong, str(wrong[:3]))
+    def turned_wrong(nodes, table):
+        return ["%s.%s=%s" % (ns.split(".")[-2], slot, nodes["%s.%s" % (ns, slot)][0].attrs.get("SourceRect"))
+                for ns, slots in table.items() for slot, want in slots.items()
+                if nodes["%s.%s" % (ns, slot)][0].attrs.get("SourceRect") != want or nodes["%s.%s" % (ns, slot)][0].attrs.get("Source") != SHEET]
+    ok("on.mirrored_slices_are_the_expected_rectangles", not turned_wrong(b, EXPECTED_TURNED), str(turned_wrong(b, EXPECTED_TURNED)[:3]))
+    ok("on.toolbar_buttons_take_their_own_drawing", all(
+        slot_box("Styles.Icon.button.%s.%s.c" % (k, s)) == SPEC_POSITIONS[k if k in SPEC_POSITIONS else "slot"]
+        for k in BUTTON_KINDS for s in BUTTON_STATES) and slot_box("Styles.Icon.neutral.default.c") == SPEC_POSITIONS["slot"])
+    ok("on.toolbar_frames_keep_their_palette_key", all(
+        b["Styles.Icon.button.%s.%s.rs" % (k, s)][0].attrs.get("PalColor") == ("back1" if k != "3d" else None)
+        for k in BUTTON_KINDS for s in BUTTON_STATES) and b["Styles.window.mfd.mfd_back.rs_default"][0].attrs.get("PalColor") == "back1")
+    ok("on.bars_draw_the_middle_column_in_every_slot", all(
+        slot_box("Styles.mfd.statusbars_small.%s.%s" % (ns, s)) == (SPRITES[sp][0] + 5, 62, 1, 6)
+        for sp, ns in (("bar_fill", "current"), ("bar_past", "currentMax")) for s in "wce")
+        and slot_box("Styles.mfd.statusbars_small.RecentCurrent.c") == (111, 62, 1, 6)
+        and "West" not in b["Styles.mfd.statusbars_small.RecentCurrent.style"][0].attrs)
+    e = parse(every[TARGET].decode("latin-1"))
+    ok("all.states_and_caps_take_their_drawings", all(
+        _rect_box(e["Styles.Icon.button.%s.hover.c" % k][0].attrs["SourceRect"]) == SPEC_POSITIONS["hover"]
+        and _rect_box(e["Styles.Icon.button.%s.activated.c" % k][0].attrs["SourceRect"]) == SPEC_POSITIONS["pressed"]
+        and _rect_box(e["Styles.Icon.button.%s.default.c" % k][0].attrs["SourceRect"]) == SPEC_POSITIONS[k if k in SPEC_POSITIONS else "slot"]
+        for k in BUTTON_KINDS)
+        and _rect_box(e["Styles.mfd.statusbars_small.current.w"][0].attrs["SourceRect"]) == (90, 62, 4, 6)
+        and _rect_box(e["Styles.mfd.statusbars_small.current.e"][0].attrs["SourceRect"]) == (97, 62, 4, 6)
+        and _rect_box(e["Styles.mfd.statusbars_small.RecentCurrent.e"][0].attrs["SourceRect"]) == (113, 62, 4, 6)
+        and e["Styles.mfd.statusbars_small.RecentCurrent.style"][0].attrs.get("East") == "e")
+    ok("all.turned_corners_are_the_expected_rectangles", not turned_wrong(e, EXPECTED_CORNERS), str(turned_wrong(e, EXPECTED_CORNERS)[:3]))
+    for style, sprite in (("fb_bar_frame", "bar_frame"), ("fb_tag_frame", "tag_frame")):
+        rs = e.get("Styles.New.%s.rs_default" % style, [None])[0]
+        refs = [v for k, v in (rs.attrs.items() if rs else []) if k in _SLOT_ATTR.values()]
+        ok("all.new_style_%s_is_whole" % style, rs is not None and rs.tag == "RectangleStyle" and rs.attrs.get("PalColor") == "back1"
+           and refs and all("Styles.New.%s.%s" % (style, r) in e for r in refs)
+           and len(refs) == (9 if SPRITES[sprite][4] == "nine" else 1)
+           and "Styles.New.%s" % style not in parse(stock_styles), "%d slices" % len(refs))
+
+    # ---- one piece at a time: off means nothing of it is built, on means it is, and each changes only its own files
+    def made_with(spec_obj, pieces):
+        out = dict(before)
+        out[TARGET] = shapes_styles_patch(before[TARGET].decode("latin-1"), spec_obj, pieces).encode("latin-1")
+        for path in shapes_files(spec_obj, pieces):
+            out[path] = shapes_hud_patch(before[path].decode("latin-1"), spec_obj, path, pieces).encode("latin-1")
+        out[SHEET_PATH] = default[SHEET_PATH]
+        return out
+
+    ok("the_build_is_the_listed_pieces_and_no_more", made_with(spec, on) == default and made_with(spec, names) == every)
+    for n in names:
+        touches = sorted(set(by[n]["styles"]["set"]) | {a["parent"] + "." + a["node"]["name"] for a in by[n]["styles"]["add"]}
+                         | {"%s %s" % (f, k) for f, d in by[n]["hud"].items()
+                            for k in list(d["set"]) + [a["parent"] + "." + a["node"]["name"] for a in d["add"]]})
+        own_files = sorted(({TARGET} if by[n]["styles"]["set"] or by[n]["styles"]["add"] else set()) | set(by[n]["hud"]))
+        gone = collections.OrderedDict(spec)
+        gone["pieces"] = [p for p in spec["pieces"] if p["name"] != n]         # the list as if the piece did not exist
+        if n in on:
+            dependants = [x for x in on if n in by[x].get("needs", [])]
+            less = made_with(gone, [x for x in on if x != n and x not in dependants])
+            full = made_with(spec, [x for x in on if x not in dependants])
+            differs = sorted(p for p in full if less[p] != full[p])
+            ok("piece.%s.is_on_and_changes_only_its_own_files" % n, differs == own_files and bool(touches),
+               "%d nodes in %s" % (len(touches), ", ".join(d[3:] for d in differs)))
+        else:
+            ok("piece.%s.is_off_and_nothing_of_it_is_built" % n, made_with(gone, on) == default, by[n]["needs_a_client_look"])
+            needs = by[n].get("needs", [])
+            with_it, without = build(needs + [n]), build(needs)
+            differs = sorted(p for p in without if with_it[p] != without[p])
+            ok("piece.%s.switched_on_changes_only_its_own_files" % n, differs == own_files and bool(touches)
+               and with_it == made_with(spec, [x for x in names if x in on or x == n]),
+               "%d nodes in %s" % (len(touches), ", ".join(d[3:] for d in differs)))
+    ok("a_piece_cannot_be_built_without_what_it_needs", all(_exits(lambda n=n: shapes_on({"pieces": [dict(p, on=(p["name"] == n)) for p in spec["pieces"]]}))
+                                                           for n in names if by[n].get("needs")))
+    ok("an_unknown_piece_stops_the_build", _exits(lambda: build(["no_such_piece"])))
+
+    # ---- the HUD files: what shows still shows, and only the listed things are restyled or added
+    hud_files = sorted(set(shapes_files(spec, names)))
+    base_text = {p: before[p].decode("latin-1") if p in before else read(p).decode("latin-1") for p in hud_files}
+    for tag, made, pieces in (("on", default, on), ("all", every, names)):
+        allowed, may_add = {}, []
+        for n in pieces:
+            allowed.update(SHAPES_MAY_CHANGE.get(n, {}))
+            may_add += SHAPES_MAY_ADD.get(n, [])
+        probs, used = shown_problems(base_text, {p: made[p].decode("latin-1") for p in hud_files}, "enter", allowed, may_add)
+        ok("%s.hud.restyles_and_adds_only_what_it_may" % tag, not probs["hides_only_what_it_may"],
+           "; ".join(probs["hides_only_what_it_may"][:4]) or "%d listed changes" % len(used))
+        ok("%s.hud.nothing_shrinks_to_nothing" % tag, not probs["nothing_shrinks_to_nothing"])
+        for name, path, key in NEEDED:
+            if path in hud_files:
+                ok("%s.hud.%s" % (tag, name), not probs[name], "; ".join(probs[name][:3]) or key)
+        # every other byte of those files is the layout's
+        same = True
+        for path in hud_files:
+            want = {}
+            adds = []
+            for n in pieces:
+                d = by[n]["hud"].get(path, {"set": {}, "add": []})
+                for k, at in d["set"].items():
+                    want.setdefault(k, {}).update(at)
+                adds += d["add"]
+            old, new = base_text[path], made[path].decode("latin-1")
+            for a in adds:
+                block = _render(a["node"], re.search(r"\n(\t*)<[^<]*Name='%s'" % a["node"]["name"], new).group(1), "\r\n" if "\r\n" in new else "\n")
+                same = same and new.count(block) == 1
+                new = new.replace(block, "", 1)
+            pa, pb = parse(old), parse(new)
+            def cut(text, nodes):
+                for s, e2 in sorted(((nodes[k][0].start, nodes[k][0].end) for k in want), reverse=True):
+                    text = text[:s] + "<>" + text[e2:]
+                return text
+            same = same and cut(old, pa) == cut(new, pb)
+        ok("%s.hud.rest_of_the_files_untouched" % tag, same, ", ".join(p[6:] for p in hud_files))
+    ok("hud.only_ground_hud_files", all(re.match(r"ui/ui_(ground_hud|pda)[a-z_]*\.inc$", p) and "space" not in p for p in hud_files)
+       and sorted(spec["hud_base_sha256"]) == hud_files, ", ".join(p[6:] for p in hud_files))
+    unused = sorted(set(SHAPES_MAY_CHANGE) | set(SHAPES_MAY_ADD)) != sorted(n for n in names if by[n]["hud"])
+    ok("hud.every_piece_that_touches_the_hud_is_on_the_may_change_list", not unused)
+
+    # the radar ring: the same picture twice, the whole drawing, still tinted by the radar key
+    rad = tree(default[F_RADAR].decode("latin-1"))[1]
+    ok("on.radar_ring_is_our_drawing_twice", all(
+        rad["radar.inner.square." + k].attrs.get("SourceResource") == SHEET and _rect_box(rad["radar.inner.square." + k].attrs["SourceRect"]) == SPEC_POSITIONS["ring"]
+        and rad["radar.inner.square." + k].attrs.get("PalColor") == "radar" and rad["radar.inner.square." + k].attrs.get("Size") == "256,256"
+        for k in ("compass", "compassTop")) and rad["radar.inner.square.compassTop"].attrs.get("Opacity") == "0.30")
+    # the bar frame: over the panel, under the bars, around the three rows, inside its window, deaf to the mouse
+    hud = tree(every[HUD].decode("latin-1"))[1]
+    bad = []
+    for ham, _ in HAM_ROWS:
+        comp = ham.rsplit(".", 1)[0]
+        parent = comp.rsplit(".", 1)[0]
+        f = hud.get(parent + ".fbBarFrame")
+        if f is None:
+            bad.append(parent + ": no frame")
+            continue
+        order = [k.key for k in hud[parent].kids]
+        fx, fy = _ints(f.attrs["Location"])
+        fw, fh = _ints(f.attrs["Size"])
+        cx, cy = _ints(hud[comp].attrs.get("Location"))
+        hx, hy = _ints(hud[ham].attrs.get("Location"))
+        bw = _ints(hud[ham].attrs["Size"])[0]
+        pw, ph = _ints(hud[parent].attrs["Size"])
+        rows = [hud["%s.%s" % (ham, r)] for r in "ham"]
+        if not order.index(comp) < order.index(f.key) < order.index(parent + ".back") or order[-1] != parent + ".back":
+            bad.append(parent + ": not between the bars and the panel")
+        if not (fx < cx + hx and fy < cy + hy and fx + fw > cx + hx + bw and fy + fh > cy + hy + 18 and fx >= 0 and fy >= 0
+                and fx + fw <= pw and fy + fh <= ph):
+            bad.append("%s: frame %s at %s does not wrap the bars inside the window" % (parent, f.attrs["Size"], f.attrs["Location"]))
+        if [_ints(r.attrs.get("Location"))[1] + _ints(r.attrs["Size"])[1] for r in rows] != [6, 12, 18]:
+            bad.append(parent + ": the three rows are not 18 px")
+        if f.attrs.get("GetsInput") != "false" or f.tag != "Page" or f.attrs.get("RStyleDefault") != "/Styles.New.fb_bar_frame.rs_default" \
+                or f.attrs.get("PackLocation") != hud[comp].attrs.get("PackLocation") or f.kids:
+            bad.append(parent + ": the frame takes input, or is not a bare page with our style that moves with the bars")
+        if fh < 2 * SPRITES["bar_frame"][5] or fw < 2 * SPRITES["bar_frame"][5]:
+            bad.append(parent + ": smaller than two corners")
+    ok("all.bar_frame_sits_behind_the_bars_and_around_them", not bad, "; ".join(bad))
+    ok("stock_draws_the_first_child_on_top", [k.attrs.get("Name") for k in tree(read(F_RADAR).decode("latin-1"))[1]["radar.inner.square"].kids].index("compassTop")
+       < [k.attrs.get("Name") for k in tree(read(F_RADAR).decode("latin-1"))[1]["radar.inner.square"].kids].index("blips")
+       and all(tree(read(HUD).decode("latin-1"))[1][p].kids[-1].attrs.get("Name") == "back" for p in ("GroundHUD.MFDStatus", "GroundHUD.Target.status")),
+       "the radar's compassTop precedes its blips; a status window's back is its last child")
+    mods = tree(every[F_MODS].decode("latin-1"))[1]
+    icon = mods["AttribMod.sampleIcon"]
+    ok("all.tag_frame_rides_on_the_tag_the_code_copies", icon.tag == "Image" and icon.attrs.get("RStyleDefault") == "/Styles.New.fb_tag_frame.rs_default"
+       and icon.attrs.get("Style") and icon.attrs.get("PalColor") == "icondefault" and icon.attrs.get("Size") == "24,24"
+       and mods["AttribMod.CodeData"].attrs.get("sampleIcon") == "sampleIcon" and SPRITES["tag_frame"][2:4] == (24, 24))
+
+    # ---- the lock's view: the built file is known by its bytes, anything else is not
+    variants = styles_variants(src)
+    base_kind = styles_kind(before[TARGET], variants)
+    want_kind = "shapes" if base_kind == "stock" else base_kind + "+shapes"
+    ok("the_built_file_is_known_as_%s" % want_kind.replace("+", "_and_"), styles_kind(default[TARGET], variants) == want_kind
+       and base_kind in ("stock", "icons", "palettes", "icons+palettes"), "before the shapes: %s" % base_kind)
+    ok("every_kind_has_a_shapes_twin", sorted(variants) == sorted(list(k for k in variants if "shapes" not in k)
+       + ["shapes" if k == "stock" else k + "+shapes" for k in variants if "shapes" not in k]) and len(set(variants.values())) == len(variants),
+       ", ".join(sorted(variants)))
+    txt = default[TARGET].decode("latin-1")
+    ok("a_changed_file_is_not_known", styles_kind(txt.replace("2,2,58,58", "2,2,58,57", 1).encode("latin-1"), variants) == "unknown"
+       and styles_kind(txt.replace("Source='%s'" % SHEET, "Source='ui_fb_hue'", 1).encode("latin-1"), variants) == "unknown")
+    # ---- an archive judged whole, as the production lock judges it: ui_styles.inc by its bytes (styles-kind) and the
+    # sheet and HUD files by theirs (shapes-kind). Stand-in real art, so that the placeholder rule does not hide the rest.
+    standin = (SHEET_SIZE, SHEET_SIZE, standin_pixels())
+    real_sheet = dds_write(*standin)
+
+    def judged(made, sheet=real_sheet, more=None):
+        """(styles kind, shapes kind) of a build as an archive with the given sheet."""
+        files = {p: [blob] for p, blob in made.items()}
+        if sheet is None:
+            files.pop(SHEET_PATH, None)
+        else:
+            files[SHEET_PATH] = [sheet]
+        for path, blob in (more or {}).items():
+            files[path] = [blob]
+        return styles_kind(made[TARGET], variants), shapes_kind(files, src, read, standin)
+
+    def approvable(verdict):
+        return verdict[0] != "unknown" and verdict[1] in ("none", "listed")
+
+    ok("an_archive_without_shapes_holds_none", judged(before, None) == (base_kind, "none"), str(judged(before, None)))
+    ok("the_listed_build_with_real_art_is_approvable", judged(default) == (want_kind, "listed"), str(judged(default)))
+    ok("the_placeholder_sheet_is_never_approvable", judged(default, default[SHEET_PATH] if placeholder else dds_write(SHEET_SIZE, SHEET_SIZE, placeholder_pixels()))[1] == "placeholder"
+       and shapes_kind({"texture/sub/ui_fb_x.dds": [dds_write(SHEET_SIZE, SHEET_SIZE, placeholder_pixels())]}, src, read, standin) == "placeholder")
+    verdicts = {}
+    for n in off:
+        verdicts[n] = judged(build(by[n].get("needs", []) + [n]))
+        ok("piece.%s.a_look_archive_with_it_is_never_approvable" % n, not approvable(verdicts[n])
+           and (verdicts[n][1] == "unknown" if by[n]["hud"] else verdicts[n][0] == "unknown"), "styles %s, sheet and HUD files %s" % verdicts[n])
+    ok("a_build_with_a_switched_off_piece_is_not_known", len(verdicts) == len(SHAPES_OFF) == 7 and not any(approvable(v) for v in verdicts.values())
+       and not approvable(judged(every)), "%d pieces, one by one" % len(verdicts))
+    one_off = bytearray(real_sheet)
+    one_off[128 + 4 * (30 * SHEET_SIZE + 31)] ^= 1
+    radar_changed = default[F_RADAR].replace(b"Opacity='0.30'", b"Opacity='0.31'", 1)
+    ok("another_or_changed_sheet_is_not_known", judged(default, bytes(one_off))[1] == "unknown"
+       and judged(default, more={"texture/ui_fb_radar.dds": real_sheet})[1] == "unknown"
+       and judged(default, more={"texture/sub/ui_fb_hud.dds": real_sheet})[1] == "unknown"
+       and judged(default, more={"other/ui_fb_hud.dds": real_sheet})[1] == "unknown"
+       and shapes_kind({"other/ui_fb_x.dds": [b"junk"]}, src, read, standin) == "unknown"
+       and judged(default, b"not a dds")[1] == "unknown")
+    ok("a_changed_hud_file_beside_the_shapes_is_not_known", radar_changed != default[F_RADAR]
+       and judged(default, more={F_RADAR: radar_changed})[1] == "unknown")
+    ok("a_shapes_piece_in_a_hud_file_without_the_sheet_is_not_known", judged(default, None)[1] == "unknown"
+       and judged(build(["trough_tint"]), None)[1] == "unknown")
+    spelled = ArchiveFiles({SHEET_PATH: [real_sheet]})
+    spelled.raw = {SHEET_PATH: ["texture//ui_fb_hud.dds"]}
+    ok("a_sheet_under_another_spelling_is_not_known", shapes_kind(spelled, src, read, standin) == "unknown")
+    ok("archive_paths_are_read_as_the_game_reads_them", _norm("TEXTURE\\\\UI_FB_HUD.DDS") == SHEET_PATH and _norm("./texture//ui_fb_hud.dds") == SHEET_PATH
+       and is_shapes_sheet_path(_norm("Texture/Sub/UI_FB_x.dds")) and not is_shapes_sheet_path("texture/ui_rebel_final.dds"))
+    return 1 if fails else 0
+
+
+# ---- what an ARCHIVE holds of the shapes (the production lock and tre install ask this)
+
+def _norm(name):
+    """An archive path the way the game looks it up: no case, forward slashes, no leading or doubled slashes."""
+    return re.sub(r"/+", "/", re.sub(r"^(\.?/)+", "", name.lower().replace("\\", "/")))
+
+
+class ArchiveFiles(dict):
+    """{normalised path: [bytes]} plus .raw, {normalised path: [the names as the archive spells them]}."""
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.raw = {}
+
+
+def archive_files(archive):
+    """{normalised path: [bytes of every record with that path]} of a .tre file."""
+    loader = importlib.machinery.SourceFileLoader("fbtre_ui", os.path.join(HERE, "tre"))
+    tre = importlib.util.module_from_spec(importlib.util.spec_from_loader("fbtre_ui", loader))
+    loader.exec_module(tre)
+    with open(archive, "rb") as fh:
+        recs = tre.tre_read(fh.read())
+    out = ArchiveFiles()
+    for r in recs:
+        out.setdefault(_norm(r.name), []).append(r.data())
+        out.raw.setdefault(_norm(r.name), []).append(r.name)
+    return out
+
+
+def is_shapes_sheet_path(path):
+    """A file of ours by its name, wherever it lies: ui_fb_* (the lock treats every one of them as shapes)."""
+    return path.rsplit("/", 1)[-1].startswith("ui_fb_")
+
+
+def _hud_marks(spec, path, text):
+    """The pieces of the list whose change to a HUD file shows in text: [piece name]."""
+    try:
+        els = tree(text)[1]
+    except (ValueError, IndexError):
+        return []
+    found = []
+    for p in spec["pieces"]:
+        d = p["hud"].get(path)
+        if not d:
+            continue
+        hit = any(key in els and all(els[key].attrs.get(k) == v for k, v in attrs.items()) for key, attrs in d["set"].items())
+        hit = hit or any(a["parent"] + "." + a["node"]["name"] in els for a in d["add"])
+        if hit:
+            found.append(p["name"])
+    return found
+
+
+def shapes_kind(files, src, read=None, art=None):
+    """What an archive ({normalised path: [bytes]}) holds of the custom shapes, judged by content against what this
+    checkout builds:
+      none         no sheet of ours and no HUD file that shows a shapes piece
+      listed       exactly the sheet this checkout's art makes, and every HUD file a shapes piece can change is the
+                   file this checkout builds with the pieces its list has switched ON
+      placeholder  the sheet is the placeholder drawing (never for production, whatever is approved)
+      unknown      anything else: a switched-off piece, another or changed sheet, a changed HUD file, no list here
+    (ui/ui_styles.inc is judged apart, by styles-kind.)"""
+    spec = shapes_load(src)
+    ours = sorted(p for p in files if is_shapes_sheet_path(p))
+    all_names = [p["name"] for p in spec["pieces"]] if spec else []
+    touch = shapes_files(spec, all_names) if spec else []
+    marks = sorted({m for path in touch for blob in files.get(path, []) for m in _hud_marks(spec, path, blob.decode("latin-1"))})
+    if not ours and not marks:
+        return "none"
+    for path in ours:
+        for blob in files[path]:
+            try:
+                if is_placeholder(dds_read(blob)[2]):
+                    return "placeholder"
+            except ArtError:
+                pass
+    if spec is None or ours != [SHEET_PATH] or len(files[SHEET_PATH]) != 1:
+        return "unknown"
+    if getattr(files, "raw", {}).get(SHEET_PATH, [SHEET_PATH]) != [SHEET_PATH]:     # spelled as the bench spells it, or not the bench's
+        return "unknown"
+    try:
+        w, h, rgba = art or sheet_pixels(src)        # art: the check's stand-in for this checkout's art
+    except SystemExit:
+        return "unknown"
+    if files[SHEET_PATH][0] != dds_write(w, h, rgba):
+        return "unknown"
+    read = read or _cached_reader()
+    on = shapes_on(spec)
+    layout = _layout_reader(src, read)
+    for path in touch:
+        for blob in files.get(path, []):
+            bases = {layout(path), read(path)}
+            if blob not in [shapes_hud_patch(b.decode("latin-1"), spec, path, on).encode("latin-1") for b in bases]:
+                return "unknown"
+    return "listed"
+
+
+def shapes_kind_cmd(archive, src):
+    """Prints none | listed | placeholder | unknown for an archive (see shapes_kind). Whatever goes wrong reads as
+    unknown: the lock must not wave through what it could not judge."""
+    try:
+        print(shapes_kind(archive_files(archive), src))
+        return 0
+    except (Exception, SystemExit) as e:   # noqa: BLE001
+        print("unknown")
+        print("shapes-kind: %s" % e, file=sys.stderr)
+        return 1
+
+
+def look_archive_reason(archive, src):
+    """Why an archive is a look archive (built with tre build --shapes, not by the list's switch), or None. A file
+    that is no archive at all holds no shapes."""
+    try:
+        files = archive_files(archive)
+    except Exception:   # noqa: BLE001 — not a .tre: nothing of ours can be in it
+        return None
+    kind = shapes_kind(files, src)
+    if kind == "placeholder":
+        return "it carries the placeholder shapes sheet"
+    if kind == "unknown":
+        return "it carries custom shapes that are not what %s builds (a switched-off piece, or other art)" % SHAPES
+    spec = shapes_load(src)
+    if kind == "listed" and spec["shapes"] != "on":
+        return "it carries the custom shapes, which %s has switched off" % SHAPES
+    return None
+
+
+def shapes_allowances(src):
+    """({(file, element, attribute): value}, [(file, element)]): what the shapes the normal build carries (none while
+    the list says off) may restyle and add in the HUD files, for a check of the PACKED files against the stock ones."""
+    spec = shapes_load(src)
+    allowed, may_add = {}, []
+    if spec is not None and spec["shapes"] == "on":
+        for n in shapes_on(spec):
+            allowed.update(SHAPES_MAY_CHANGE.get(n, {}))
+            may_add += SHAPES_MAY_ADD.get(n, [])
+    return allowed, may_add
+
+
+def stock_has(read, path):
+    try:
+        return bool(read(path))
+    except Exception:   # noqa: BLE001 — the reader raises for a path no stock archive has
+        return False
+
+
+def _exits(fn):
+    try:
+        fn()
+    except SystemExit:
+        return True
+    return False
+
+
 def main(argv):
     if len(argv) == 2 and argv[0] == "gen":
         return gen(argv[1])
@@ -1617,6 +3178,30 @@ def main(argv):
         return styles_kind_cmd(argv[1], argv[2] if len(argv) == 3 else os.path.join(REPO, "tre-src"))
     if argv == ["check-layout"]:
         return layout_check(os.path.join(REPO, "tre-src"))
+    if argv == ["shapes-gen"]:
+        return shapes_gen(os.path.join(REPO, "tre-src"))
+    if argv == ["check-shapes"]:
+        return shapes_check(os.path.join(REPO, "tre-src"))
+    if argv in (["shapes-placeholder"], ["shapes-placeholder", "--force"]):
+        return shapes_placeholder_cmd(os.path.join(REPO, "tre-src"), len(argv) == 2)
+    if argv == ["shapes-table"]:
+        return shapes_table()
+    if len(argv) in (2, 3) and argv[0] == "shapes-kind":
+        return shapes_kind_cmd(argv[1], argv[2] if len(argv) == 3 else os.path.join(REPO, "tre-src"))
+    if len(argv) in (2, 3) and argv[0] == "shapes-standin" and argv[1:-1] in ([], ["--placeholder"]):
+        with open(argv[-1], "wb") as fh:
+            fh.write(png_write(SHEET_SIZE, SHEET_SIZE, placeholder_pixels() if len(argv) == 3 else standin_pixels()))
+        return 0
+    if len(argv) == 3 and argv[0] == "png2dds":
+        try:
+            with open(argv[1], "rb") as fh:
+                blob = png_to_dds(fh.read())
+        except (OSError, ArtError) as e:
+            print("%s: %s" % (argv[1], e), file=sys.stderr)
+            return 1
+        with open(argv[2], "wb") as fh:
+            fh.write(blob)
+        return 0
     print(__doc__, file=sys.stderr)
     return 2
 
