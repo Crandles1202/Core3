@@ -1800,6 +1800,16 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
 - `Styles.Icon.state.cover` / `rallied` / `aiming` are both toolbar icons and HUD status indicators.
 - A game folder pointed at production keeps its archive: `tools/tre install` reads `loginServerPort0` there.
 
+## 2026-12-29 — two shaky tests (feature/test-fixes)
+
+- **Planner selftest red since the hall grew:** the furniture assertion still wanted `summary spots=11`. It now takes the
+  count from the site file. The planner test runs only in `test all` (or `swg test planner`), so the quick gate never saw it.
+- **`component-depot.converse_exit_0 = 103`** (one quick gate, 2026-12-27; the server refused the talk, twice): not
+  reproduced, the run's bot and server logs are gone. Found on the way: `gotoNpc` fed degrees to `math.sin`, keepers turn to
+  whoever talked to them last, so the landing spot changed from run to run, and the helper never said when no spot had line
+  of sight. It now converts and prints `los=`; the depot scenario checks it. A repeat with `keeper_in_sight` passing rules
+  line of sight out.
+
 ## HUD layout, stage 1 (feature/hudlayout, 2026-12-30)
 
 Built and checked offline only. Nothing here has been seen in the game client yet; the "known" lines are read from the

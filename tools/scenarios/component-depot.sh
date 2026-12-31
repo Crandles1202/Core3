@@ -16,7 +16,8 @@ check_ge "catalogue_rolled_parts" "${ROLLED:-0}" 120
 
 bot_bg --wait 15
 wait_online || die "$CHAR never came online"
-lab "gotoNpc:$CHAR:$OID" >/dev/null
+GOTO=$(lab "gotoNpc:$CHAR:$OID")   # a talk from out of sight is refused silently: say which it was
+check "keeper_in_sight" "$(grep -q ' los=true ' <<<"$GOTO" && echo 1 || echo 0)" "$GOTO"
 wait "$BOT_PID"
 bot --wait 2 --converse "$OID" --options 1 --wait 1     # option 1 = rolled vs raw
 check_eq "converse_exit_0" "$?" "0"

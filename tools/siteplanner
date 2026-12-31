@@ -975,7 +975,9 @@ def cmd_selftest(a):
     assert png and png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (1024, 1024), "planet map png"
     pth, err = write_preview(open(os.path.join(SITES_DIR, "mos_eisley_trade_hall.lua")).read())
     assert pth and not err and os.path.exists(pth) and all(".preview" not in s["file"] for s in load_sites()), "preview file outside the site list"
-    assert any(l.startswith("summary spots=11 fail=0") for l in furniture_check("object/building/tatooine/shared_guild_commerce_tatooine_style_01.iff", pth)), "furniture check through the planner"
+    furn = furniture_check("object/building/tatooine/shared_guild_commerce_tatooine_style_01.iff", pth)
+    # the hall gains tenants: the count is the site file's (the planner's parse), which lotsurvey's own parse must match
+    assert any(l.startswith("summary spots=%d fail=0 " % len(th["tenants"])) for l in furn), "furniture check through the planner: %d tenants, got %r" % (len(th["tenants"]), furn)
     sp = next((b for b in area["buildings"] if b["short"] == "starport_tatooine"), None)
     assert sp and any(o["kind"] == "terminal" for o in sp["objects"]), "starport terminals from the snapshot"
     spsh = next((x for x in shells if x["short"] == "starport_tatooine"), None)

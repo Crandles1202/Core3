@@ -42,6 +42,7 @@ borrowing with a lock; this file carries the intent.
 | combined | `feature/combined` | sysmap, petgroup, chef, dealer, startmoney, droidfee, shops, redcrystal, callcrystal, guild, cityshops merged into one branch for one gate (C++; needs a build) | ready for QA | — | 2026-12-22 |
 | claude | `feature/waypoint` | the Masters' waypoints (Sith Shadow camp, the other enclave) raised a nil-function error | ready for QA | — | 2026-12-22 |
 | townshops | `feature/townshops` | eight small shops in Bestine, Mos Espa and Anchorhead; Bestine living-world cantina moved to the large cantina; five shop scenarios and the picked set green on bench2 | ready for QA | — | 2026-12-28 |
+| test-fixes | `feature/test-fixes` | planner selftest tenant count; `gotoNpc` heading units and `los=`, checked by `component-depot` (not yet run on a server with the new Lua) | ready for QA | — | 2026-12-29 |
 | cuicons | `feature/cuicons` | colour ability icons, test only: patched ui_styles, icon sheets outside git, `live client` swaps the archive | merged into unstable; not for production before Chuck says yes | — | 2026-12-29 |
 | cuicons2 | `feature/cuicons2` | colour icons for the 51 everyday commands too, test only | built and checked offline; for QA | — | 2026-12-29 |
 | _(add a row with `swg agent new <name>`)_ | | | | | |
