@@ -152,11 +152,13 @@ bot_errors() { grep -a "ERROR" "$BOTLOG" | sed 's/^/   bot: /'; }
 # A throwaway copy of the tools that judge an archive's UI files (the production lock reads ui/ui_styles.inc by its
 # bytes, which takes tools/uipatch, the lists under tre-src/ui and the game's own archives), for a scenario that runs
 # `swg live sync` against a fake bench: fake_ui_tools <dir>. And the ui_styles.inc this checkout builds, one file per
-# kind: ui_styles_kinds <dir> writes <dir>/styles.{stock,icons,palettes,both}.
+# kind: ui_styles_kinds <dir> writes <dir>/styles.{stock,icons,palettes,both} and, with the custom shapes' list there,
+# each of them again with the shapes: styles.{shapes,icons+shapes,palettes+shapes,icons+palettes+shapes}.
 fake_ui_tools() {
 	mkdir -p "$1/tools" "$1/tre-src/ui" "$1/MMOCoreORB/bin/conf"
 	cp "$REPO/tools/swg" "$REPO/tools/tre" "$REPO/tools/uipatch" "$REPO/tools/worldedit" "$REPO/tools/lotsurvey" "$1/tools/"
 	cp "$REPO"/tre-src/ui/fb_*.json "$1/tre-src/ui/"
+	[ -d "$REPO/tre-src/ui-art" ] && cp -r "$REPO/tre-src/ui-art" "$1/tre-src/"
 	cp "$REPO/MMOCoreORB/bin/conf/config.lua" "$1/MMOCoreORB/bin/conf/"
 	printf 'TrePath = "%s"\n' "$(dirname "$("$REPO/tools/tre" bench-archive)")" > "$1/MMOCoreORB/bin/conf/config-local.lua"
 }
@@ -172,4 +174,5 @@ PY
 
 # Clear skies before every scenario (the sandstorm scenario sets its own afterwards): a natural Tatooine storm sends
 # Tusken raiders to the outskirts where scenarios park their characters, and a dead character fails everything.
-if [ "${SCENARIO:-}" != "sandstorm" ]; then lab "weatherSet:tatooine:0" 8 >/dev/null 2>&1 || true; fi
+# SWG_OFFLINE=1 (a scenario that needs no server, run by hand while someone else holds the bench): no console call at all.
+if [ "${SCENARIO:-}" != "sandstorm" ] && [ -z "${SWG_OFFLINE:-}" ]; then lab "weatherSet:tatooine:0" 8 >/dev/null 2>&1 || true; fi

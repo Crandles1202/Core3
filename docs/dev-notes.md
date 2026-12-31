@@ -1907,3 +1907,55 @@ stock files, the client binary's strings and Chuck's saved window positions, the
   `focus` / `owned` in `PALETTE_PLAN`); that `user.cfg` feeds the same config store the binary reads `paletteName`
   from, and that a character's saved choice wins over it; that the Options list shows `Pirate` (a `force_` prefix
   string beside the palette paths suggests some names are filtered); that the names show raw.
+
+## Custom shapes tooling: our own HUD art (feature/hudshapes, 2026-12-31)
+
+Built and checked offline only. No art exists yet and nothing here has been seen in the game client. The art spec
+(option A: one greyscale sheet, tinted by the theme) is not in the repo; its numbers are in `tools/uipatch`
+(`SPRITES`, `SPEC_POSITIONS`, `SLICE_GUIDES`) and `uipatch shapes-table` prints them.
+
+- **What there is.** `tre-src/ui-art/ui_fb_hud.png` (512x512, 8-bit RGBA) is the art, in git. `tre-src/ui/fb_shapes.json`
+  (written by `uipatch shapes-gen` from `SHAPES_PLAN`) says where the game's styles point into it. The build converts
+  the PNG to `texture/ui_fb_hud.dds` and patches `ui/ui_styles.inc` and, for the radar ring, `ui_ground_hud_radar.inc`
+  — after the icons, the palettes and the layout (`apply_all`).
+- **Nothing is built by default.** The list says `"shapes": "off"`: the archive is byte for byte the one without the
+  list (`ui-shapes` proves it against a copy of the sources with the list and the art removed; the art is not even
+  read). The PNG today is the placeholder `uipatch shapes-placeholder` draws, and a placeholder cannot be switched on:
+  `check-shapes` fails (`a_placeholder_is_never_switched_on`) and the build stops. "Is it the placeholder" is asked of
+  the pixels, so dropping real art in needs no code change.
+- **A look at it anyway:** `tools/tre build --shapes on[,piece,...] --out FILE` builds a throwaway archive with the
+  shapes in whatever the list says (plus the named switched-off pieces). It needs `--out`, the file may not be called
+  `finalboss.tre`, and there is no environment switch: `swg start` cannot pick it up by accident.
+- **PNG to DDS** (`png_read`, `dds_write`, standard library): uncompressed A8R8G8B8, one level, header written field
+  for field like the game's own uncompressed sheets — `check-shapes` decodes `ui_space_icons` (512) and `ui_radar_mask`
+  (128) and writes them back byte-identical. The stock `ui_rebel_final` is DXT5 since patch 10, so it is not the
+  reference. Refused: not a power of two, not square, above 512, anything but 8-bit RGBA, interlaced, damaged.
+- **Pieces and switches.** On when the master switch is on (mechanisms stock already uses): the toolbar slot and the
+  frame of each button kind, the status panel / small box / thin box 9-slices (the second of each pair is the first
+  mirrored, as stock builds the target's panel: a mirrored slot's rectangle is written right-to-left, one-pixel strips
+  are left alone), the three bar strips (every slot the middle column, as stock), the radar ring. Off, each behind its
+  own switch in `SHAPES_PLAN`, because only the running game can say whether the client draws them: `toolbar_hover`,
+  `toolbar_pressed` (a state style of its own per button), `bar_caps` (end caps; the trough gets two new slices),
+  `bar_frame` (a new 9-slice style and a new `fbBarFrame` page in each status window), `tag_frame` (a new style named
+  as `RStyleDefault` by the `Image` the code copies for every buff tag), `trough_tint` (`PalBgTint` on the seven
+  `NormalMax` pages of the player's and the target's bars; the spec said eight, the target has no fourth row),
+  `corners` (the corner ornaments from one drawing, turned). `check-shapes` names the off pieces (`SHAPES_OFF`):
+  switching one on in the plan fails until it is taken off that list too.
+- **First child on top.** In the stock HUD files the first child is drawn in front: the radar's `compassTop` ("over
+  the blips") comes before `blips`, and every status window's `back` is its last child. So the bar frame is written in
+  just before `back` (over the panel, under the bars). Read from the files, not seen in the client.
+- **The lock.** A fourth kind, `--shapes-approved` / `SWG_SHAPES_APPROVED=1`. `styles_variants` builds every kind of
+  before with and without the shapes (`shapes`, `icons+shapes`, `palettes+shapes`, `icons+palettes+shapes`), from the
+  pieces the bench's list has on; `texture/ui_fb_*` in an archive is shapes too (before this it would have counted as
+  layout). The shapes' HUD-file changes ride in the layout's files and need the layout's yes as well. A look archive
+  with a switched-off piece has a `ui_styles.inc` nobody can name: refused with every flag.
+- **Offline scenarios without touching the bench:** sourcing `lib.sh` sends a weather command to the bench console.
+  `SWG_OFFLINE=1 bash tools/scenarios/ui-shapes.sh` skips it (also for `ui-icons`, `ui-layout`, `ui-palettes`).
+- **Mutation runs** (57 cases: writer, reader, refusals, switches, slices, mirroring, each HUD rule, each art rule,
+  the build flags, the lock) all went red under the check that names the rule. Two things they found: the placeholder's
+  ring was drawn off its sprite and "every piece is drawn" still passed on the north marker alone (the ring has its
+  own radius rule; the drawing was fixed), and a first version mirrored one-pixel strips, which stock does not.
+- **Guesses in this build:** everything about how it draws. That a 9-slice with corners larger than 1 px draws its
+  corners unscaled; that the tint multiplies; that the styles named here are only used where the spec says (they are
+  shared styles: `tool_TL_in` and `mfd3` frame other windows too); that file order is draw order; the frame's
+  `BackgroundOpacity='1.00'` is copied from stock pages that carry a background style.

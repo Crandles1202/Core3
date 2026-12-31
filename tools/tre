@@ -3,6 +3,9 @@
 tre — build, inspect and install the Final Boss client/server data archive (finalboss.tre).
 
   tre build   [--src DIR] [--out FILE]      pack tre-src/ into MMOCoreORB/bin/tre/finalboss.tre
+  tre build   --shapes on[,PIECE...] --out FILE   the same with the custom HUD shapes built in whatever their list says
+                                            (plus the named switched-off pieces): a throwaway archive for a look, which
+                                            needs --out and may not be called finalboss.tre; production refuses it
   tre list    FILE.tre [SUBSTR]             list records (path, size, compression, crc)
   tre extract FILE.tre PATH [--out FILE]    write one record to a file (or stdout; .stf is decoded)
   tre strings FILE.stf | FILE.tre PATH      dump a string table as "key = text" lines
@@ -22,7 +25,8 @@ into .stf string tables ("key = text" per line, "#" comments, "\\n" for a newlin
 packed as-is.  ui/fb_icons.json is not packed: it is the list of changes tools/uipatch makes to the stock
 ui/ui_styles.inc, with the icon sheets it names (from ~/.swg-lab/ui-assets/); ui/fb_layout.json likewise is the
 list of changes it makes to the stock ground HUD files, and ui/fb_palettes.json the three theme palettes it writes into
-ui/ui_styles.inc.  install leaves the game folder
+ui/ui_styles.inc.  ui/fb_shapes.json is the list of our own HUD shapes and ui-art/*.png their art: neither is packed as
+it is; when the list says shapes on, tools/uipatch packs the art as texture/ui_fb_hud.dds and points the styles at it.  install leaves the game folder
 alone while its swgemu_login.cfg points at the production server.  The built file is deterministic: the same sources give byte-identical output.
 
 Formats (confirmed against the stock patch_*.tre files and MMOCoreORB/src/tre3, templates/string):
@@ -240,7 +244,7 @@ def tre_check(blob):
 
 # ------------------------------------------------------------------ build from tre-src
 
-def collect_sources(src):
+def collect_sources(src, shapes=None):
     """Walk tre-src/, compile *.stf.txt under string/, return {archive_path: bytes}."""
     files = {}
     if not os.path.isdir(src):
@@ -252,8 +256,10 @@ def collect_sources(src):
                 continue
             full = os.path.join(root, n)
             rel = os.path.relpath(full, src).replace(os.sep, "/")
-            if rel in ("ui/fb_icons.json", "ui/fb_layout.json", "ui/fb_palettes.json"):
+            if rel in ("ui/fb_icons.json", "ui/fb_layout.json", "ui/fb_palettes.json", "ui/fb_shapes.json"):
                 continue   # the lists tools/uipatch applies below
+            if rel.startswith("ui-art/"):
+                continue   # our own HUD art as PNG: tools/uipatch packs it as texture/ui_fb_*.dds, and only when shapes are on
             if rel.startswith("world/"):
                 continue   # world edits are data for tools/worldedit, which turns them into snapshot/<planet>.ws below
             with open(full, "rb") as fh:
@@ -267,7 +273,7 @@ def collect_sources(src):
                 files[rel] = raw
     for path, blob in world_snapshots().items():
         files[path] = blob
-    load_tool("uipatch").apply_all(src, files)
+    load_tool("uipatch").apply_all(src, files, shapes)
     if not files:
         raise SystemExit("nothing to pack under %s" % src)
     return files
@@ -402,7 +408,22 @@ def patch_live_cfg(cfg_path):
 # ------------------------------------------------------------------ commands
 
 def cmd_build(a):
-    files = collect_sources(a.src)
+    shapes = None
+    if a.shapes is not None:
+        # the custom shapes, built whatever their list says: only ever into a file named on the command line, never
+        # into the archive the server and the game are given
+        parts = a.shapes.split(",")
+        if parts[0] != "on":
+            raise SystemExit("--shapes takes on[,piece,...]")
+        if a.out is None:
+            raise SystemExit("--shapes builds a throwaway archive: name it with --out FILE (the default archive is not touched)")
+        if os.path.basename(a.out).lower() == TRE_NAME or os.path.realpath(a.out) == os.path.realpath(DEFAULT_OUT):
+            raise SystemExit("--shapes builds a throwaway archive: --out may not be called %s (that name is the archive "
+                             "the server and the game load)" % TRE_NAME)
+        shapes = parts[1:]
+    if a.out is None:
+        a.out = DEFAULT_OUT
+    files = collect_sources(a.src, shapes)
     blob = tre_write(files)
     _, problems = tre_check(blob)
     if problems:
@@ -615,7 +636,7 @@ def cmd_crc(a):
 def main(argv):
     ap = argparse.ArgumentParser(prog="tre", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("build"); p.add_argument("--src", default=DEFAULT_SRC); p.add_argument("--out", default=DEFAULT_OUT); p.set_defaults(fn=cmd_build)
+    p = sub.add_parser("build"); p.add_argument("--src", default=DEFAULT_SRC); p.add_argument("--out"); p.add_argument("--shapes"); p.set_defaults(fn=cmd_build)
     p = sub.add_parser("list"); p.add_argument("file"); p.add_argument("substr", nargs="?"); p.set_defaults(fn=cmd_list)
     p = sub.add_parser("extract"); p.add_argument("file"); p.add_argument("path"); p.add_argument("--out"); p.set_defaults(fn=cmd_extract)
     p = sub.add_parser("strings"); p.add_argument("file"); p.add_argument("path", nargs="?"); p.set_defaults(fn=cmd_strings)
