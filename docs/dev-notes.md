@@ -1799,3 +1799,111 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   longer follow a changed UI palette.
 - `Styles.Icon.state.cover` / `rallied` / `aiming` are both toolbar icons and HUD status indicators.
 - A game folder pointed at production keeps its archive: `tools/tre install` reads `loginServerPort0` there.
+
+## HUD layout, stage 1 (feature/hudlayout, 2026-12-30)
+
+Built and checked offline only. Nothing here has been seen in the game client yet; the "known" lines are read from the
+stock files, the client binary's strings and Chuck's saved window positions, the "guess" lines are not.
+
+- **Known.** Every HUD window's default place and size is data in `ui/ui_ground_hud*.inc` / `ui_pda*.inc`: `Location`,
+  `Size` (drawn for 1024x768), `PackLocation` (`nfn` near edge, `fff` far edge, `cfc` centre, each keeping a fixed pixel
+  distance; a middle `p` makes the distance proportional) and `PackSize` (`f` fixed, `a` grows by the parent's change,
+  `p` proportional). Nothing scales: sizes are real pixels. A proportional size is cut to whole pixels and to the
+  window's `SizeIncrement` steps counted from its file size, and the place is worked out from the cut size.
+  `uipatch check-layout` proves this arithmetic against eight stock windows as the game saved them at 2560x1440.
+- **Known.** The file's numbers are literal: children are only re-packed when the parent is resized later. A window
+  given a new default size needs every descendant rewritten the way the client would have moved it (`_resize`).
+  `VolumePage` and `Composite` lay their own children out.
+- **Known.** The client saves SIZE and LOCA of every HUD window per character in
+  `profiles/<account>/<galaxy>/<oid>.uis`, also for windows never dragged, together with the toolbar's contents and the
+  chat tabs. New defaults therefore show on a new character only. `/ui hudReset` is in the binary ("Reset hud positions
+  & sizes (not toolbar etc...)"); so is a reset on a screen-resolution change. Deleting a `.uis` loses the toolbar.
+- **Known.** Option switches are not in the archive: `useWaypointMonitor`, `showWaypointArrowsOnscreen`,
+  `showSystemMessages`, `systemMessageDuration` are per machine (`swgemu_machineoptions.iff`), `useExpMonitor` and
+  `modalChat` per character (`.opt`).
+- **Known.** The toolbar is one grid with one `CellSize` (two rows cannot differ) and the client has 24 slot actions a
+  pane (`toolbarSlot00..23`); twelve a row is the stock file, not the code (second pass below). The chat window is two parts, `collapsing` (tabs + text) and `persistent`
+  (the typing line, the only command line there is); its collapse state is not saved, so it starts as the file says.
+  The bars in the status windows are 115 px wide whatever the window's width (`ham` is fixed).
+- **Guess.** Icons stretch to a bigger cell (`IconStretch` is on the sample button); the client honours `collapsing`
+  starting hidden and the expand button brings it back at a sensible size; the radar's `square` (no pack rule) is
+  sized by code when the window is resized, so the file gives it the disc size outright; status windows and the
+  waypoint list grow downward, the experience monitor upward.
+- **Stage 1, second pass (2026-12-30, after Chuck looked at it on a new character at 2560 wide).** Still offline only.
+  What follows was read from the client binary (`SWGEmu.exe`, objdump on a copy; no symbols, found through the property
+  name strings and the type names), not seen on screen:
+  - **A grid (`VolumePage`) places only its visible children**, in file order: x starts at the cell padding, steps one
+    cell + padding, and wraps when the next cell would pass the page's width (with `CellCountFixed` it does not wrap).
+    `CellCount` in the file is not what decides the row length. `uipatch` `grid_cells` is that rule; the check proves it
+    against the stock toolbar (14 across, two rows).
+  - **The toolbar's slots are data.** The 24 slots and the four separators are the grid's children in the file; the
+    code finds a slot by Name (`"%d"`, 0..23), swaps it for a copy of `sampleItemPage`, and reads a clicked widget's
+    slot as its place among the children that take input (`GetsInput`; the separators have it off). So hidden separators
+    close the gaps, the width sets the row length, and the order 0..23 must stay. What is code: 24 slots a pane and six
+    panes (constants in the constructor), one cell size for the whole grid, every button a copy of one sample — two rows
+    cannot differ in size or brightness.
+  - **Widget flags** (`+0x7c`): `0x1` Visible, `0x4` Enabled, `0x100` GetsInput, `0x200` Activated. `Activated` is a
+    pressed button, a selected grid cell or tab; a text box getting the keyboard does not set it, so `OnActivate` on the
+    chat input never runs. There is no data event for keyboard focus.
+  - **Enter and the chat window.** `startChat` sends `ChatStartInput`; the chat window's handler refuses input when the
+    window's own page is invisible (hidden children do not matter), then calls the window's `setEnabled(true)` — which
+    runs the page's `OnEnable` script — and only then gives the text box the keyboard. When input ends it calls
+    `setEnabled` with the workspace's pointer state, normally false: `OnDisable`. Scripts are `path.property=value`
+    statements separated by two carriage returns; `parent.` and child paths work (stock uses both). Chat variant
+    `enter` hangs `persistent.visible=true/false` on them. With non-modal chat (typing goes straight to the chat line)
+    input never ends, so the line stays.
+  - The **modifiers window** (`ui_ground_hud_attribmod.inc`, buff and state icons) is pinned at x 957 of the 1024 frame
+    with no anchor and a proportional size, and always draws its `back` frame: on a 2560 screen an empty blue box
+    163x258 at (957, 373), left of the middle. Stage 1 had not touched it. The **waypoint list** (`PDA.waypointMon`)
+    draws its own frame with no waypoints: the strip stage 1 put under the radar.
+  - **Guesses in this pass:** the two empty boxes are named by elimination from the files and the arithmetic, not from
+    a picture; a page clips children that lie outside it (the stock one-row toolbar relies on it for its second row;
+    the third row of four and nothing else depends on it here); a 48 px icon stretches to the 56 px button; the bar
+    textures stretch to 200 px; the target window is not drawn without a target; `BackgroundOpacity` 0 and no
+    `RStyleDefault` leave a page with nothing to draw.
+- Sourcing `tools/scenarios/lib.sh` sends `weatherSet` to the running server, also for scenarios that "need no server".
+  To run one without touching the server: `SWG=<a wrapper that swallows cmd> SWG_BOT_CHAR=none bash tools/scenarios/<x>.sh`.
+- `a | grep -q …` under `set -o pipefail` is not a test: grep -q stops at the first match, the writer dies of SIGPIPE on
+  a long input and the pipeline reads as "no match". The production UI lock let an archive with 2000 ui files through
+  that way (QA, 2026-12-30). Capture the output and test that, or do the whole match in one awk. The same shape sat in
+  "is the game running" (`tasklist.exe | tr | grep -qi`): now `game_running` in `tools/swg`, three answers (yes / no /
+  cannot tell); `swg live client` leaves the game's saved options file alone and fails on "cannot tell".
+  `SWG_TASKLIST` names a stand-in for tests.
+
+## Theme palettes: Imperial, Rebel, Pirate (feature/hudlayout, 2026-12-30)
+
+- **What a palette is.** `ui/ui_styles.inc` holds 15 ground palettes (`Styles.palette`) and 15 space palettes of the same
+  names (`Styles.space.palette`), one `<Palette>` element each, 215 keys on the ground and 227 in space (one of them,
+  `arrrowHover`, exists only because stock Imperial misspells `arrowHover`). A value is a tint multiplied over grey art,
+  not the colour on the screen: what a theme looks like can only be judged in the client.
+- **Which elements follow a palette** (the client's own table, read from the binary at 0x115cae0: type id, `Pal*`
+  attribute, the property it drives): widgets `PalColor` / `PalBgColor` / `PalBgTint`; RectangleStyle `PalColor`;
+  ButtonStyle the ten `Pal<State>Icon` / `Pal<State>Text`; TextboxStyle, text, tooltip, list, table and tree styles
+  their text / grid / selection colours; pies `PalPie`; ColorEffector `PalTarget`. **ImageStyle is not in it.** The
+  twelve stock ImageStyles that carry `PalColor` hold colour literals (`#FDDD00`), not key names: dead data. So an
+  icon image cannot follow the palette on its own; stock tinted icons through the button style (`PalNormalIcon='icon'`),
+  which the colour-icon patch took off so the colour icons are not tinted, and the 252 outline icons keep their fixed
+  `#70E9FE` in every theme.
+- **The health / action / mind bars** are not palette-coloured: the fills carry literal `Color` (`#FF0000`, `#00FF00`,
+  `#0000FF`), and the trough behind them (`…ham.h.NormalMax`) is a texture pixel with no `Pal*` attribute. The only
+  piece a palette reaches is the stretch past the current maximum (`CurrentMax`, `PalBgTint='accentdark'`): the themes
+  set `AccentDark` to their near-black. A palette-coloured trough would take one attribute on the eight `NormalMax`
+  pages in `ui_ground_hud.inc` (a layout-file change; not made). The palette keys `health` / `stamina` / `mind` are the
+  same in every stock palette and are kept.
+- **Where the choice lives.** Per character (`profiles/…/<oid>.opt`, `ClientUserInterface paletteName`); the Options
+  list is filled by code from the palettes in the file; `/ui` has a palette subcommand; the default for a character
+  that never chose is the config key `[ClientUserInterface] paletteName` (code default `alpha_blue`). An archive cannot
+  set a default. Recolouring `Imperial` and `Rebel` in place means a character that had picked the stock one gets the
+  new look.
+- **One file, two approvals.** The icons and the palettes both live in `ui_styles.inc`, so the production lock cannot
+  go by the file name: `uipatch styles-kind` rebuilds the file from the stock one and the bench's lists and compares
+  bytes. Lesson for every later change to that file: teach `styles_variants` the new kind, or the lock refuses the
+  archive with every flag given (which is the safe way to be wrong).
+- **A list that leaves a key out is refused at build time.** The first version of the patch cloned the element the new
+  palette is written after, so a key missing from the list silently kept Alpha_Blue's colour and "every key is filled"
+  passed (mutation run). Now every key of the element must come from the list.
+- **Guesses in this build:** how dark or light any of it draws (tints over art); that dark text on the light owned
+  boxes (acquired skills) is the readable way round; which keys are "selection" and which "owned" (by name:
+  `focus` / `owned` in `PALETTE_PLAN`); that `user.cfg` feeds the same config store the binary reads `paletteName`
+  from, and that a character's saved choice wins over it; that the Options list shows `Pirate` (a `force_` prefix
+  string beside the palette paths suggests some names are filtered); that the names show raw.
