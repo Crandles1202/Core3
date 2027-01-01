@@ -51,6 +51,49 @@ sed -i 's/^loginServerPort0=.*/loginServerPort0=44453/' "$T/client/swgemu_login.
 check "status_names_the_ports" "$(sandbox env SWG_BENCH="$T/b46453" "$REPO/tools/tre" status --out "$T/built2.tre" 2>&1 | grep -q 'client port: 44453 (this server: 46453).*skips' && echo 1 || echo 0)"
 install >/dev/null 2>&1
 check_eq "install_reaches_a_bench_client_again" "$(client)" "bench-build"
+# the server's port as the configs really write it: bare, or in quotes (the main bench's config-local.lua says
+# LoginPort = "44453"), config-local over config.lua, the last assignment in a file
+cfgport() {   # <config-local.lua text or -> <config.lua text or -> → what tre login-port reads
+	local d="$T/cfg/MMOCoreORB/bin/conf"; rm -rf "$T/cfg"; mkdir -p "$d"
+	[ "$1" = - ] || printf '%b' "$1" > "$d/config-local.lua"
+	[ "$2" = - ] || printf '%b' "$2" > "$d/config.lua"
+	sandbox env SWG_BENCH="$T/cfg" "$REPO/tools/tre" login-port 2>&1
+}
+MAIN='Core3 = {\n\tLoginPort = 44453,\n\tPingPort = 44462,\n}\n'
+check_eq "port_unquoted"                      "$(cfgport 'Core3.LoginPort = 46453\n' -)" "46453"
+check_eq "port_double_quoted"                 "$(cfgport 'Core3.LoginPort = "46453"\n' -)" "46453"
+check_eq "port_single_quoted"                 "$(cfgport "Core3.LoginPort = '46453'\n" -)" "46453"
+check_eq "port_quoted_with_spaces_and_crlf"   "$(cfgport '  Core3.LoginPort\t=  " 46453 "  -- second bench\r\n' -)" "46453"
+check_eq "port_from_config_lua_table_entry"   "$(cfgport - "$MAIN")" "44453"
+check_eq "port_quoted_in_config_lua"          "$(cfgport - 'Core3 = {\n\tLoginPort = "46453",\n}\n')" "46453"
+check_eq "quoted_override_wins_over_config"   "$(cfgport 'Core3.LoginPort = "46453"\n' "$MAIN")" "46453"
+check_eq "unquoted_override_wins_over_config" "$(cfgport 'Core3.LoginPort = 46453\n' "$MAIN")" "46453"
+check_eq "last_assignment_in_a_file_wins"     "$(cfgport 'Core3.LoginPort = "45453"\nCore3.LoginPort = "46453"\n' "$MAIN")" "46453"
+check_eq "commented_out_override_is_not_read" "$(cfgport '-- Core3.LoginPort = "46453"\n' "$MAIN")" "44453"
+check_eq "local_without_a_port_falls_to_config" "$(cfgport 'Core3.DBSecret = "x"\n' "$MAIN")" "44453"
+# QA's case end to end: a bench whose quoted override says 46453 over a 44453 config.lua must not write a 44453 folder
+cfgport 'Core3.LoginPort = "46453"\n' "$MAIN" >/dev/null
+out=$(sandbox env SWG_BENCH="$T/cfg" "$REPO/tools/tre" install --out "$T/built2.tre" --tre-dir "$T/server2" 2>&1)
+check "quoted_override_bench_leaves_a_44453_client" "$(grep -q 'GAME FOLDER SKIPPED.*port 44453.*port 46453' <<<"$out" && [ "$(client)" = bench-build ] && echo 1 || echo 0)" "$(tail -1 <<<"$out" | cut -c1-200)"
+# two loginServerPort0 lines: agreeing ones are one port; disagreeing ones are an unknown port for every bench (never
+# "the first wins"), and the SKIPPED line says so
+printf '[ClientGame]\r\nloginServerPort0=44453\r\nloginServerPort0=44453\r\n' > "$T/client/swgemu_login.cfg"
+printf 'other' > "$T/client/finalboss.tre"; install >/dev/null 2>&1
+check_eq "two_agreeing_port_lines_are_one_port" "$(client)" "bench-build"
+for order in '44453 46453' '46453 44453'; do
+	set -- $order; printf '[ClientGame]\r\nloginServerPort0=%s\r\nloginServerPort0=%s\r\n' "$1" "$2" > "$T/client/swgemu_login.cfg"
+	printf 'other' > "$T/client/finalboss.tre"
+	out=$(install 2>&1); out2=$(install2 2>&1)
+	check "disagreeing_port_lines_${1}_first_skip_both_benches" "$([ "$(client)" = other ] && grep -q "GAME FOLDER SKIPPED.*login port unknown.*disagree: $1, $2" <<<"$out" && grep -q "GAME FOLDER SKIPPED.*disagree: $1, $2" <<<"$out2" && echo 1 || echo 0)" "$(tail -1 <<<"$out" | cut -c1-200)"
+done
+check "status_says_the_port_is_unknown_and_why" "$(sandbox env SWG_BENCH="$T/b44453" "$REPO/tools/tre" status --out "$T/built.tre" 2>&1 | grep -q 'client port: unknown (.*disagree.*skips' && echo 1 || echo 0)"
+# the live guard is the stricter one: any line naming the production port keeps even a by-hand install out
+printf '[ClientGame]\r\nloginServerPort0=44453\r\nloginServerPort0=45453\r\n' > "$T/client/swgemu_login.cfg"
+out=$(install --client "$T/client" 2>&1)
+check "a_live_line_among_disagreeing_ones_counts_as_live" "$(grep -q 'LIVE server' <<<"$out" && [ "$(client)" = other ] && echo 1 || echo 0)" "$(tail -1 <<<"$out" | cut -c1-200)"
+printf '[ClientGame]\r\nloginServerPort0=44453\r\n' > "$T/client/swgemu_login.cfg"
+install >/dev/null 2>&1
+check_eq "one_port_line_again_and_the_install_reaches_it" "$(client)" "bench-build"
 sandbox "$SWG" live client >/dev/null
 check_eq "live_client_gets_the_live_archive" "$(client)|$(port)" "live-archive|45453"
 check "install_says_it_left_the_client" "$(install | grep -q 'LIVE server' && echo 1 || echo 0)"

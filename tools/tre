@@ -18,7 +18,8 @@ tre — build, inspect and install the Final Boss client/server data archive (fi
   tre install [--client DIR]                copy the built tre into the server's TrePath and, when a
                                             client folder is known, into it + patch swgemu_live.cfg.
                                             Without --client the game folder is touched only when its login port is
-                                            this server's (LoginPort in the bench's config: 44453, second bench 46453)
+                                            this server's (LoginPort in the bench's config, bare or quoted: 44453,
+                                            second bench 46453; loginServerPort0 lines that disagree = port unknown)
                                             and it does not hold a look archive put there with --look; a skipped
                                             folder is named in a GAME FOLDER SKIPPED line. --client DIR installs
                                             there whatever the port (never into a folder that points at production)
@@ -300,32 +301,51 @@ def load_tool(name):
     return mod
 
 
-def client_login_port(cdir):
-    """The login port the game folder's swgemu_login.cfg points at, or None when it cannot be read."""
+def client_login_ports(cdir):
+    """Every login port the game folder's swgemu_login.cfg names (one per loginServerPort0 line, in file order), or
+    None when the file cannot be read."""
     try:
         with open(os.path.join(cdir, "swgemu_login.cfg"), "rb") as fh:
-            m = re.search(rb"^\s*loginServerPort0\s*=\s*(\d+)", fh.read(), re.M)
+            return [int(n) for n in re.findall(rb"^[ \t]*loginServerPort0[ \t]*=[ \t]*(\d+)", fh.read(), re.M)]
     except OSError:
         return None
-    return int(m.group(1)) if m else None
+
+
+def client_login_port(cdir):
+    """(port, None) when the game folder's swgemu_login.cfg names one login port, else (None, why not). Several
+    loginServerPort0 lines that agree are one port; lines that disagree are NOT resolved by position (which one the
+    game takes is the game's business): the port is unknown, and an automatic install leaves the folder alone."""
+    ports = client_login_ports(cdir)
+    if ports is None:
+        return None, "unreadable swgemu_login.cfg"
+    if not ports:
+        return None, "no loginServerPort0 line in swgemu_login.cfg"
+    if len(set(ports)) > 1:
+        return None, "swgemu_login.cfg has loginServerPort0 lines that disagree: %s" % ", ".join(map(str, ports))
+    return ports[0], None
 
 
 def client_target(cdir):
-    """"live" when the game folder's swgemu_login.cfg points at the production server's login port."""
+    """"live" when the game folder's swgemu_login.cfg points at the production server's login port. This guards the
+    production client's archive, so with lines that disagree ANY line naming the live port counts as live."""
     live_port = int(os.environ.get("SWG_LIVE_PORT_BASE") or 45000) + 453
-    return "live" if client_login_port(cdir) == live_port else "other"
+    return "live" if live_port in (client_login_ports(cdir) or []) else "other"
+
+
+LOGIN_PORT_RE = re.compile(r"""^[ \t]*(?:Core3\.)?LoginPort[ \t]*=[ \t]*(["']?)[ \t]*(\d+)[ \t]*\1""", re.M)
 
 
 def instance_login_port():
     """The login port of the server this install is for: LoginPort from the same config the TrePath comes from
     (config-local.lua overrides config.lua; the last assignment in a file wins), so the main bench reads 44453 and the
-    second bench 46453 whatever the environment says."""
+    second bench 46453 whatever the environment says. The number may stand bare or in single or double quotes
+    (LoginPort = "44453" is how the main bench's config-local.lua writes it; the server takes both)."""
     for cfg in (CONFIG_LOCAL, CONFIG_MAIN):
         try:
             with open(cfg, encoding="utf-8", errors="replace") as fh:
-                found = re.findall(r"^\s*(?:Core3\.)?LoginPort\s*=\s*(\d+)", fh.read(), re.M)
+                found = LOGIN_PORT_RE.findall(fh.read())
             if found:
-                return int(found[-1])
+                return int(found[-1][1])
         except OSError:
             continue
     return 44453
@@ -646,11 +666,12 @@ def cmd_install(a):
     # test unit, bench use, a gate): it may only touch a game folder that points at the server it installs for, or a
     # second-bench run would replace the archive of a client that talks to the main bench (and the other way round).
     if not a.client:
-        mine, theirs = instance_login_port(), client_login_port(cdir)
+        mine, (theirs, unknown) = instance_login_port(), client_login_port(cdir)
         if theirs != mine:
-            print("GAME FOLDER SKIPPED: %s points at login port %s, this install is for the server on port %d; its %s is "
+            print("GAME FOLDER SKIPPED: %s %s, this install is for the server on port %d; its %s is "
                   "left alone (tre install --client '%s' puts this archive there anyway)"
-                  % (cdir, theirs if theirs is not None else "(unreadable swgemu_login.cfg)", mine, TRE_NAME, cdir))
+                  % (cdir, "points at login port %d" % theirs if theirs is not None else "login port unknown (%s)" % unknown,
+                     mine, TRE_NAME, cdir))
             return 0
     # A look archive that was put there with --look stays until somebody replaces it on purpose: an automatic install
     # does not take away what is being judged in the client. Said on every run, so it cannot go stale unnoticed.
@@ -707,8 +728,8 @@ def cmd_status(a):
                 ccfg = TRE_NAME.encode() in fh.read()
         except OSError:
             ccfg = None
-        port, mine = client_login_port(cdir), instance_login_port()
-        print("client port: %s (this server: %d)%s" % (port if port is not None else "unreadable", mine,
+        (port, unknown), mine = client_login_port(cdir), instance_login_port()
+        print("client port: %s (this server: %d)%s" % (port if port is not None else "unknown (%s)" % unknown, mine,
               "" if port == mine else "  <- an automatic install skips this game folder"))
         if cinst and client_look_mark() and sha256_file(cdest) == client_look_mark():
             print("client look: a LOOK archive installed with --look; automatic installs leave it alone  <- tre install --client DIR ends it")

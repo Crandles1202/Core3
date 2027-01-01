@@ -2040,6 +2040,15 @@ Built and checked offline only. No art exists yet and nothing here has been seen
   readable `swgemu_login.cfg`, is left alone with one line: `GAME FOLDER SKIPPED: <dir> points at login port N, this
   install is for the server on port M …`. `swg start` shows it (it hides only `up to date` lines). `tre install
   --client DIR` is by hand and installs whatever the port; production's port is still never installed into.
+- **Two ways the port was misread (QA, same branch).** The config reader matched only a bare number, and the main
+  bench's `config-local.lua` says `LoginPort = "44453"`: the quoted override was skipped and `config.lua`'s 44453 read
+  instead — right by luck on the main bench, wrong for any quoted override that differs (a quoted 46453 read as 44453
+  and a 44453 game folder was written). The number may now stand bare or in single or double quotes, in both files.
+  And a `swgemu_login.cfg` with several `loginServerPort0` lines: lines that agree are one port; lines that **disagree
+  are an unknown port** (never "the first wins" — which one the game takes is not ours to guess), so every automatic
+  install skips the folder with `GAME FOLDER SKIPPED: <dir> login port unknown (… lines that disagree: A, B) …` and
+  `tre status` says `client port: unknown (…)`. The production guard is the stricter one: any line naming the live port
+  makes the folder live, for a by-hand install too. `swg live client` rewrites every such line, so a switch heals it.
 - **A look stays until replaced on purpose.** `tre install --out FILE --look` records the sha256 of what it put in the
   game folder (`~/.swg-lab/client-look.sha`). While the folder's archive is that file, automatic installs leave it and
   say so every time (`GAME FOLDER SKIPPED: … is the LOOK archive installed with --look … NOT this build`); `tre status`
