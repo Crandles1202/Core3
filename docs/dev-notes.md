@@ -1810,6 +1810,14 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   of sight. It now converts and prints `los=`; the depot scenario checks it. A repeat with `keeper_in_sight` passing rules
   line of sight out.
 
+- **`placement.fb_ambient_life.<patron>` red now and then** (feature/placement-race, 2026-12-31): the ambient churn took
+  a cantina patron out of the world between `checkPlacement` listing it and probing it; an NPC without a zone reads
+  `zone=` empty, `cell=0`, "boxed in 0/8". The oracle `placement` already skipped those, the `runAll` check did not. Both
+  now go through one helper (`auditSpawn`: in the world, by id, before and after the probe); `runAll` prints a `SKIP` per
+  vanished spawn and `INFO placement.audit spawns= gone=`, and `placement.spawns_stayed` fails only when ten or more and
+  over a quarter went. Lab `placementRace` removes a lab NPC before and during its probe and says what came out
+  (`raw=fail:boxed_in…` is the old reading); `npc-placement` runs it. Any list-then-probe loop over live spawns has this race.
+
 ## HUD layout, stage 1 (feature/hudlayout, 2026-12-30)
 
 Built and checked offline only. Nothing here has been seen in the game client yet; the "known" lines are read from the

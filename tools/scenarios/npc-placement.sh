@@ -27,6 +27,11 @@ check "bad_spawn_reason_is_terrain" "$(grep -aq 'off_the_terrain' <<<"$BADLINE" 
 lab "destroyObject:$BAD" >/dev/null
 check_eq "bad_spawn_removed" "$(lab "findNpc:$BAD" | grep -ac '^INFO npc')" "0"
 
+# --- an NPC that leaves the world mid-audit is skipped, not failed (the ambient churn against runAll's check) ---
+RACE=$(lab "placementRace" 30)
+check_eq "removed_spawn_is_skipped" "$(grep -a 'INFO placementRace result=' <<<"$RACE" | sed -n 's/.*result=\([a-z]*\).*/\1/p' | head -n1)" "ok" "$(grep -a 'INFO placementRace mode=' <<<"$RACE" | tr '\n' ' ' | cut -c1-300)"
+check "unguarded_audit_would_fail" "$(grep -a 'INFO placementRace mode=before' <<<"$RACE" | grep -aq 'raw=fail:boxed_in' && echo 1 || echo 0)" "the race is real: without the skip a removed NPC reads as boxed in"
+
 # --- findNpc by name / template / source ---------------------------------------------------------
 check_ge "find_by_name" "$(lab "findNpc:dannik" | grep -ac '^INFO npc')" 1
 check_ge "find_by_template" "$(lab "findNpc:fb_holonet_relay" | grep -ac '^INFO npc')" 3 "three relays"
