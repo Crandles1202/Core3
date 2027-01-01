@@ -434,6 +434,9 @@ cp "$T/uipatch.held" "$F/tools/uipatch"
 
 # ---- tre install: a look archive is not put where the server and the game load it, unless --look says so
 mkdir -p "$T/inst/lab" "$T/inst/client" "$T/inst/server"; printf '%s\n' "$T/inst/client" > "$T/inst/lab/client-dir"
+# a throwaway game folder that points at the server of the bench running this (tre install reads LoginPort from the
+# bench's config and leaves a folder on any other port alone; the shapes are judged against the real bench, so no stand-in)
+printf '[ClientGame]\r\nloginServerPort0=%s\r\n' "$("$REPO/tools/tre" login-port)" > "$T/inst/client/swgemu_login.cfg"
 inst() { env -u SWG_INSTANCE SWG_LABDIR="$T/inst/lab" SWG_LIVE_ROOT="$T/live" SWG_BENCH_ARCHIVE="$T/inst/bench.tre" "$REPO/tools/tre" install --tre-dir "$T/inst/server" "$@" 2>&1; }
 landed() { ls "$T/inst/server" "$T/inst/client" 2>/dev/null | grep -c 'finalboss\.tre'; }
 msg=$(inst --out "$T/phon.tre"); rc=$?
@@ -448,6 +451,17 @@ msg=$(inst --out "$T/built.tre"); rc=$?
 check_eq "install_takes_this_checkouts_own_archive" "$rc|$(cmp -s "$T/built.tre" "$T/inst/server/finalboss.tre" && echo same)" "0|same" "$(tail -1 <<<"$msg" | cut -c1-160)"
 msg=$(inst --out "$T/phon.tre" --look); rc=$?
 check_eq "install_with_look_installs_it_and_says_so" "$rc|$(cmp -s "$T/phon.tre" "$T/inst/server/finalboss.tre" && echo same)|$(grep -c 'LOOK ARCHIVE' <<<"$msg")" "0|same|1" "$(tail -1 <<<"$msg" | cut -c1-160)"
+# the look in the game folder outlives automatic installs (a restart, a gate), loudly, until replaced on purpose
+check_eq "the_look_reached_the_game_folder" "$(cmp -s "$T/phon.tre" "$T/inst/client/finalboss.tre" && echo same)" "same"
+msg=$(inst --out "$T/built.tre"); rc=$?
+check_eq "an_automatic_install_leaves_the_look_in_the_game_folder" "$rc|$(cmp -s "$T/phon.tre" "$T/inst/client/finalboss.tre" && echo look)|$(cmp -s "$T/built.tre" "$T/inst/server/finalboss.tre" && echo server)" "0|look|server" "$(tail -1 <<<"$msg" | cut -c1-200)"
+check "and_says_so_every_time" "$(grep -q 'GAME FOLDER SKIPPED' <<<"$msg" && grep -q 'LOOK archive' <<<"$msg" && inst --out "$T/built.tre" | grep -q 'GAME FOLDER SKIPPED' && echo 1 || echo 0)" "$(tail -1 <<<"$msg" | cut -c1-200)"
+check "status_says_the_game_folder_holds_a_look" "$(env -u SWG_INSTANCE SWG_LABDIR="$T/inst/lab" "$REPO/tools/tre" status --out "$T/built.tre" 2>&1 | grep -q 'client look:' && echo 1 || echo 0)"
+msg=$(inst --out "$T/built.tre" --client "$T/inst/client"); rc=$?
+check_eq "install_with_client_ends_the_look" "$rc|$(cmp -s "$T/built.tre" "$T/inst/client/finalboss.tre" && echo same)|$([ -e "$T/inst/lab/client-look.sha" ] && echo mark)" "0|same|" "$(tail -1 <<<"$msg" | cut -c1-200)"
+inst --out "$T/phon.tre" --look >/dev/null; cp "$T/on.tre" "$T/inst/client/finalboss.tre"
+msg=$(inst --out "$T/built.tre")
+check_eq "a_look_replaced_by_other_means_is_not_protected" "$(cmp -s "$T/built.tre" "$T/inst/client/finalboss.tre" && echo same)|$([ -e "$T/inst/lab/client-look.sha" ] && echo mark)" "same|" "$(tail -1 <<<"$msg" | cut -c1-200)"
 help=$("$REPO/tools/tre" --help 2>&1)
 check "the_help_does_not_promise_what_the_lock_does_not_do" "$(! grep -q 'production refuses it$' <<<"$help" && grep -q 'placeholder' <<<"$help" && grep -q -- '--look' <<<"$help" && echo 1 || echo 0)"
 usage=$(env -u SWG_INSTANCE SWG_LABDIR="$T/lab" SWG_LIVE_ROOT="$T/live" HOME="$T/home" "$F/tools/swg" live deploy --no-such-flag 2>&1)

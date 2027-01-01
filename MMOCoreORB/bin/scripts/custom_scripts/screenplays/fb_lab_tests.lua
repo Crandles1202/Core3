@@ -2589,14 +2589,29 @@ end
 
 -- placement[:<filter>] → audit every live Final Boss spawn (or the matching ones); returns the number
 -- of fail verdicts. INFO lines carry the facts, WARN/FAIL lines the problems.
+-- Is the listed spawn still the object in the world? (Looked up by id again: the entry's pointer may be stale.)
+local function spawnInWorld(e)
+	local p = getSceneObject(e.oid)
+	return p ~= nil and p == e.pObj and SceneObject(p):getZoneName() ~= ""
+end
+
+-- One listed spawn's placement facts, or nil when it left the world before or during its probe. A spawn another
+-- thread removes while the audit runs (a cantina seat churning, a visitor fading) loses its zone and collapses to
+-- cell-local coordinates: that reads as "boxed in 0/8", so the zone is checked on both sides of the audit. Both
+-- the oracle (placement) and the runAll check (checkPlacement) go through here.
+local function auditSpawn(e)
+	if not spawnInWorld(e) then return nil end
+	local f = FbLabTests.placementOf(e)
+	if not spawnInWorld(e) then return nil end
+	return f
+end
+
 function FbLabTests:placement(filter)
 	local list = FbLabTests.liveSpawns(filter)
 	local fails, warns, gone = 0, 0, 0
 	for _, e in ipairs(list) do
-		-- a spawn another thread removes while the audit runs (a cantina seat churning, a visitor fading) loses its
-		-- zone and collapses to cell-local coordinates: that reads as "boxed in", so check the zone around the audit
-		local f = SceneObject(e.pObj):getZoneName() ~= "" and FbLabTests.placementOf(e) or nil
-		if f == nil or SceneObject(e.pObj):getZoneName() == "" then
+		local f = auditSpawn(e)
+		if f == nil then
 			gone = gone + 1
 			print(string.format("INFO placement oid=%d name=%s template=%s src=%s verdict=gone why=removed_during_the_audit",
 				e.oid, (e.name:gsub(" ", "_")), e.template, tostring(e.src)))
@@ -2900,13 +2915,17 @@ end
 
 -- Lab check: no placed Final Boss NPC is boxed into geometry, floating, or has wandered off (one
 -- check per spawn; walkers only get the line-of-sight part).
-function FbLabTests.checkPlacement()
-	local list = FbLabTests.liveSpawns(nil)
-	check("placement.spawns_recorded", #list > 0, #list .. " live spawns")
+-- A spawn that leaves the world before or during its probe (auditSpawn) is a SKIP, not a FAIL: the ambient churn
+-- swaps a cantina patron every few minutes and the audit takes ~17 s. Returns how many went that way.
+local function checkPlacementList(list)
+	local gone = 0
 	for _, e in ipairs(list) do
-		local f = FbLabTests.placementOf(e)
+		local f = auditSpawn(e)
 		local label = "placement." .. (e.src or e.template) .. "." .. e.name:gsub("[^%w]", "_") .. "." .. e.oid
-		if f.verdict == "fail" then
+		if f == nil then
+			gone = gone + 1
+			skip(label, "left the world during the audit (a seat churning, a visitor fading)")
+		elseif f.verdict == "fail" then
 			check(label, false, table.concat(f.reasons, "; ") .. " @ " .. f.line)
 		elseif f.verdict == "warn" then
 			print("WARN " .. label .. " — " .. table.concat(f.reasons, "; ") .. " @ " .. f.line)
@@ -2914,6 +2933,65 @@ function FbLabTests.checkPlacement()
 			check(label, true)
 		end
 	end
+	print(string.format("INFO placement.audit spawns=%d gone=%d", #list - gone, gone))
+	return gone
+end
+
+function FbLabTests.checkPlacement()
+	local list = FbLabTests.liveSpawns(nil)
+	check("placement.spawns_recorded", #list > 0, #list .. " live spawns")
+	local gone = checkPlacementList(list)
+	-- one or two seats churning is the race; ten or more and over a quarter of the world is something else
+	check("placement.spawns_stayed", gone < 10 or gone * 4 <= #list, gone .. " of " .. #list .. " spawns left the world during the audit")
+end
+
+-- placementRace[:<template>:<planet>:<x>:<y>] → the proof for the skip above, two rounds on a lab NPC of its own:
+-- "before" takes it out of the world between the listing and its probe, "during" takes it out inside the probe
+-- (placementOf wrapped for that one call). Each round prints what the unguarded audit would have said (raw=) and
+-- what checkPlacement's loop reported; result=ok when both rounds were one SKIP and no FAIL.
+function FbLabTests:placementRace(template, planet, x, y)
+	template, planet, x, y = template or "commoner_tatooine", planet or "tatooine", tonumber(x) or 3522, tonumber(y) or -4800
+	local good = true
+	for _, mode in ipairs({ "before", "during" }) do
+		local oid = tonumber(FbLabTests:spawnNpcAt(template, planet, x, y))
+		if oid == nil then print("ERROR placementRace: no lab NPC"); return "none" end
+		local e = FbLabTests.liveSpawns(oid)[1]
+		if e == nil then print("ERROR placementRace: the lab NPC is not listed"); return "none" end
+		local raw = "-"
+		local real = FbLabTests.placementOf
+		if mode == "before" then
+			SceneObject(e.pObj):destroyObjectFromWorld(true)
+			local f = real(e)
+			raw = f.verdict .. ":" .. (table.concat(f.reasons, ";"):gsub(" ", "_"))
+		else
+			FbLabTests.placementOf = function(entry)
+				local f = real(entry)
+				SceneObject(entry.pObj):destroyObjectFromWorld(true)
+				return f
+			end
+		end
+		local saved = results
+		results = {}
+		local ok, err = pcall(checkPlacementList, { e })
+		local r = results
+		results = saved
+		FbLabTests.placementOf = real
+		-- clean up: the object (when it still exists), this state's record and the shared registry
+		local pLeft = getSceneObject(oid)
+		if pLeft ~= nil then SceneObject(pLeft):destroyObjectFromDatabase() end
+		for _, recs in pairs(FbLabTests.spawns) do
+			for i = #recs, 1, -1 do
+				if recs[i].oid == oid then table.remove(recs, i) end
+			end
+		end
+		FbLabTests.registryRemove(oid)
+		local roundOk = ok and (r.SKIP or 0) == 1 and (r.FAIL or 0) == 0 and (r.PASS or 0) == 0
+		good = good and roundOk
+		print(string.format("INFO placementRace mode=%s oid=%d raw=%s skipped=%d failed=%d passed=%d ran=%s", mode, oid, raw,
+			r.SKIP or 0, r.FAIL or 0, r.PASS or 0, ok and "ok" or (tostring(err):gsub("%s", "_"))))
+	end
+	print("INFO placementRace result=" .. (good and "ok" or "bad"))
+	return good and "ok" or "bad"
 end
 
 -- ---------------------------------------------------------------- buildings (lab)

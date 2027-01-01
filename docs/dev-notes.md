@@ -1810,6 +1810,14 @@ Persist with `setQuestStatus(key, value)` / `getQuestStatus(key)` (strings; keys
   of sight. It now converts and prints `los=`; the depot scenario checks it. A repeat with `keeper_in_sight` passing rules
   line of sight out.
 
+- **`placement.fb_ambient_life.<patron>` red now and then** (feature/placement-race, 2026-12-31): the ambient churn took
+  a cantina patron out of the world between `checkPlacement` listing it and probing it; an NPC without a zone reads
+  `zone=` empty, `cell=0`, "boxed in 0/8". The oracle `placement` already skipped those, the `runAll` check did not. Both
+  now go through one helper (`auditSpawn`: in the world, by id, before and after the probe); `runAll` prints a `SKIP` per
+  vanished spawn and `INFO placement.audit spawns= gone=`, and `placement.spawns_stayed` fails only when ten or more and
+  over a quarter went. Lab `placementRace` removes a lab NPC before and during its probe and says what came out
+  (`raw=fail:boxed_in…` is the old reading); `npc-placement` runs it. Any list-then-probe loop over live spawns has this race.
+
 ## HUD layout, stage 1 (feature/hudlayout, 2026-12-30)
 
 Built and checked offline only. Nothing here has been seen in the game client yet; the "known" lines are read from the
@@ -2017,3 +2025,40 @@ Built and checked offline only. No art exists yet and nothing here has been seen
   centres (alpha 236 to 244) — right if the style is drawn under the icon, an icon-hiding plate if over it; the
   `corner` ornament's 3 px band carries the full rim, so stretched it is a line along the whole top and left edge that
   fades only in the last 16 px (switched off); the bar strips are flat left to right, so `bar_caps` would change nothing.
+
+### 2026-12-31: a second-bench run replaced the archive in the game folder (QA find)
+
+- **What happened.** The game folder is one (`~/.swg-lab/client-dir`), the servers are three. `tre install` skipped it
+  only when its login port was production's, so `SWG_INSTANCE=bench2 swg start` / `test unit` / a quick gate copied the
+  second bench's `finalboss.tre` into a client that talks to the main bench (and patched its `swgemu_live.cfg`), also
+  over a look archive Chuck was judging.
+- **The rule now.** An install without `--client` is automatic and touches the game folder only when the folder's
+  `loginServerPort0` is the `LoginPort` of the bench being installed for. The port is read from the same config files
+  the TrePath comes from (`config-local.lua`, then `config.lua`; `tools/tre login-port` prints it), not from
+  `SWG_INSTANCE` or `SWG_LOGIN_PORT`: the archive and the port cannot disagree, and a `tools/tre install` typed inside
+  the second bench's clone with no environment is still the second bench. A folder on any other port, or with no
+  readable `swgemu_login.cfg`, is left alone with one line: `GAME FOLDER SKIPPED: <dir> points at login port N, this
+  install is for the server on port M …`. `swg start` shows it (it hides only `up to date` lines). `tre install
+  --client DIR` is by hand and installs whatever the port; production's port is still never installed into.
+- **Two ways the port was misread (QA, same branch).** The config reader matched only a bare number, and the main
+  bench's `config-local.lua` says `LoginPort = "44453"`: the quoted override was skipped and `config.lua`'s 44453 read
+  instead — right by luck on the main bench, wrong for any quoted override that differs (a quoted 46453 read as 44453
+  and a 44453 game folder was written). The number may now stand bare or in single or double quotes, in both files.
+  And a `swgemu_login.cfg` with several `loginServerPort0` lines: lines that agree are one port; lines that **disagree
+  are an unknown port** (never "the first wins" — which one the game takes is not ours to guess), so every automatic
+  install skips the folder with `GAME FOLDER SKIPPED: <dir> login port unknown (… lines that disagree: A, B) …` and
+  `tre status` says `client port: unknown (…)`. The production guard is the stricter one: any line naming the live port
+  makes the folder live, for a by-hand install too. `swg live client` rewrites every such line, so a switch heals it.
+- **A look stays until replaced on purpose.** `tre install --out FILE --look` records the sha256 of what it put in the
+  game folder (`~/.swg-lab/client-look.sha`). While the folder's archive is that file, automatic installs leave it and
+  say so every time (`GAME FOLDER SKIPPED: … is the LOOK archive installed with --look … NOT this build`); `tre status`
+  has a `client look:` line. It ends with `tre install --client DIR`, `swg live client [--bench]`, another `--look`,
+  or anything else that changes the file (the marker is compared by content, so it cannot protect a file it did not
+  write). The server copy is not protected: a restart puts the bench's own archive back in the TrePath, so during a
+  look the server and the client hold different archives; harmless for UI files (the server reads none), not for
+  strings or world edits built into the look from another checkout.
+- **Testing it without the game folder.** `SWG_LABDIR=<scratch>` with a `client-dir` naming a scratch folder that has
+  a `swgemu_login.cfg`, `--tre-dir <scratch>`, and `SWG_BENCH=<a folder with MMOCoreORB/bin/conf/config-local.lua
+  saying Core3.LoginPort = N>` to play either bench. A stand-in `SWG_BENCH` cannot judge a look archive (the shapes
+  are read against the real bench: the refusal still comes, with "could not be judged"), so `ui-shapes` keeps the real
+  bench and gives its scratch client the port `tre login-port` prints.
