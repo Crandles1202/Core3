@@ -19,10 +19,38 @@ printf 'bench-build' > "$T/built.tre"; printf 'bench-archive' > "$T/bench.tre"; 
 sandbox() { env -u SWG_INSTANCE SWG_LABDIR="$T/lab" SWG_LIVE_ROOT="$T/live" SWG_BENCH_ARCHIVE="$T/bench.tre" "$@"; }
 client() { cat "$T/client/finalboss.tre" 2>/dev/null; }
 port() { sed -n 's/^loginServerPort0=\([0-9]*\).*/\1/p' "$T/client/swgemu_login.cfg"; }
-install() { sandbox "$REPO/tools/tre" install --out "$T/built.tre" --tre-dir "$T/server"; }
+# tre install reads the server's login port from the bench's config: two stand-in benches, so the checks hold whichever
+# bench runs the gate (swg exports SWG_BENCH for the second one)
+for b in 44453 46453; do mkdir -p "$T/b$b/MMOCoreORB/bin/conf"; printf 'Core3.LoginPort = %s\n' "$b" > "$T/b$b/MMOCoreORB/bin/conf/config-local.lua"; done
+install() { sandbox env SWG_BENCH="$T/b44453" "$REPO/tools/tre" install --out "$T/built.tre" --tre-dir "$T/server" "$@"; }
+install2() { sandbox env SWG_BENCH="$T/b46453" "$REPO/tools/tre" install --out "$T/built2.tre" --tre-dir "$T/server2" "$@"; }
+mkdir -p "$T/server2"; printf 'bench2-build' > "$T/built2.tre"
 
 install >/dev/null
 check_eq "install_reaches_a_bench_client" "$(client)" "bench-build"
+# the second bench installs for its own server and leaves a game folder that talks to the main bench alone
+out=$(install2 2>&1); rc=$?
+check_eq "bench2_install_leaves_a_main_bench_client" "$rc|$(client)|$(cat "$T/server2/finalboss.tre")" "0|bench-build|bench2-build" "$(tail -1 <<<"$out" | cut -c1-200)"
+check "bench2_install_says_it_skipped_and_why" "$(grep -q 'GAME FOLDER SKIPPED' <<<"$out" && grep -q '44453' <<<"$out" && grep -q '46453' <<<"$out" && echo 1 || echo 0)" "$(tail -1 <<<"$out" | cut -c1-200)"
+live_cfg_before=$(cat "$T/client/swgemu_live.cfg" 2>/dev/null)
+sed -i 's/^loginServerPort0=.*/loginServerPort0=46453/' "$T/client/swgemu_login.cfg"
+out=$(install 2>&1)
+check "main_bench_install_leaves_a_bench2_client" "$(grep -q 'GAME FOLDER SKIPPED' <<<"$out" && [ "$(client)" = bench-build ] && echo 1 || echo 0)" "$(tail -1 <<<"$out" | cut -c1-200)"
+install2 >/dev/null 2>&1
+check_eq "bench2_install_reaches_a_bench2_client" "$(client)" "bench2-build"
+sed -i 's/^loginServerPort0=.*/loginServerPort0=12345/' "$T/client/swgemu_login.cfg"
+install >/dev/null 2>&1; install2 >/dev/null 2>&1
+check_eq "a_client_on_an_unknown_port_is_left_alone_by_both" "$(client)" "bench2-build"
+mv "$T/client/swgemu_login.cfg" "$T/client/swgemu_login.cfg.away"
+out=$(install 2>&1)
+check "a_client_without_a_login_cfg_is_left_alone" "$(grep -q 'GAME FOLDER SKIPPED' <<<"$out" && [ "$(client)" = bench2-build ] && echo 1 || echo 0)"
+mv "$T/client/swgemu_login.cfg.away" "$T/client/swgemu_login.cfg"
+out=$(install --client "$T/client" 2>&1)
+check_eq "install_by_hand_with_client_ignores_the_port" "$(client)|$(cat "$T/lab/client-dir")" "bench-build|$T/client" "$(tail -1 <<<"$out" | cut -c1-200)"
+sed -i 's/^loginServerPort0=.*/loginServerPort0=44453/' "$T/client/swgemu_login.cfg"
+check "status_names_the_ports" "$(sandbox env SWG_BENCH="$T/b46453" "$REPO/tools/tre" status --out "$T/built2.tre" 2>&1 | grep -q 'client port: 44453 (this server: 46453).*skips' && echo 1 || echo 0)"
+install >/dev/null 2>&1
+check_eq "install_reaches_a_bench_client_again" "$(client)" "bench-build"
 sandbox "$SWG" live client >/dev/null
 check_eq "live_client_gets_the_live_archive" "$(client)|$(port)" "live-archive|45453"
 check "install_says_it_left_the_client" "$(install | grep -q 'LIVE server' && echo 1 || echo 0)"

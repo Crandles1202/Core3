@@ -2025,3 +2025,31 @@ Built and checked offline only. No art exists yet and nothing here has been seen
   centres (alpha 236 to 244) — right if the style is drawn under the icon, an icon-hiding plate if over it; the
   `corner` ornament's 3 px band carries the full rim, so stretched it is a line along the whole top and left edge that
   fades only in the last 16 px (switched off); the bar strips are flat left to right, so `bar_caps` would change nothing.
+
+### 2026-12-31: a second-bench run replaced the archive in the game folder (QA find)
+
+- **What happened.** The game folder is one (`~/.swg-lab/client-dir`), the servers are three. `tre install` skipped it
+  only when its login port was production's, so `SWG_INSTANCE=bench2 swg start` / `test unit` / a quick gate copied the
+  second bench's `finalboss.tre` into a client that talks to the main bench (and patched its `swgemu_live.cfg`), also
+  over a look archive Chuck was judging.
+- **The rule now.** An install without `--client` is automatic and touches the game folder only when the folder's
+  `loginServerPort0` is the `LoginPort` of the bench being installed for. The port is read from the same config files
+  the TrePath comes from (`config-local.lua`, then `config.lua`; `tools/tre login-port` prints it), not from
+  `SWG_INSTANCE` or `SWG_LOGIN_PORT`: the archive and the port cannot disagree, and a `tools/tre install` typed inside
+  the second bench's clone with no environment is still the second bench. A folder on any other port, or with no
+  readable `swgemu_login.cfg`, is left alone with one line: `GAME FOLDER SKIPPED: <dir> points at login port N, this
+  install is for the server on port M …`. `swg start` shows it (it hides only `up to date` lines). `tre install
+  --client DIR` is by hand and installs whatever the port; production's port is still never installed into.
+- **A look stays until replaced on purpose.** `tre install --out FILE --look` records the sha256 of what it put in the
+  game folder (`~/.swg-lab/client-look.sha`). While the folder's archive is that file, automatic installs leave it and
+  say so every time (`GAME FOLDER SKIPPED: … is the LOOK archive installed with --look … NOT this build`); `tre status`
+  has a `client look:` line. It ends with `tre install --client DIR`, `swg live client [--bench]`, another `--look`,
+  or anything else that changes the file (the marker is compared by content, so it cannot protect a file it did not
+  write). The server copy is not protected: a restart puts the bench's own archive back in the TrePath, so during a
+  look the server and the client hold different archives; harmless for UI files (the server reads none), not for
+  strings or world edits built into the look from another checkout.
+- **Testing it without the game folder.** `SWG_LABDIR=<scratch>` with a `client-dir` naming a scratch folder that has
+  a `swgemu_login.cfg`, `--tre-dir <scratch>`, and `SWG_BENCH=<a folder with MMOCoreORB/bin/conf/config-local.lua
+  saying Core3.LoginPort = N>` to play either bench. A stand-in `SWG_BENCH` cannot judge a look archive (the shapes
+  are read against the real bench: the refusal still comes, with "could not be judged"), so `ui-shapes` keeps the real
+  bench and gives its scratch client the port `tre login-port` prints.

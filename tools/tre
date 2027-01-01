@@ -16,12 +16,18 @@ tre — build, inspect and install the Final Boss client/server data archive (fi
   tre verify  FILE.tre                      re-read a tre and check crc / md5 / sort order
   tre roundtrip FILE.tre                    unpack a stock tre, repack in memory, compare (self-test)
   tre install [--client DIR]                copy the built tre into the server's TrePath and, when a
-                                            client folder is known, into it + patch swgemu_live.cfg
+                                            client folder is known, into it + patch swgemu_live.cfg.
+                                            Without --client the game folder is touched only when its login port is
+                                            this server's (LoginPort in the bench's config: 44453, second bench 46453)
+                                            and it does not hold a look archive put there with --look; a skipped
+                                            folder is named in a GAME FOLDER SKIPPED line. --client DIR installs
+                                            there whatever the port (never into a folder that points at production)
   tre patchcfg FILE                         the swgemu_live.cfg step of install --client on its own
   tre status                                built vs installed hashes, config listing, client dir
   tre client-put FILE                       copy one archive into the game folder (swg live client)
   tre client-target                         "live" when the game folder's login config points at production
   tre bench-archive                         path of the archive in the server's TrePath
+  tre login-port                            the login port of the server this checkout installs for
   tre crc STRING                            the SWG CRC-32 of a string (same as String::hashCode)
 
 Source layout (tre-src/): paths mirror the archive.  string/<lang>/<name>.stf.txt files are compiled
@@ -78,6 +84,7 @@ CONFIG_LOCAL = os.path.join(BENCH, "MMOCoreORB", "bin", "conf", "config-local.lu
 CONFIG_MAIN = os.path.join(BENCH, "MMOCoreORB", "bin", "conf", "config.lua")
 LABDIR = os.environ.get("SWG_LABDIR", os.path.join(os.path.expanduser("~"), ".swg-lab"))
 CLIENT_DIR_FILE = os.path.join(LABDIR, "client-dir")
+CLIENT_LOOK_FILE = os.path.join(LABDIR, "client-look.sha")   # sha256 of a look archive put into the game folder with --look
 TRE_NAME = "finalboss.tre"
 
 # ------------------------------------------------------------------ SWG CRC (String::hashCode)
@@ -293,15 +300,51 @@ def load_tool(name):
     return mod
 
 
-def client_target(cdir):
-    """"live" when the game folder's swgemu_login.cfg points at the production server's login port."""
-    live_port = int(os.environ.get("SWG_LIVE_PORT_BASE") or 45000) + 453
+def client_login_port(cdir):
+    """The login port the game folder's swgemu_login.cfg points at, or None when it cannot be read."""
     try:
         with open(os.path.join(cdir, "swgemu_login.cfg"), "rb") as fh:
             m = re.search(rb"^\s*loginServerPort0\s*=\s*(\d+)", fh.read(), re.M)
     except OSError:
-        return "other"
-    return "live" if m and int(m.group(1)) == live_port else "other"
+        return None
+    return int(m.group(1)) if m else None
+
+
+def client_target(cdir):
+    """"live" when the game folder's swgemu_login.cfg points at the production server's login port."""
+    live_port = int(os.environ.get("SWG_LIVE_PORT_BASE") or 45000) + 453
+    return "live" if client_login_port(cdir) == live_port else "other"
+
+
+def instance_login_port():
+    """The login port of the server this install is for: LoginPort from the same config the TrePath comes from
+    (config-local.lua overrides config.lua; the last assignment in a file wins), so the main bench reads 44453 and the
+    second bench 46453 whatever the environment says."""
+    for cfg in (CONFIG_LOCAL, CONFIG_MAIN):
+        try:
+            with open(cfg, encoding="utf-8", errors="replace") as fh:
+                found = re.findall(r"^\s*(?:Core3\.)?LoginPort\s*=\s*(\d+)", fh.read(), re.M)
+            if found:
+                return int(found[-1])
+        except OSError:
+            continue
+    return 44453
+
+
+def client_look_mark():
+    """sha256 of the look archive `tre install --look` put into the game folder, or None."""
+    try:
+        with open(CLIENT_LOOK_FILE, encoding="utf-8") as fh:
+            return fh.read().split()[0]
+    except (OSError, IndexError):
+        return None
+
+
+def client_look_forget():
+    try:
+        os.remove(CLIENT_LOOK_FILE)
+    except OSError:
+        pass
 
 
 def put_file(src, dest):
@@ -599,10 +642,38 @@ def cmd_install(a):
         print("game folder points at the LIVE server: its %s is left alone (swg live client --bench to switch it back)" % TRE_NAME)
         return 0
     cdest = os.path.join(cdir, TRE_NAME)
+    # One game folder serves every server (swg live client). Without --client this is an automatic install (swg start,
+    # test unit, bench use, a gate): it may only touch a game folder that points at the server it installs for, or a
+    # second-bench run would replace the archive of a client that talks to the main bench (and the other way round).
+    if not a.client:
+        mine, theirs = instance_login_port(), client_login_port(cdir)
+        if theirs != mine:
+            print("GAME FOLDER SKIPPED: %s points at login port %s, this install is for the server on port %d; its %s is "
+                  "left alone (tre install --client '%s' puts this archive there anyway)"
+                  % (cdir, theirs if theirs is not None else "(unreadable swgemu_login.cfg)", mine, TRE_NAME, cdir))
+            return 0
+    # A look archive that was put there with --look stays until somebody replaces it on purpose: an automatic install
+    # does not take away what is being judged in the client. Said on every run, so it cannot go stale unnoticed.
+    mark = client_look_mark()
+    if mark:
+        held = os.path.exists(cdest) and sha256_file(cdest) == mark
+        if held and not a.client and not a.look and sha256_file(a.out) != mark:
+            print("GAME FOLDER SKIPPED: %s is the LOOK archive installed with --look (%s) and is NOT this build; left "
+                  "alone. When the look is judged: tre install --client '%s' (or swg live client --bench)"
+                  % (cdest, mark[:12], cdir))
+            return 0
+        if not held:
+            client_look_forget()   # replaced by other means (swg live client, by hand): nothing to protect
     cchanged = not os.path.exists(cdest) or sha256_file(cdest) != sha256_file(a.out)
     if cchanged:
         shutil.copyfile(a.out, cdest)
     print("%s %s" % ("installed" if cchanged else "up to date", cdest))
+    if why:
+        os.makedirs(LABDIR, exist_ok=True)
+        with open(CLIENT_LOOK_FILE, "w", encoding="utf-8") as fh:
+            fh.write("%s %s\n" % (sha256_file(a.out), a.out))
+    else:
+        client_look_forget()
     cfg = os.path.join(cdir, "swgemu_live.cfg")
     if os.path.exists(cfg):
         print(patch_live_cfg(cfg))
@@ -636,6 +707,11 @@ def cmd_status(a):
                 ccfg = TRE_NAME.encode() in fh.read()
         except OSError:
             ccfg = None
+        port, mine = client_login_port(cdir), instance_login_port()
+        print("client port: %s (this server: %d)%s" % (port if port is not None else "unreadable", mine,
+              "" if port == mine else "  <- an automatic install skips this game folder"))
+        if cinst and client_look_mark() and sha256_file(cdest) == client_look_mark():
+            print("client look: a LOOK archive installed with --look; automatic installs leave it alone  <- tre install --client DIR ends it")
         print("client cfg: %s %s" % (cfg, {True: "lists " + TRE_NAME, False: "does NOT list " + TRE_NAME + "  <- tre install --client", None: "(missing)"}[ccfg]))
     else:
         ccfg = None
@@ -656,6 +732,7 @@ def cmd_client_put(a):
         print("up to date %s" % dest)
         return 0
     put_file(a.file, dest)
+    client_look_forget()
     print("installed %s (from %s)" % (dest, a.file))
     cfg = os.path.join(cdir, "swgemu_live.cfg")
     if os.path.exists(cfg):
@@ -670,6 +747,11 @@ def cmd_client_put(a):
 def cmd_client_target(a):
     cdir = client_dir()
     print(client_target(cdir) if cdir else "other")
+    return 0
+
+
+def cmd_login_port(a):
+    print(instance_login_port())
     return 0
 
 
@@ -697,6 +779,7 @@ def main(argv):
     p = sub.add_parser("status"); p.add_argument("--out", default=DEFAULT_OUT); p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_status)
     p = sub.add_parser("client-put"); p.add_argument("file"); p.set_defaults(fn=cmd_client_put)
     p = sub.add_parser("client-target"); p.set_defaults(fn=cmd_client_target)
+    p = sub.add_parser("login-port"); p.set_defaults(fn=cmd_login_port)
     p = sub.add_parser("bench-archive"); p.set_defaults(fn=cmd_bench_archive)
     p = sub.add_parser("crc"); p.add_argument("string"); p.set_defaults(fn=cmd_crc)
     a = ap.parse_args(argv)
